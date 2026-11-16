@@ -14,12 +14,15 @@ use App\Models\ShippingRate;
 use App\Models\StockAlert;
 use App\Models\User;
 use App\Models\Wishlist;
-// Tạo dữ liệu cá nhân mẫu phục vụ môi trường demo.
-
+use App\Services\InventoryService;
+use App\Support\Demo\DemoOrderInventory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
+// Mục đích: tạo giỏ hàng, đơn và dữ liệu cá nhân demo cho admin/owner.
+// Phụ thuộc: UserSeeder, DemoProductSeeder, DemoStockSeeder, ShippingSeeder.
 class DemoPersonalDataSeeder extends Seeder
 {
     private const STATUSES_ADMIN = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'];
@@ -29,13 +32,11 @@ class DemoPersonalDataSeeder extends Seeder
         'shipping', 'shipping', 'completed', 'cancelled',
     ];
 
-    public function run(): void
+    public function run(InventoryService $inventoryService, DemoOrderInventory $demoOrderInventory): void
     {
         $admin = User::where('email', 'admin@example.com')->first();
         if (! $admin) {
-            $this->command->error('❌ admin@example.com không tồn tại — chạy UserSeeder trước.');
-
-            return;
+            throw new RuntimeException('Chạy UserSeeder trước DemoPersonalDataSeeder.');
         }
 
         $tcminh = User::firstOrCreate(
@@ -77,9 +78,9 @@ class DemoPersonalDataSeeder extends Seeder
         $this->seedWishlist($tcminh, 8);
         $this->seedWishlist($tcminh1411, 8);
 
-        $adminOrders = $this->seedOrders($admin, self::STATUSES_ADMIN, 'ADM');
-        $tcminhOrders = $this->seedOrders($tcminh, self::STATUSES_TCMINH, 'TCM');
-        $tcminh1411Orders = $this->seedOrders($tcminh1411, self::STATUSES_TCMINH, 'TC11');
+        $adminOrders = $this->seedOrders($admin, self::STATUSES_ADMIN, 'ADM', $inventoryService, $demoOrderInventory);
+        $tcminhOrders = $this->seedOrders($tcminh, self::STATUSES_TCMINH, 'TCM', $inventoryService, $demoOrderInventory);
+        $tcminh1411Orders = $this->seedOrders($tcminh1411, self::STATUSES_TCMINH, 'TC11', $inventoryService, $demoOrderInventory);
 
         $this->seedReviews($admin, $adminOrders);
         $this->seedReviews($tcminh, $tcminhOrders);
@@ -153,14 +154,17 @@ class DemoPersonalDataSeeder extends Seeder
         }
     }
 
-    private function seedOrders(User $user, array $statuses, string $prefix): array
-    {
+    private function seedOrders(
+        User $user,
+        array $statuses,
+        string $prefix,
+        InventoryService $inventoryService,
+        DemoOrderInventory $demoOrderInventory
+    ): array {
         $orders = [];
         $rates = ShippingRate::all();
         if ($rates->isEmpty()) {
-            $this->command->warn("  ⚠ Không có shipping rate — skip orders cho {$user->email}");
-
-            return [];
+            throw new RuntimeException('Chạy ShippingSeeder trước DemoPersonalDataSeeder.');
         }
 
         foreach ($statuses as $i => $status) {
@@ -180,7 +184,7 @@ class DemoPersonalDataSeeder extends Seeder
                 ->get();
 
             if ($variants->isEmpty()) {
-                continue;
+                throw new RuntimeException('DemoPersonalDataSeeder cần biến thể có tồn kho.');
             }
 
             $subtotal = 0;
@@ -218,7 +222,7 @@ class DemoPersonalDataSeeder extends Seeder
                 'recipient_name' => $user->full_name ?? 'Khách',
                 'recipient_phone' => '0900000000',
                 'recipient_email' => $user->email,
-                'shipping_address' => 'Địa chỉ demo — '.$user->email,
+                'shipping_address' => 'Địa chỉ demo - '.$user->email,
                 'placed_at' => $placedAt,
             ]);
 
@@ -240,6 +244,8 @@ class DemoPersonalDataSeeder extends Seeder
                     'line_total' => $row['line'],
                 ]);
             }
+
+            $demoOrderInventory->deduct($order, $inventoryService);
 
             OrderStatusHistory::create([
                 'order_id' => $order->id,
