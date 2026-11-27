@@ -1,0 +1,4 @@
+/* Nạp các lớp nền, component và utility của Tailwind CSS. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
