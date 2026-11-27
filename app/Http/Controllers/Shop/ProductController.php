@@ -20,7 +20,7 @@ class ProductController extends Controller
             'category',
             'variants' => fn ($query) => $query
                 ->where('status', 'active')
-                ->with('attributeValues'),
+                ->with('attributeValues.attribute'),
         ])
             ->withCount([
                 'variants',
@@ -78,7 +78,7 @@ class ProductController extends Controller
             'variants' => fn ($query) => $query
                 ->where('status', 'active')
                 ->with([
-                    'attributeValues',
+                    'attributeValues.attribute',
                     'images' => fn ($images) => $images
                         ->orderByDesc('is_primary')
                         ->orderBy('sort_order'),
@@ -98,6 +98,12 @@ class ProductController extends Controller
 
             return [
                 'id' => (int) $variant->id,
+                'options' => $variant->attributeValues->map(fn ($value) => [
+                    'groupId' => (int) $value->attribute_id,
+                    'groupName' => $value->attribute->name,
+                    'valueId' => (int) $value->id,
+                    'label' => $value->value,
+                ])->values()->all(),
                 'name' => $variant->display_name,
                 'price' => (float) $variant->price,
                 'salePrice' => $variant->sale_price !== null ? (float) $variant->sale_price : null,
@@ -115,11 +121,11 @@ class ProductController extends Controller
             ];
         })->values();
 
-        $selectedVariant = $variantOptions->count() === 1
+        $selectedVariant = $variantOptions->count() === 1 && $variantOptions->first()['stock'] > 0
             ? $variantOptions->first()
             : null;
         $selectedVariantId = $selectedVariant['id'] ?? null;
-        $hasVariants = $product->variants()->exists();
+        $hasVariants = $product->product_type === 'variable' || $product->variants()->exists();
         $initialImage = $selectedVariant['image']
             ?? $product->images->firstWhere('is_primary', true)?->url
             ?? $product->images->first()?->url;
@@ -128,7 +134,7 @@ class ProductController extends Controller
             'images',
             'variants' => fn ($query) => $query
                 ->where('status', 'active')
-                ->with('attributeValues'),
+                ->with('attributeValues.attribute'),
         ])
             ->withCount([
                 'variants',
@@ -147,6 +153,7 @@ class ProductController extends Controller
             'selectedVariantId',
             'hasVariants',
             'initialImage',
+            'selectedVariant',
         ));
     }
 }
