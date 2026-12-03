@@ -7,9 +7,10 @@
         <div class="mb-4">
             <a
                 href="{{ route('orders.show', $order) }}"
-                class="text-indigo-600 hover:underline text-sm"
+                class="inline-flex items-center gap-1 text-indigo-600 hover:underline text-sm"
             >
-                ← Chi tiết đơn hàng
+                <x-icons.arrow direction="left" />
+                <span>Chi tiết đơn hàng</span>
             </a>
         </div>
 

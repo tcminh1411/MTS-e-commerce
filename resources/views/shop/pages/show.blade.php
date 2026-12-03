@@ -31,9 +31,10 @@
         <div class="mt-10 pt-4 border-t">
             <a
                 href="{{ route('home') }}"
-                class="text-sm text-indigo-600 hover:underline"
+                class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline"
             >
-                ← Về trang chủ
+                <x-icons.arrow direction="left" />
+                <span>Về trang chủ</span>
             </a>
         </div>
     </article>

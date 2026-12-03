@@ -1,10 +1,12 @@
 {{-- Mẫu giao diện chỉnh sửa kho hàng trong trang quản trị. --}}
 @extends ('layouts.admin')
-@section ('title', 'Sửa kho')
-@section ('page_title', 'Sửa kho: ' . $warehouse->name)
+@section ('title', 'Chỉnh sửa kho')
+@section ('page_title', 'Chỉnh sửa kho')
 
 @section ('content')
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-3xl">
+<x-admin.form-page :title="'Chỉnh sửa kho: ' . $warehouse->name"
+    :back-url="route('admin.warehouses.index')">
+    <div class="rounded-xl bg-white p-6 shadow-sm">
         <form
             method="POST"
             action="{{ route('admin.warehouses.update', $warehouse) }}"
@@ -14,4 +16,5 @@
             @include ('admin.warehouses._form', ['warehouse' => $warehouse])
         </form>
     </div>
+</x-admin.form-page>
 @endsection

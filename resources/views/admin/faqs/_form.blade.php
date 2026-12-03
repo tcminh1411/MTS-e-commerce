@@ -105,7 +105,7 @@
             type="submit"
             class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
         >
-            {{ $isEdit ? 'Cập nhật' : 'Thêm mới' }}
+            {{ $isEdit ? 'Cập nhật' : 'Thêm FAQ' }}
         </button>
         <a
             href="{{ route('admin.faqs.index') }}"

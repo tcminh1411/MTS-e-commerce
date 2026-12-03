@@ -91,10 +91,9 @@
                 ? 'translate-x-0'
                 : '-translate-x-full md:translate-x-0'">
             <div class="h-12 flex items-center flex-shrink-0 px-5 border-b border-gray-800 justify-center">
-                <a href="{{ route('dashboard') }}"
-                    class="flex items-center gap-2 text-lg font-bold text-indigo-400">
+                <a href="{{ route('dashboard') }}" class="flex items-center gap-2 text-lg font-bold text-indigo-400">
                     <img src="{{ asset('storage/Logo.png') }}" alt="" class="h-8 w-8 rounded object-cover" />
-                    <span>MTS Admin</span>
+                    <span>Admin</span>
                 </a>
             </div>
 
@@ -109,6 +108,8 @@
                 ['admin.attributes.index', 'Thuộc tính', 'M4 6h16M4 12h16M4 18h16', 'attribute.view'],
                 ['admin.products.index', 'Sản phẩm', 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
                 'product.view'],
+                ['admin.users.index', 'Quản lý tài khoản', 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m16-13a4 4 0
+                11-8 0 4 4 0 018 0zm2 13v-2a4 4 0 00-3-3.87M18 3.13a4 4 0 010 7.75', 'user.view'],
                 ['admin.warehouses.index', 'Kho hàng', 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2
                 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4', 'warehouse.manage'],
                 ['admin.suppliers.index', 'Nhà cung cấp', 'M3 7h11v10H3zM14 10h4l3 3v4h-7zM6 20a2 2 0 100-4 2 2 0 000
@@ -148,7 +149,12 @@
 
                 @foreach ($items as [$route, $label, $icon, $perm])
                 @continue($perm && ! auth()->user()->can($perm))
-                @php $active = request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route));
+                @php
+                $active = request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route));
+
+                if ($route === 'admin.orders.index' && request()->routeIs('admin.orders.returns.*')) {
+                $active = false;
+                }
                 @endphp
                 <a href="{{ route($route) }}" @click="mobileMenu = false" class="flex items-center gap-3 px-3 py-2 rounded-lg transition
                           {{ $active ? 'bg-indigo-600 text-white' : 'hover:bg-gray-800 text-gray-300' }}">
@@ -166,7 +172,7 @@
                 </div>
                 <div class="flex items-center justify-between gap-3">
                     <a href="{{ route('home') }}" class="text-indigo-400 hover:underline">
-                        ← Về trang chủ
+                        Về trang chủ
                     </a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf

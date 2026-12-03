@@ -81,9 +81,10 @@
         <div class="mt-10 pt-4 border-t">
             <a
                 href="{{ route('blog.index') }}"
-                class="text-sm text-indigo-600 hover:underline"
+                class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline"
             >
-                ← Về danh sách blog
+                <x-icons.arrow direction="left" />
+                <span>Về danh sách blog</span>
             </a>
         </div>
     </article>

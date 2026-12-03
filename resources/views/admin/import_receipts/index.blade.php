@@ -9,10 +9,7 @@
             Danh sách phiếu nhập kho
             <span class="text-gray-500">({{ $receipts->total() }})</span>
         </h2>
-        <a href="{{ route('admin.import_receipts.create') }}"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-            + Tạo phiếu
-        </a>
+        <x-admin.create-button :href="route('admin.import_receipts.create')" label="+ Thêm phiếu nhập" />
     </div>
 
     <form method="GET" action="{{ route('admin.import_receipts.index') }}"

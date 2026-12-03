@@ -250,8 +250,9 @@
                 </button>
 
                 <a href="{{ $isBuyNow ? route('products.show', $checkoutItems->first()->product->slug) : route('cart.index') }}"
-                    class="block text-center text-sm text-gray-600 mt-3 hover:underline">
-                    {{ $isBuyNow ? '← Quay lại sản phẩm' : '← Quay lại giỏ hàng' }}
+                    class="mt-3 flex items-center justify-center gap-1 text-center text-sm text-gray-600 hover:underline">
+                    <x-icons.arrow direction="left" />
+                    <span>{{ $isBuyNow ? 'Quay lại sản phẩm' : 'Quay lại giỏ hàng' }}</span>
                 </a>
             </div>
         </div></div>

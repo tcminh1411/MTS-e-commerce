@@ -7,8 +7,9 @@
     <h1 class="text-3xl md:text-4xl font-bold mb-2">Chào mừng đến Minh Thái Shop</h1>
     <p class="opacity-90">Mua sắm công nghệ chính hãng, giao nhanh toàn quốc</p>
     <a href="{{ route('products.index') }}"
-        class="inline-block mt-5 px-5 py-2.5 bg-white text-indigo-700 font-medium rounded-lg">
-        Xem sản phẩm →
+        class="inline-flex items-center gap-2 mt-5 px-5 py-2.5 bg-white text-indigo-700 font-medium rounded-lg">
+        <span>Xem sản phẩm</span>
+        <x-icons.arrow direction="right" />
     </a>
 </section>
 
@@ -44,9 +45,6 @@
             </div>
             <div class="p-2 text-center">
                 <div class="font-medium text-xs">{{ $c->name }}</div>
-                <div class="text-[10px] text-gray-500 mt-0.5">
-                    {{ $c->children->count() }} danh mục con
-                </div>
             </div>
         </a>
         @endforeach

@@ -3,46 +3,33 @@
 
 @section('content')
 <div x-data="{ showConfirm: false, showCancel: false }">
-    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold">Phiếu {{ $receipt->code }}</h1>
-            <p class="text-sm text-gray-500">
-                <a href="{{ route('admin.import_receipts.index') }}"
-                    class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-                    </svg>
-                    Quay lại danh sách
-                </a>
-            </p>
-        </div>
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-2xl font-bold">Phiếu {{ $receipt->code }}</h1>
 
         <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('admin.import-receipts.print', $receipt->id) }}" target="_blank"
-                class="shrink-0 rounded bg-gray-900 px-4 py-2 text-sm text-white hover:bg-black">
-                🖨 In phiếu nhập
-            </a>
+                <a href="{{ route('admin.import-receipts.print', $receipt->id) }}" target="_blank"
+                    class="shrink-0 rounded bg-gray-900 px-4 py-2 text-sm text-white hover:bg-black">
+                    🖨 In phiếu nhập
+                </a>
 
-            @if ($receipt->isDraft())
-            <button type="button" @click="showConfirm = true"
-                class="shrink-0 rounded bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700">
-                Xác nhận nhập kho
-            </button>
-            @endif
+                @if ($receipt->isDraft())
+                <button type="button" @click="showConfirm = true"
+                    class="shrink-0 rounded bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700">
+                    Xác nhận nhập kho
+                </button>
+                @endif
 
-            @if ($receipt->isCompleted())
-            <button type="button" @click="showCancel = true"
-                class="shrink-0 rounded bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700">
-                Huỷ phiếu
-            </button>
-            @endif
+                @if ($receipt->isCompleted())
+                <button type="button" @click="showCancel = true"
+                    class="shrink-0 rounded bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700">
+                    Huỷ phiếu
+                </button>
+                @endif
 
-            @if ($receipt->isDraft())
-            <a href="{{ route('admin.import_receipts.edit', $receipt) }}"
-                class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-                Sửa phiếu
-            </a>
-            @endif
+                @if ($receipt->isDraft())
+                <x-admin.edit-link :href="route('admin.import_receipts.edit', $receipt)" />
+                @endif
+                <x-admin.back-button :href="route('admin.import_receipts.index')" />
         </div>
     </div>
 
@@ -50,9 +37,9 @@
         <div>NCC: <strong>{{ $receipt->supplier?->name }}</strong></div>
         <div>Kho: <strong>{{ $receipt->warehouse?->name }}</strong></div>
         <div>Trạng thái: <strong>{{ \App\Models\ImportReceipt::STATUSES[$receipt->status] }}</strong></div>
-        <div>Ngày HĐ: {{ $receipt->invoice_date?->format('d/m/Y') ?? '—' }}</div>
-        <div>Ký hiệu / số HĐ: {{ $receipt->invoice_symbol ?? '—' }} / {{ $receipt->invoice_number ?? '—' }}</div>
-        <div>Tạo bởi: {{ $receipt->creator?->full_name ?? '—' }}</div>
+        <div>Ngày HĐ: {{ $receipt->invoice_date?->format('d/m/Y') ?? '-' }}</div>
+        <div>Ký hiệu / số HĐ: {{ $receipt->invoice_symbol ?? '-' }} / {{ $receipt->invoice_number ?? '-' }}</div>
+        <div>Tạo bởi: {{ $receipt->creator?->full_name ?? '-' }}</div>
         @if ($receipt->confirmed_at)
         <div>Xác nhận bởi: <strong>{{ $receipt->confirmer?->full_name }}</strong> lúc
             {{ $receipt->confirmed_at->format('d/m/Y H:i') }}

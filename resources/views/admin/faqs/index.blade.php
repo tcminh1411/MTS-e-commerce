@@ -11,10 +11,7 @@
             Danh sách câu hỏi thường gặp
             <span class="text-gray-500">({{ $counts['all'] }})</span>
         </h2>
-        <a href="{{ route('admin.faqs.create') }}"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-            + Thêm FAQ
-        </a>
+        <x-admin.create-button :href="route('admin.faqs.create')" label="+ Thêm FAQ" />
     </div>
 
     {{-- Filter --}}
@@ -103,15 +100,12 @@
                         </td>
                         <td class="px-3 py-3">
                             <div class="flex items-center gap-2">
-                                <a href="{{ route('admin.faqs.edit', $faq) }}"
-                                    class="text-indigo-600 hover:underline text-xs">Sửa</a>
+                                <x-admin.edit-link :href="route('admin.faqs.edit', $faq)" />
                                 <form method="POST" action="{{ route('admin.faqs.destroy', $faq) }}"
                                     onsubmit="return confirm('Xoá FAQ #{{ $faq->id }}?');">
                                     @csrf
                                     @method ('DELETE')
-                                    <button type="submit" class="text-red-600 hover:underline text-xs">
-                                        Xoá
-                                    </button>
+                                    <x-admin.delete-button />
                                 </form>
                             </div>
                         </td>

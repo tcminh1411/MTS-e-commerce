@@ -9,10 +9,7 @@
             Danh sách sản phẩm
             <span class="text-gray-500">({{ $products->total() }})</span>
         </h2>
-        <a href="{{ route('admin.products.create') }}"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-            + Thêm sản phẩm
-        </a>
+        <x-admin.create-button :href="route('admin.products.create')" label="+ Thêm sản phẩm" />
     </div>
 
     <form method="GET" action="{{ route('admin.products.index') }}"
@@ -111,15 +108,13 @@
                         <span class="px-2 py-0.5 rounded text-xs {{ $map[$p->status] }}">{{ $p->status }}</span>
                     </td>
                     <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                        <a href="{{ route('admin.products.edit', $p) }}" class="text-indigo-600 hover:underline">Sửa</a>
+                        <x-admin.edit-link :href="route('admin.products.edit', $p)" />
                         <form method="POST" action="{{ route('admin.products.destroy', $p) }}" class="inline" onsubmit="
                                         return confirm('Xoá sản phẩm này?');
                                     ">
                             @csrf
                             @method ('DELETE')
-                            <button class="text-red-600 hover:underline">
-                                Xoá
-                            </button>
+                            <x-admin.delete-button />
                         </form>
                     </td>
                 </tr>

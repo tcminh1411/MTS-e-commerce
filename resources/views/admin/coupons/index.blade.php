@@ -11,12 +11,7 @@
                 Danh sách mã giảm giá
                 <span class="text-gray-500">({{ $counts['all'] }})</span>
             </h2>
-            <a
-                href="{{ route('admin.coupons.create') }}"
-                class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700"
-            >
-                + Thêm mã
-            </a>
+            <x-admin.create-button :href="route('admin.coupons.create')" label="+ Thêm mã giảm giá" />
         </div>
 
         <form
@@ -240,11 +235,7 @@
                                         <div
                                             class="flex items-center gap-2 text-xs"
                                         >
-                                            <a
-                                                href="{{ route('admin.coupons.edit', $c) }}"
-                                                class="text-indigo-600 hover:underline"
-                                                >Sửa</a
-                                            >
+                                            <x-admin.edit-link :href="route('admin.coupons.edit', $c)" />
                                             <span class="text-gray-300">|</span>
                                             <a
                                                 href="{{ route('admin.coupons.usages', $c) }}"
@@ -259,12 +250,7 @@
                                             >
                                                 @csrf
                                                 @method ('DELETE')
-                                                <button
-                                                    type="submit"
-                                                    class="text-red-600 hover:underline"
-                                                >
-                                                    Xoá
-                                                </button>
+                                                <x-admin.delete-button />
                                             </form>
                                         </div>
                                     </td>

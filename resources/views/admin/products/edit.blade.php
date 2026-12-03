@@ -1,9 +1,11 @@
 {{-- Mẫu giao diện chỉnh sửa sản phẩm trong trang quản trị. --}}
 @extends ('layouts.admin')
-@section ('page_title', 'Sửa sản phẩm')
+@section ('title', 'Chỉnh sửa sản phẩm')
+@section ('page_title', 'Chỉnh sửa sản phẩm')
 
 @section ('content')
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-7xl">
+<x-admin.form-page title="Chỉnh sửa sản phẩm" :back-url="route('admin.products.index')" wide>
+    <div class="rounded-xl bg-white p-6 shadow-sm">
         <form
             id="product-edit-form"
             method="POST"
@@ -15,4 +17,5 @@
             @include ('admin.products._form')
         </form>
     </div>
+</x-admin.form-page>
 @endsection

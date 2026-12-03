@@ -14,10 +14,7 @@
                 <span class="text-gray-500">({{ $pages->total() }})</span>
             </h2>
         </div>
-        <a href="{{ route('admin.pages.create') }}"
-            class="px-4 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-700">
-            + Thêm trang
-        </a>
+        <x-admin.create-button :href="route('admin.pages.create')" label="+ Thêm trang" />
     </div>
 
     {{-- Filter --}}
@@ -105,17 +102,12 @@
                                 class="text-xs text-gray-600 hover:underline">
                                 Xem
                             </a>
-                            <a href="{{ route('admin.pages.edit', $page) }}"
-                                class="text-xs text-indigo-600 hover:underline">
-                                Sửa
-                            </a>
+                            <x-admin.edit-link :href="route('admin.pages.edit', $page)" />
                             <form method="POST" action="{{ route('admin.pages.destroy', $page) }}"
                                 onsubmit="return confirm('Xoá trang &quot;{{ $page->title }}&quot;?');" class="inline">
                                 @csrf
                                 @method ('DELETE')
-                                <button type="submit" class="text-xs text-red-600 hover:underline">
-                                    Xoá
-                                </button>
+                                <x-admin.delete-button />
                             </form>
                         </div>
                     </td>
@@ -125,7 +117,7 @@
                     <td colspan="7" class="px-4 py-10 text-center text-gray-500 text-sm">
                         Chưa có trang nào.
                         <a href="{{ route('admin.pages.create') }}" class="text-indigo-600 hover:underline">
-                            Tạo trang đầu tiên
+                            Thêm trang đầu tiên
                         </a>
                     </td>
                 </tr>

@@ -11,12 +11,7 @@
                 Danh sách bài viết blog
                 <span class="text-gray-500">({{ $posts->total() }})</span>
             </h2>
-            <a
-                href="{{ route('admin.posts.create') }}"
-                class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700"
-            >
-                + Thêm bài viết
-            </a>
+            <x-admin.create-button :href="route('admin.posts.create')" label="+ Thêm bài viết" />
         </div>
 
         <form
@@ -170,11 +165,7 @@
                                             >Xem</a
                                         >
                                     @endif
-                                    <a
-                                        href="{{ route('admin.posts.edit', $post) }}"
-                                        class="text-xs text-indigo-600 hover:underline"
-                                        >Sửa</a
-                                    >
+                                    <x-admin.edit-link :href="route('admin.posts.edit', $post)" />
                                     <form
                                         method="POST"
                                         action="{{ route('admin.posts.destroy', $post) }}"
@@ -183,12 +174,7 @@
                                     >
                                         @csrf
                                         @method ('DELETE')
-                                        <button
-                                            type="submit"
-                                            class="text-xs text-red-600 hover:underline"
-                                        >
-                                            Xoá
-                                        </button>
+                                        <x-admin.delete-button />
                                     </form>
                                 </div>
                             </td>
@@ -203,7 +189,7 @@
                                 <a
                                     href="{{ route('admin.posts.create') }}"
                                     class="text-indigo-600 hover:underline"
-                                    >Tạo bài viết đầu tiên</a
+                                    >Thêm bài viết đầu tiên</a
                                 >
                             </td>
                         </tr>

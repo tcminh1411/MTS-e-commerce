@@ -1,9 +1,11 @@
 {{-- Mẫu giao diện chỉnh sửa thương hiệu trong trang quản trị. --}}
 @extends ('layouts.admin')
-@section ('page_title', 'Sửa thương hiệu')
+@section ('title', 'Chỉnh sửa thương hiệu')
+@section ('page_title', 'Chỉnh sửa thương hiệu')
 
 @section ('content')
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-3xl">
+<x-admin.form-page title="Chỉnh sửa thương hiệu" :back-url="route('admin.brands.index')">
+    <div class="rounded-xl bg-white p-6 shadow-sm">
         <form
             method="POST"
             action="{{ route('admin.brands.update', $brand) }}"
@@ -14,4 +16,5 @@
             @include ('admin.brands._form')
         </form>
     </div>
+</x-admin.form-page>
 @endsection

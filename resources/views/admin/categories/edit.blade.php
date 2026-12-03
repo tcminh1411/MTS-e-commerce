@@ -1,9 +1,11 @@
 {{-- Mẫu giao diện chỉnh sửa danh mục trong trang quản trị. --}}
 @extends ('layouts.admin')
-@section ('page_title', 'Sửa danh mục')
+@section ('title', 'Chỉnh sửa danh mục')
+@section ('page_title', 'Chỉnh sửa danh mục')
 
 @section ('content')
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-3xl">
+<x-admin.form-page title="Chỉnh sửa danh mục" :back-url="route('admin.categories.index')">
+    <div class="rounded-xl bg-white p-6 shadow-sm">
         <form
             method="POST"
             action="{{ route('admin.categories.update', $category) }}"
@@ -14,4 +16,5 @@
             @include ('admin.categories._form')
         </form>
     </div>
+</x-admin.form-page>
 @endsection

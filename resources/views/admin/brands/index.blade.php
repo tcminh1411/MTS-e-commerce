@@ -9,12 +9,7 @@
                 Danh sách thương hiệu
                 <span class="text-gray-500">({{ $brands->total() }})</span>
             </h2>
-            <a
-                href="{{ route('admin.brands.create') }}"
-                class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700"
-            >
-                + Thêm thương hiệu
-            </a>
+            <x-admin.create-button :href="route('admin.brands.create')" label="+ Thêm thương hiệu" />
         </div>
 
         <form
@@ -103,11 +98,7 @@
                             <td
                                 class="px-4 py-3 text-right space-x-2 whitespace-nowrap"
                             >
-                                <a
-                                    href="{{ route('admin.brands.edit', $b) }}"
-                                    class="text-indigo-600 hover:underline"
-                                    >Sửa</a
-                                >
+                                <x-admin.edit-link :href="route('admin.brands.edit', $b)" />
                                 <form
                                     method="POST"
                                     action="{{ route('admin.brands.destroy', $b) }}"
@@ -118,11 +109,7 @@
                                 >
                                     @csrf
                                     @method ('DELETE')
-                                    <button
-                                        class="text-red-600 hover:underline"
-                                    >
-                                        Xoá
-                                    </button>
+                                    <x-admin.delete-button />
                                 </form>
                             </td>
                         </tr>

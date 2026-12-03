@@ -10,10 +10,7 @@
             Danh sách kho hàng
             <span class="text-gray-500">({{ $warehouses->total() }})</span>
         </h2>
-        <a href="{{ route('admin.warehouses.create') }}"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-            + Thêm kho
-        </a>
+        <x-admin.create-button :href="route('admin.warehouses.create')" label="+ Thêm kho" />
     </div>
 
     <form method="GET" action="{{ route('admin.warehouses.index') }}"
@@ -70,15 +67,12 @@
                         </span>
                     </td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                        <a href="{{ route('admin.warehouses.edit', $w) }}"
-                            class="text-indigo-600 hover:underline text-sm">Sửa</a>
+                        <x-admin.edit-link :href="route('admin.warehouses.edit', $w)" />
                         <form method="POST" action="{{ route('admin.warehouses.destroy', $w) }}"
                             class="inline-block ml-3" onsubmit="return confirm('Xoá kho này?');">
                             @csrf
                             @method ('DELETE')
-                            <button type="submit" class="text-red-600 hover:underline text-sm">
-                                Xoá
-                            </button>
+                            <x-admin.delete-button />
                         </form>
                     </td>
                 </tr>

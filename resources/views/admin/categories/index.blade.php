@@ -10,12 +10,7 @@
                 Danh sách danh mục
                 <span class="text-gray-500">({{ $categories->total() }})</span>
             </h2>
-            <a
-                href="{{ route('admin.categories.create') }}"
-                class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700"
-            >
-                + Thêm danh mục
-            </a>
+            <x-admin.create-button :href="route('admin.categories.create')" label="+ Thêm danh mục" />
         </div>
 
         <form
@@ -93,11 +88,7 @@
                             <td
                                 class="px-4 py-3 text-right space-x-2 whitespace-nowrap"
                             >
-                                <a
-                                    href="{{ route('admin.categories.edit', $c) }}"
-                                    class="text-indigo-600 hover:underline"
-                                    >Sửa</a
-                                >
+                                <x-admin.edit-link :href="route('admin.categories.edit', $c)" />
                                 <form
                                     method="POST"
                                     action="{{ route('admin.categories.destroy', $c) }}"
@@ -108,11 +99,7 @@
                                 >
                                     @csrf
                                     @method ('DELETE')
-                                    <button
-                                        class="text-red-600 hover:underline"
-                                    >
-                                        Xoá
-                                    </button>
+                                    <x-admin.delete-button />
                                 </form>
                             </td>
                         </tr>

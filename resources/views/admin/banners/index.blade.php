@@ -11,10 +11,7 @@
             Danh sách banner
             <span class="text-gray-500">({{ $banners->total() }})</span>
         </h2>
-        <a href="{{ route('admin.banners.create') }}"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-            + Thêm banner
-        </a>
+        <x-admin.create-button :href="route('admin.banners.create')" label="+ Thêm banner" />
     </div>
 
     <form method="GET" action="{{ route('admin.banners.index') }}"
@@ -122,15 +119,12 @@
                         </td>
                         <td class="px-3 py-3">
                             <div class="flex items-center gap-2">
-                                <a href="{{ route('admin.banners.edit', $b) }}"
-                                    class="text-indigo-600 hover:underline text-xs">Sửa</a>
+                                <x-admin.edit-link :href="route('admin.banners.edit', $b)" />
                                 <form method="POST" action="{{ route('admin.banners.destroy', $b) }}"
                                     onsubmit="return confirm('Xoá banner #{{ $b->id }}?');">
                                     @csrf
                                     @method ('DELETE')
-                                    <button type="submit" class="text-red-600 hover:underline text-xs">
-                                        Xoá
-                                    </button>
+                                    <x-admin.delete-button />
                                 </form>
                             </div>
                         </td>

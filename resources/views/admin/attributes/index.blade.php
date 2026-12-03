@@ -24,12 +24,7 @@
                 Danh sách thuộc tính
                 <span class="text-gray-500">({{ $attributes->total() }})</span>
             </h2>
-            <a
-                href="{{ route('admin.attributes.create') }}"
-                class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700"
-            >
-                + Thêm thuộc tính
-            </a>
+            <x-admin.create-button :href="route('admin.attributes.create')" label="+ Thêm thuộc tính" />
         </div>
 
         <form
@@ -91,12 +86,7 @@
                             <td class="px-4 py-3 text-center">{{ $attribute->values_count }}</td>
                             <td class="px-4 py-3 text-center">{{ $attribute->product_attributes_count }}</td>
                             <td class="space-x-3 whitespace-nowrap px-4 py-3 text-right">
-                                <a
-                                    href="{{ route('admin.attributes.edit', $attribute) }}"
-                                    class="text-indigo-600 hover:underline"
-                                >
-                                    Sửa
-                                </a>
+                                <x-admin.edit-link :href="route('admin.attributes.edit', $attribute)" />
                                 <form
                                     method="POST"
                                     action="{{ route('admin.attributes.destroy', $attribute) }}"
@@ -105,7 +95,7 @@
                                 >
                                     @csrf
                                     @method ('DELETE')
-                                    <button class="text-red-600 hover:underline">Xoá</button>
+                                    <x-admin.delete-button />
                                 </form>
                             </td>
                         </tr>

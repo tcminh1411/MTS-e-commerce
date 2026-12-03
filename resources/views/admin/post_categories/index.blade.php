@@ -11,12 +11,7 @@
                 Danh sách danh mục blog
                 <span class="text-gray-500">({{ $categories->total() }})</span>
             </h2>
-            <a
-                href="{{ route('admin.post_categories.create') }}"
-                class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700"
-            >
-                + Thêm danh mục
-            </a>
+            <x-admin.create-button :href="route('admin.post_categories.create')" label="+ Thêm danh mục blog" />
         </div>
 
         <form
@@ -122,11 +117,7 @@
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <div class="inline-flex items-center gap-2">
-                                    <a
-                                        href="{{ route('admin.post_categories.edit', $category) }}"
-                                        class="text-xs text-indigo-600 hover:underline"
-                                        >Sửa</a
-                                    >
+                                    <x-admin.edit-link :href="route('admin.post_categories.edit', $category)" />
                                     <form
                                         method="POST"
                                         action="{{ route('admin.post_categories.destroy', $category) }}"
@@ -135,12 +126,7 @@
                                     >
                                         @csrf
                                         @method ('DELETE')
-                                        <button
-                                            type="submit"
-                                            class="text-xs text-red-600 hover:underline"
-                                        >
-                                            Xoá
-                                        </button>
+                                        <x-admin.delete-button />
                                     </form>
                                 </div>
                             </td>
@@ -155,7 +141,7 @@
                                 <a
                                     href="{{ route('admin.post_categories.create') }}"
                                     class="text-indigo-600 hover:underline"
-                                    >Tạo danh mục đầu tiên</a
+                                    >Thêm danh mục đầu tiên</a
                                 >
                             </td>
                         </tr>

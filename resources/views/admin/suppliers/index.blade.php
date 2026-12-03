@@ -9,10 +9,7 @@
             Danh sách nhà cung cấp
             <span class="text-gray-500">({{ $suppliers->total() }})</span>
         </h2>
-        <a href="{{ route('admin.suppliers.create') }}"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-            + Thêm nhà cung cấp
-        </a>
+        <x-admin.create-button :href="route('admin.suppliers.create')" label="+ Thêm nhà cung cấp" />
     </div>
 
     <form method="GET" action="{{ route('admin.suppliers.index') }}"
@@ -58,7 +55,7 @@
                         <div class="font-medium">{{ $supplier->name }}</div>
                     </td>
                     <td class="px-4 py-3">
-                        <div class="text-xs text-gray-500">{{ $supplier->tax_code ?: '—' }}</div>
+                        <div class="text-xs text-gray-500">{{ $supplier->tax_code ?: '-' }}</div>
                     </td>
                     <td class="px-4 py-3">
                         @if ($supplier->phone)
@@ -68,11 +65,11 @@
                         <div class="text-xs text-gray-500">{{ $supplier->email }}</div>
                         @endif
                         @if (! $supplier->phone && ! $supplier->email)
-                        <span class="text-gray-400">—</span>
+                        <span class="text-gray-400">-</span>
                         @endif
                     </td>
                     <td class="px-4 py-3">
-                        {{ $supplier->address ?: '—' }}
+                        {{ $supplier->address ?: '-' }}
                     </td>
                     <td class="px-4 py-3">
                         @if ($supplier->is_active)
@@ -82,15 +79,12 @@
                         @endif
                     </td>
                     <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                        <a href="{{ route('admin.suppliers.edit', $supplier) }}"
-                            class="text-indigo-600 hover:underline">Sửa</a>
+                        <x-admin.edit-link :href="route('admin.suppliers.edit', $supplier)" />
                         <form method="POST" action="{{ route('admin.suppliers.destroy', $supplier) }}" class="inline"
                             onsubmit="return confirm('Bạn có chắc muốn xoá nhà cung cấp này?');">
                             @csrf
                             @method ('DELETE')
-                            <button class="text-red-600 hover:underline">
-                                Xoá
-                            </button>
+                            <x-admin.delete-button />
                         </form>
                     </td>
                 </tr>

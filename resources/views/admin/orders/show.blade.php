@@ -17,13 +17,7 @@
                 · Ghi nhận: {{ $order->placed_at->format('d/m/Y H:i') }}
                 @endif
             </p>
-            <a href="{{ route('admin.orders.index') }}"
-                class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-                </svg>
-                Quay lại danh sách
-            </a>
+            <x-admin.back-button :href="route('admin.orders.index')" />
         </div>
         <div class="flex items-center gap-3">
             @php
@@ -377,7 +371,8 @@
                         @else
                         <div class="font-medium">
                             @if ($h->from_status)
-                            {{ $statuses[$h->from_status] ?? $h->from_status }} →
+                            <span>{{ $statuses[$h->from_status] ?? $h->from_status }}</span>
+                            <x-icons.arrow direction="right" class="inline-block align-middle" />
                             @endif
                             <span class="text-indigo-700">{{ $statuses[$h->to_status] ?? $h->to_status }}</span>
                         </div>

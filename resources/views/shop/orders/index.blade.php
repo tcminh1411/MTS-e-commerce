@@ -11,9 +11,11 @@
                 Bạn chưa có đơn hàng nào.
                 <a
                     href="{{ route('products.index') }}"
-                    class="text-indigo-600 hover:underline"
-                    >Khám phá ngay →</a
+                    class="inline-flex items-center gap-1 text-indigo-600 hover:underline"
                 >
+                    <span>Khám phá ngay</span>
+                    <x-icons.arrow direction="right" />
+                </a>
             </div>
         @else
             @php
