@@ -33,7 +33,7 @@ class TestingSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
-        $admin->assignRole('admin');
+        $admin->syncRoles('admin');
 
         $customer = User::updateOrCreate(
             ['email' => 'customer@testing.local'],
@@ -45,7 +45,7 @@ class TestingSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
-        $customer->assignRole('customer');
+        $customer->syncRoles('customer');
 
         $category = Category::updateOrCreate(
             ['slug' => 'testing-category'],

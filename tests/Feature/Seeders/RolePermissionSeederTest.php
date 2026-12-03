@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Feature\Seeders;
+
+use App\Models\User;
+use Database\Seeders\DemoBaseUserSeeder;
+use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\TestingSeeder;
+use Database\Seeders\UserSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class RolePermissionSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_permissions_are_synchronized_and_warehouse_access_is_limited(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
+
+        $admin = Role::findByName('admin');
+        $staff = Role::findByName('staff');
+        $warehouse = Role::findByName('warehouse');
+        $customer = Role::findByName('customer');
+
+        $this->assertTrue($admin->hasPermissionTo('content.manage'));
+        $this->assertTrue($admin->hasPermissionTo('category.delete'));
+        $this->assertTrue($staff->hasPermissionTo('category.create'));
+        $this->assertFalse($staff->hasPermissionTo('category.delete'));
+        $this->assertFalse($staff->hasPermissionTo('import-receipt.approve'));
+        $this->assertSame(
+            [
+                'import-receipt.create',
+                'import-receipt.update',
+                'import-receipt.view',
+                'inventory.adjust',
+                'inventory.view',
+            ],
+            $warehouse->permissions->pluck('name')->sort()->values()->all(),
+        );
+        $this->assertCount(0, $customer->permissions);
+    }
+
+    public function test_seeded_accounts_have_their_single_expected_role_and_rerun_safely(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $this->seed(UserSeeder::class);
+        $this->seed(DemoBaseUserSeeder::class);
+        $this->seed(DemoBaseUserSeeder::class);
+
+        $this->assertSame(
+            ['admin'],
+            User::where('email', 'admin@example.com')->firstOrFail()->getRoleNames()->all(),
+        );
+        $this->assertSame(
+            ['staff'],
+            User::where('email', 'staff@example.com')->firstOrFail()->getRoleNames()->all(),
+        );
+        $this->assertSame(
+            ['warehouse'],
+            User::where('email', 'warehouse@example.com')->firstOrFail()->getRoleNames()->all(),
+        );
+        $this->assertSame(11, User::query()->count());
+    }
+
+    public function test_warehouse_dashboard_redirects_to_inventory(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $warehouseUser = User::factory()->create();
+        $warehouseUser->assignRole('warehouse');
+
+        $this->actingAs($warehouseUser)
+            ->get(route('dashboard'))
+            ->assertRedirect(route('admin.inventories.index'));
+    }
+
+    public function test_testing_seeder_can_be_run_repeatedly(): void
+    {
+        $this->seed(TestingSeeder::class);
+        $this->seed(TestingSeeder::class);
+
+        $this->assertSame(
+            ['admin'],
+            User::where('email', 'admin@example.com')->firstOrFail()->getRoleNames()->all(),
+        );
+        $this->assertSame(
+            ['customer'],
+            User::where('email', 'customer@testing.local')->firstOrFail()->getRoleNames()->all(),
+        );
+    }
+}

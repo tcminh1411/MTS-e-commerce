@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
-// Mục đích: tạo staff và 8 customer factory cho dữ liệu demo.
+// Mục đích: tạo staff, warehouse và 8 customer factory cho dữ liệu demo.
 // Phụ thuộc: RolePermissionSeeder.
 class DemoBaseUserSeeder extends Seeder
 {
@@ -24,7 +24,19 @@ class DemoBaseUserSeeder extends Seeder
                 'email_verified_at' => now(),
             ]
         );
-        $staff->assignRole('staff');
+        $staff->syncRoles('staff');
+
+        $warehouse = User::firstOrCreate(
+            ['email' => 'warehouse@example.com'],
+            [
+                'full_name' => 'Nhân viên kho',
+                'phone' => '0900000005',
+                'password' => Hash::make('password'),
+                'status' => 'active',
+                'email_verified_at' => now(),
+            ]
+        );
+        $warehouse->syncRoles('warehouse');
 
         for ($customerNumber = 1; $customerNumber <= self::CUSTOMER_COUNT; $customerNumber++) {
             $email = "factory-customer{$customerNumber}@demo.local";
@@ -36,7 +48,7 @@ class DemoBaseUserSeeder extends Seeder
                 ['email' => $email],
                 $customerData
             );
-            $customer->assignRole('customer');
+            $customer->syncRoles('customer');
         }
     }
 }

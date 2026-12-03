@@ -28,8 +28,14 @@ class DemoPersonalDataSeeder extends Seeder
     private const STATUSES_ADMIN = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'];
 
     private const STATUSES_TCMINH = [
-        'pending', 'pending', 'confirmed', 'confirmed',
-        'shipping', 'shipping', 'completed', 'cancelled',
+        'pending',
+        'pending',
+        'confirmed',
+        'confirmed',
+        'shipping',
+        'shipping',
+        'completed',
+        'cancelled',
     ];
 
     public function run(InventoryService $inventoryService, DemoOrderInventory $demoOrderInventory): void
@@ -43,31 +49,31 @@ class DemoPersonalDataSeeder extends Seeder
             ['email' => 'tcminh@example.com'],
             [
                 'full_name' => 'Thái Cao Minh',
-                'password' => Hash::make('mật khẩu'),
+                'password' => Hash::make('password'),
                 'status' => 'active',
                 'email_verified_at' => now(),
             ]
         );
-        $tcminh->assignRole('customer');
+        $tcminh->syncRoles('customer');
 
         // Account thực của owner (email real)
         $tcminh1411 = User::firstOrCreate(
             ['email' => 'tcminh1411@gmail.com'],
             [
                 'full_name' => 'Thái Cao Minh',
-                'password' => Hash::make('mật khẩu'),
+                'password' => Hash::make('password'),
                 'status' => 'active',
                 'email_verified_at' => now(),
             ]
         );
-        $tcminh1411->assignRole('customer');
+        $tcminh1411->syncRoles('customer');
         $this->command->line(
-            '  · tcminh1411@gmail.com: '.($tcminh1411->wasRecentlyCreated ? 'created' : 'already exists')
+            '  · tcminh1411@gmail.com: ' . ($tcminh1411->wasRecentlyCreated ? 'created' : 'already exists')
         );
 
         $this->command->line(
-            '  · tcminh@example.com: '.($tcminh->wasRecentlyCreated ? 'created (password: mật khẩu)' : 'already exists')
-            ." (name: {$tcminh->full_name})"
+            '  · tcminh@example.com: ' . ($tcminh->wasRecentlyCreated ? 'created (password: password)' : 'already exists')
+                . " (name: {$tcminh->full_name})"
         );
 
         $this->seedCart($admin, 2);
@@ -168,7 +174,7 @@ class DemoPersonalDataSeeder extends Seeder
         }
 
         foreach ($statuses as $i => $status) {
-            $orderNumber = 'ORD-'.$prefix.'-'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT);
+            $orderNumber = 'ORD-' . $prefix . '-' . str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT);
 
             $existing = Order::where('order_number', $orderNumber)->first();
             if ($existing) {
@@ -222,7 +228,7 @@ class DemoPersonalDataSeeder extends Seeder
                 'recipient_name' => $user->full_name ?? 'Khách',
                 'recipient_phone' => '0900000000',
                 'recipient_email' => $user->email,
-                'shipping_address' => 'Địa chỉ demo - '.$user->email,
+                'shipping_address' => 'Địa chỉ demo - ' . $user->email,
                 'placed_at' => $placedAt,
             ]);
 
