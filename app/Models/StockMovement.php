@@ -19,6 +19,7 @@ class StockMovement extends Model
         'manual' => 'Thủ công',
         'order' => 'Đơn hàng',
         'return' => 'Trả hàng',
+        'import_receipt' => 'Phiếu nhập kho',
     ];
 
     protected $fillable = [

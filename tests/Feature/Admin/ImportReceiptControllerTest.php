@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\ImportReceipt;
+use App\Models\ImportReceiptDetail;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Notifications\AdminActivityNotification;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class ImportReceiptControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+    }
+
+    public function test_creating_receipt_notifies_admin_with_receipt_link(): void
+    {
+        $creator = $this->userWithRole('staff');
+        $notificationRecipient = $this->userWithRole('admin');
+        $supplier = Supplier::create(['name' => 'Test supplier']);
+        $warehouse = Warehouse::create([
+            'name' => 'Test warehouse',
+            'code' => 'WH-TEST',
+            'is_active' => true,
+        ]);
+        $variant = $this->makeVariant();
+
+        $response = $this->actingAs($creator)->post(route('admin.import_receipts.store'), [
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'details' => [
+                [
+                    'product_variant_id' => $variant->id,
+                    'quantity' => 2,
+                    'unit_cost' => 1000,
+                ],
+            ],
+        ]);
+
+        $receipt = ImportReceipt::query()->firstOrFail();
+        $response->assertRedirect(route('admin.import_receipts.edit', $receipt))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('import_receipts', [
+            'id' => $receipt->id,
+            'status' => ImportReceipt::STATUS_DRAFT,
+        ]);
+        $notification = $notificationRecipient->notifications()->firstOrFail();
+        $this->assertSame(AdminActivityNotification::class, $notification->type);
+        $this->assertSame('Phiếu nhập mới', $notification->data['title']);
+        $this->assertSame('Phiếu nhập #'.$receipt->id.' vừa được tạo', $notification->data['message']);
+        $this->assertSame(route('admin.import_receipts.show', $receipt), $notification->data['url']);
+        $this->assertSame($creator->full_name, $notification->data['actor']);
+        $this->assertArrayHasKey('time', $notification->data);
+    }
+
+    public function test_confirming_receipt_notifies_staff_after_stock_is_received(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $notificationRecipient = $this->userWithRole('staff');
+        $supplier = Supplier::create(['name' => 'Test supplier']);
+        $warehouse = Warehouse::create([
+            'name' => 'Test warehouse',
+            'code' => 'WH-TEST',
+            'is_active' => true,
+        ]);
+        $variant = $this->makeVariant();
+        $receipt = ImportReceipt::create([
+            'code' => 'PN-2026-TEST-001',
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'status' => ImportReceipt::STATUS_DRAFT,
+            'created_by' => $admin->id,
+        ]);
+        ImportReceiptDetail::create([
+            'import_receipt_id' => $receipt->id,
+            'product_variant_id' => $variant->id,
+            'product_name' => 'Test product',
+            'sku' => $variant->sku,
+            'quantity' => 2,
+            'unit_cost' => 1000,
+        ]);
+        Notification::fake();
+
+        $response = $this->actingAs($admin)
+            ->post(route('admin.import_receipts.confirm', $receipt));
+
+        $response->assertRedirect(route('admin.import_receipts.show', $receipt))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('import_receipts', [
+            'id' => $receipt->id,
+            'status' => ImportReceipt::STATUS_COMPLETED,
+        ]);
+        $this->assertDatabaseHas('inventories', [
+            'warehouse_id' => $warehouse->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 2,
+        ]);
+        Notification::assertSentTo(
+            $notificationRecipient,
+            AdminActivityNotification::class,
+            fn (AdminActivityNotification $notification): bool => $notification->title === 'Phiếu nhập đã xác nhận'
+                && $notification->message === 'Phiếu nhập #'.$receipt->id.' vừa được xác nhận'
+                && $notification->url === route('admin.import_receipts.show', $receipt)
+                && $notification->actor === $admin->full_name,
+        );
+    }
+
+    public function test_warehouse_can_create_receipts_but_cannot_confirm_them(): void
+    {
+        $warehouseUser = $this->userWithRole('warehouse');
+        $supplier = Supplier::create(['name' => 'Test supplier']);
+        $warehouse = Warehouse::create([
+            'name' => 'Test warehouse',
+            'code' => 'WH-TEST',
+            'is_active' => true,
+        ]);
+        $variant = $this->makeVariant();
+
+        $response = $this->actingAs($warehouseUser)->post(route('admin.import_receipts.store'), [
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'details' => [
+                [
+                    'product_variant_id' => $variant->id,
+                    'quantity' => 2,
+                    'unit_cost' => 1000,
+                ],
+            ],
+        ]);
+
+        $receipt = ImportReceipt::query()->firstOrFail();
+        $response->assertRedirect(route('admin.import_receipts.edit', $receipt))
+            ->assertSessionHasNoErrors();
+        $this->get(route('admin.import_receipts.edit', $receipt))->assertOk();
+        $this->post(route('admin.import_receipts.confirm', $receipt))->assertForbidden();
+
+        $this->assertDatabaseHas('import_receipts', [
+            'id' => $receipt->id,
+            'status' => ImportReceipt::STATUS_DRAFT,
+        ]);
+        $this->assertDatabaseMissing('inventories', [
+            'warehouse_id' => $warehouse->id,
+            'product_variant_id' => $variant->id,
+        ]);
+    }
+
+    private function userWithRole(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole($role);
+
+        return $user;
+    }
+
+    private function makeVariant(): ProductVariant
+    {
+        $product = Product::create([
+            'name' => 'Test product',
+            'slug' => 'test-product',
+            'status' => 'active',
+        ]);
+
+        return ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'TEST-VARIANT',
+            'name' => 'Default',
+            'is_default' => true,
+            'stock' => 0,
+            'status' => 'active',
+        ]);
+    }
+}

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\StockAvailableMail;
+use App\Models\ImportReceipt;
 use App\Models\Inventory;
 use App\Models\Order;
 use App\Models\ProductVariant;
@@ -387,5 +388,105 @@ class InventoryService
             ->pluck('warehouse_id')
             ->unique()
             ->values();
+    }
+
+    /**
+     * Cộng tồn kho từ phiếu nhập đã confirm.
+     * PHẢI gọi bên trong DB::transaction của ImportReceiptService::confirm(),
+     * vì lockForUpdate chỉ có hiệu lực khi có transaction bao ngoài.
+     */
+    public function receive(ImportReceipt $receipt): void
+    {
+        $receipt->loadMissing('details');
+
+        foreach ($receipt->details as $detail) {
+            $this->applyInbound(
+                warehouseId: (int) $receipt->warehouse_id,
+                variantId: (int) $detail->product_variant_id,
+                quantity: (int) $detail->quantity,
+                unitCost: (int) $detail->unit_cost,
+                referenceType: 'import_receipt',
+                referenceId: (int) $receipt->id,
+                note: "Nhập kho theo phiếu {$receipt->code}",
+                userId: $receipt->confirmed_by ? (int) $receipt->confirmed_by : null,
+            );
+        }
+    }
+
+    /**
+     * Cộng tồn kho cho 1 dòng. Lock variant trước để tránh deadlock với các
+     * luồng khác (đặt variant là resource trung tâm).
+     */
+    private function applyInbound(
+        int $warehouseId,
+        int $variantId,
+        int $quantity,
+        int $unitCost,
+        string $referenceType,
+        int $referenceId,
+        string $note,
+        ?int $userId,
+    ): void {
+        if ($quantity <= 0) {
+            return;
+        }
+
+        // 1) Lock variant
+        $variant = ProductVariant::query()
+            ->whereKey($variantId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $oldStock = (int) $variant->stock;
+        $oldCost = (int) ($variant->cost_price ?? 0);
+
+        // 2) Đảm bảo row inventories tồn tại rồi lock nó
+        DB::table('inventories')->insertOrIgnore([
+            'warehouse_id' => $warehouseId,
+            'product_variant_id' => $variantId,
+            'quantity' => 0,
+            'low_stock_threshold' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $inventory = Inventory::query()
+            ->where('warehouse_id', $warehouseId)
+            ->where('product_variant_id', $variantId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Lấy tồn TRƯỚC khi cộng, phải lấy ở đây, trước khi save
+        $stockBefore = (int) $inventory->quantity;
+        $stockAfter = $stockBefore + $quantity;
+        $inventory->quantity = $stockBefore + $quantity;
+        $inventory->save();
+
+        // 3) Đồng bộ variant.stock = tổng tồn trên tất cả kho
+        $totalStock = (int) Inventory::where('product_variant_id', $variantId)->sum('quantity');
+
+        // 4) Giá vốn bình quân gia quyền (theo tồn cũ của variant trước khi cộng)
+        $totalQty = $oldStock + $quantity;
+        $weightedCost = $totalQty > 0
+            ? (int) round(($oldStock * $oldCost + $quantity * $unitCost) / $totalQty)
+            : $unitCost;
+
+        $variant->stock = $totalStock;
+        $variant->cost_price = $weightedCost;
+        $variant->save();
+
+        // 5) Ghi stock movement (audit trail)
+        StockMovement::create([
+            'warehouse_id' => $warehouseId,
+            'product_variant_id' => $variantId,
+            'type' => 'in',
+            'quantity' => $quantity,
+            'stock_before' => $stockBefore,
+            'stock_after' => $stockAfter,
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
+            'note' => $note.' — '.$quantity.' × '.number_format($unitCost, 0, ',', '.').'đ',
+            'created_by' => $userId,
+        ]);
     }
 }

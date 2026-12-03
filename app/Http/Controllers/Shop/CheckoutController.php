@@ -77,17 +77,21 @@ class CheckoutController extends Controller
 
         // Chỉ zone active, chỉ rate active + khả dụng cho subtotal & weight hiện tại
         $zones = ShippingZone::active()
-            ->with(['rates' => fn ($q) => $q
-                ->where('is_active', true)
-                ->forSubtotal($subtotal)
-                ->forWeight($totalWeightGram)
-                ->orderBy('sort_order'),
+            ->with([
+                'rates' => fn ($q) => $q
+                    ->where('is_active', true)
+                    ->forSubtotal($subtotal)
+                    ->forWeight($totalWeightGram)
+                    ->orderBy('sort_order'),
             ])
             ->get();
 
         $user = Auth::user();
 
-        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'user'));
+        $addresses = Auth::check() ? Auth::user()->addresses : collect();
+        $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
+
+        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'user', 'addresses', 'defaultAddress'));
     }
 
     public function buyNow(Request $request, ProductVariantService $productVariantService): RedirectResponse
@@ -116,7 +120,8 @@ class CheckoutController extends Controller
         if ($product->product_type === 'simple') {
             $variant = $productVariantService->ensureDefaultForSimpleProduct($product);
 
-            if ($variant->status !== 'active'
+            if (
+                $variant->status !== 'active'
                 || ($variantId !== null && (int) $variantId !== $variant->id)
             ) {
                 throw ValidationException::withMessages([
@@ -167,6 +172,12 @@ class CheckoutController extends Controller
 
     public function place(Request $request): RedirectResponse
     {
+        // Gop dia chi moi tu form tao nhanh vao shipping_address truoc khi validate
+        if ($request->filled('new_address_line')) {
+            $full = collect([$request->input('new_address_line'), $request->input('new_ward'), $request->input('new_district'), $request->input('new_province')])->filter()->implode(', ');
+            $request->merge(['shipping_address' => $full]);
+        }
+
         $data = $request->validate([
             'recipient_name' => ['required', 'string', 'max:255'],
             'recipient_phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{8,20}$/'],
@@ -205,12 +216,36 @@ class CheckoutController extends Controller
         }
 
         try {
+            // Luu dia chi moi tu checkout neu user tick luu
+            if (Auth::check() && $request->boolean('save_new_address') && ! empty($data['shipping_address'])) {
+                $exists = Auth::user()->addresses()->where('address_line', $data['shipping_address'])->exists();
+                if (! $exists) {
+                    $isFirst = Auth::user()->addresses()->count() === 0;
+                    Auth::user()->addresses()->create([
+                        'label' => $request->input('new_label'),
+                        'recipient_name' => $data['recipient_name'],
+                        'recipient_phone' => $data['recipient_phone'],
+                        'address_line' => $request->input('new_address_line') ?: $data['shipping_address'],
+                        'ward' => $request->input('new_ward'),
+                        'district' => $request->input('new_district'),
+                        'province' => $request->input('new_province'),
+                        'is_default' => $isFirst,
+                    ]);
+                }
+            }
+
             $order = $this->orderService->placeOrder($data, $buyNowItem);
         } catch (RuntimeException $e) {
             return back()
                 ->withInput()
                 ->with('error', $e->getMessage());
         }
+
+        notifyAdmins(
+            'Đơn hàng mới',
+            'Đơn #'.$order->id.' vừa được tạo',
+            route('admin.orders.show', $order),
+        );
 
         // Guest: lưu order id vào session để xem lại
         if (! Auth::check()) {
