@@ -38,6 +38,7 @@ class VNPayService
             'vnp_ReturnUrl' => $cfg['return_url'],
             'vnp_IpAddr' => $ipAddr,
             'vnp_CreateDate' => $now->format('YmdHis'),
+            'vnp_ExpireDate' => $now->copy()->addMinutes(15)->format('YmdHis'),
         ];
 
         // Sắp xếp key theo alphabet — VNPay bắt buộc

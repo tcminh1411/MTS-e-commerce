@@ -10,8 +10,10 @@ use App\Models\ProductVariant;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Notifications\AdminActivityNotification;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -298,6 +300,30 @@ class OrderStatusTest extends TestCase
             'reference_id' => $order->id,
             'type' => 'return',
         ]);
+    }
+
+    public function test_changing_order_status_notifies_other_admins(): void
+    {
+        $admin = $this->admin();
+        $notificationRecipient = $this->admin();
+        $order = $this->makeOrderWithItem();
+        Notification::fake();
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.updateStatus', $order), [
+                'to_status' => 'cancelled',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('cancelled', $order->fresh()->status);
+        Notification::assertSentTo(
+            $notificationRecipient,
+            AdminActivityNotification::class,
+            fn (AdminActivityNotification $notification): bool => $notification->title === 'Cập nhật trạng thái đơn hàng'
+                && $notification->message === 'Đơn #'.$order->id.' chuyển sang trạng thái: Đã hủy'
+                && $notification->url === route('admin.orders.show', $order),
+        );
     }
 
     private function admin(): User

@@ -169,7 +169,6 @@ class OrderService
                     'line_total' => $item->unit_price * $item->quantity,
                 ]);
             }
-
             // Ghi history lần đầu
             OrderStatusHistory::create([
                 'order_id' => $order->id,
@@ -186,6 +185,20 @@ class OrderService
 
             return $order;
         });
+    }
+
+    public function snapshotCostAtShipping(Order $order): void
+    {
+        $order->loadMissing('items.variant');
+
+        foreach ($order->items as $item) {
+            if ($item->unit_cost !== null) {
+                continue; // đã chốt rồi, không ghi đè
+            }
+
+            $item->unit_cost = (int) ($item->variant?->cost_price ?? 0);
+            $item->save();
+        }
     }
 
     /**

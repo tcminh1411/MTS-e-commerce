@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Warehouse;
 use App\Services\InventoryService;
+use App\Services\OrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -101,8 +102,12 @@ class OrderController extends Controller
 
     /* ==================== UPDATE STATUS ==================== */
 
-    public function updateStatus(Request $request, Order $order, InventoryService $inventoryService)
-    {
+    public function updateStatus(
+        Request $request,
+        Order $order,
+        InventoryService $inventoryService,
+        OrderService $orderService,
+    ) {
         $data = $request->validate([
             'to_status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'warehouse_id' => [
@@ -118,7 +123,7 @@ class OrderController extends Controller
             'note.max' => 'Ghi chú tối đa 500 ký tự.',
         ]);
 
-        $updated = DB::transaction(function () use ($order, $data, $inventoryService): bool {
+        $updated = DB::transaction(function () use ($order, $data, $inventoryService, $orderService): bool {
             $order = Order::query()
                 ->whereKey($order->getKey())
                 ->lockForUpdate()
@@ -143,6 +148,7 @@ class OrderController extends Controller
                 }
 
                 $inventoryService->deduct($order, (int) $data['warehouse_id']);
+                $orderService->snapshotCostAtShipping($order);
             }
 
             $order->update(['status' => $data['to_status']]);
@@ -166,6 +172,12 @@ class OrderController extends Controller
         if (! $updated) {
             return back()->with('error', 'Trạng thái mới trùng với trạng thái hiện tại.');
         }
+
+        notifyAdmins(
+            'Cập nhật trạng thái đơn hàng',
+            'Đơn #'.$order->id.' chuyển sang trạng thái: '.self::STATUSES[$data['to_status']],
+            route('admin.orders.show', $order),
+        );
 
         return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');
     }
