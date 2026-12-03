@@ -1,0 +1,23 @@
+<?php
+
+use App\Models\User;
+use App\Notifications\AdminActivityNotification;
+
+if (! function_exists('notifyAdmins')) {
+    function notifyAdmins(string $title, string $message, string $url = '#'): void
+    {
+        $actor = auth()->user()?->full_name ?? 'Hệ thống';
+        $admins = User::query()
+            ->whereHas('roles', fn ($query) => $query->whereIn('name', ['admin', 'staff']))
+            ->get();
+
+        foreach ($admins as $admin) {
+            // Không tự thông báo cho chính mình
+            if ($admin->id === auth()->id()) {
+                continue;
+            }
+
+            $admin->notify(new AdminActivityNotification($title, $message, $url, $actor));
+        }
+    }
+}
