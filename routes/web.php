@@ -2,6 +2,7 @@
 
 // Định nghĩa các route cho cửa hàng và khu vực quản trị.
 
+use App\Http\Controllers\AddressController;
 use App\Http\Controllers\Admin\AttributeController as AdminAttributeController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\BrandController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FaqController;
+use App\Http\Controllers\Admin\ImportReceiptController;
 use App\Http\Controllers\Admin\InventoryController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PageController;
@@ -18,6 +20,7 @@ use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ProductVariantController;
 use App\Http\Controllers\Admin\ReturnRequestController;
 use App\Http\Controllers\Admin\ReviewController;
+use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Shop\BlogController;
@@ -47,7 +50,7 @@ Route::get('/products/{slug}', [ShopProductController::class, 'show'])->name('pr
 
 /*
 2. DASHBOARD
-Điều hướng theo vai trò: admin/staff vào khu quản trị, người dùng thường về trang chủ.
+Điều hướng theo quyền: admin/staff vào khu quản trị, warehouse vào khu kho.
 */
 
 Route::get('/dashboard', function () {
@@ -62,6 +65,10 @@ Route::get('/dashboard', function () {
         return redirect()->route('admin.products.index');
     }
 
+    if ($user && $user->hasRole('warehouse')) {
+        return redirect()->route('admin.inventories.index');
+    }
+
     return redirect()->route('home');
 })->middleware(['auth'])->name('dashboard');
 
@@ -73,6 +80,10 @@ Hồ sơ cá nhân và danh sách sản phẩm yêu thích, bắt buộc đăng 
 Route::middleware('auth')->group(function () {
     // Hồ sơ cá nhân
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    // Địa chỉ giao hàng
+    Route::post('addresses', [AddressController::class, 'store'])->name('addresses.store');
+    Route::post('addresses/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.default');
+    Route::delete('addresses/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
@@ -168,141 +179,182 @@ Route::post('/chatbot', [ChatbotController::class, 'reply'])
     ->name('chatbot.reply');
 /*
 10. KHU VỰC QUẢN TRỊ
-Yêu cầu đăng nhập và vai trò admin.
+Yêu cầu đăng nhập; quyền được kiểm soát bằng permission trên từng route.
 Thứ tự nhóm: Dashboard → Danh mục → Đơn hàng → Nội dung → Kho hàng.
 */
 
-Route::middleware(['auth', 'role:admin|staff'])
+Route::middleware(['auth'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
 
-        /*
-        10.1. DASHBOARD
-        Trang tổng quan quản trị.
-        */
-
+        // 10.1 DASHBOARD
         Route::get('/dashboard', [DashboardController::class, 'index'])
-            ->middleware('role:admin')
+            ->middleware('permission:dashboard.view')
             ->name('dashboard');
-        // Route cho AI viết mô tả
-        Route::post('products/generate-description', function (Request $request, AIService $ai) {
-            $request->validate([
-                'name' => ['required', 'string'],
-                'category' => ['nullable', 'string'],
-            ]);
 
+        Route::post('products/generate-description', function (Request $request, AIService $ai) {
+            $request->validate(['name' => ['required', 'string'], 'category' => ['nullable', 'string']]);
             try {
-                $description = $ai->generateProductDescription(
-                    $request->name,
-                    $request->category ?? 'Sản phẩm công nghệ'
-                );
+                $description = $ai->generateProductDescription($request->name, $request->category ?? 'Sản phẩm công nghệ');
 
                 return response()->json(['ok' => true, 'description' => $description]);
             } catch (Throwable $e) {
                 return response()->json(['ok' => false, 'message' => $e->getMessage()], 500);
             }
-        })->name('products.generate-description');
+        })->middleware('permission:product.create')->name('products.generate-description');
 
-        /*
-        10.2. DANH MỤC SẢN PHẨM
-        Categories, brands, products và biến thể sản phẩm.
-        */
+        // 10.2 SẢN PHẨM
+        Route::get('products', [AdminProductController::class, 'index'])
+            ->middleware('permission:product.view')->name('products.index');
+        Route::get('products/create', [AdminProductController::class, 'create'])
+            ->middleware('permission:product.create')->name('products.create');
+        Route::post('products', [AdminProductController::class, 'store'])
+            ->middleware('permission:product.create')->name('products.store');
+        Route::get('products/{product}/edit', [AdminProductController::class, 'edit'])
+            ->middleware('permission:product.update')->name('products.edit');
+        Route::match(['put', 'patch'], 'products/{product}', [AdminProductController::class, 'update'])
+            ->middleware('permission:product.update')->name('products.update');
+        Route::delete('products/{product}', [AdminProductController::class, 'destroy'])
+            ->middleware('permission:product.delete')->name('products.destroy');
 
-        // Sản phẩm: shared (staff có product.create/update)
-        Route::resource('products', AdminProductController::class)->except(['show', 'destroy']);
-
-        // Biến thể sản phẩm: store/update shared, destroy admin-only
         Route::prefix('products/{product}')->name('products.')->group(function () {
-            Route::post('variants', [ProductVariantController::class, 'store'])->name('variants.store');
-            Route::put('variants/{variant}', [ProductVariantController::class, 'update'])->name('variants.update');
-            Route::delete('variants/{variant}', [ProductVariantController::class, 'destroy'])
-                ->middleware('role:admin')
-                ->name('variants.destroy');
+            Route::post('variants', [ProductVariantController::class, 'store'])->middleware('permission:product.create')->name('variants.store');
+            Route::put('variants/{variant}', [ProductVariantController::class, 'update'])->middleware('permission:product.update')->name('variants.update');
+            Route::delete('variants/{variant}', [ProductVariantController::class, 'destroy'])->middleware('permission:product.delete')->name('variants.destroy');
         });
 
-        // Danh mục + thương hiệu + xoá sản phẩm: admin-only
-        Route::middleware('role:admin')->group(function () {
-            Route::delete('products/{product}', [AdminProductController::class, 'destroy'])->name('products.destroy');
+        // Danh mục / Thương hiệu / Thuộc tính
+        Route::get('categories', [CategoryController::class, 'index'])
+            ->middleware('permission:category.view')->name('categories.index');
+        Route::get('categories/create', [CategoryController::class, 'create'])
+            ->middleware('permission:category.create')->name('categories.create');
+        Route::post('categories', [CategoryController::class, 'store'])
+            ->middleware('permission:category.create')->name('categories.store');
+        Route::get('categories/{category}/edit', [CategoryController::class, 'edit'])
+            ->middleware('permission:category.update')->name('categories.edit');
+        Route::match(['put', 'patch'], 'categories/{category}', [CategoryController::class, 'update'])
+            ->middleware('permission:category.update')->name('categories.update');
+        Route::delete('categories/{category}', [CategoryController::class, 'destroy'])
+            ->middleware('permission:category.delete')->name('categories.destroy');
 
-            Route::resource('categories', CategoryController::class)->except('show');
-            Route::resource('brands', BrandController::class)->except('show');
-            Route::resource('attributes', AdminAttributeController::class)->except('show');
-        });
+        Route::get('brands', [BrandController::class, 'index'])
+            ->middleware('permission:brand.view')->name('brands.index');
+        Route::get('brands/create', [BrandController::class, 'create'])
+            ->middleware('permission:brand.create')->name('brands.create');
+        Route::post('brands', [BrandController::class, 'store'])
+            ->middleware('permission:brand.create')->name('brands.store');
+        Route::get('brands/{brand}/edit', [BrandController::class, 'edit'])
+            ->middleware('permission:brand.update')->name('brands.edit');
+        Route::match(['put', 'patch'], 'brands/{brand}', [BrandController::class, 'update'])
+            ->middleware('permission:brand.update')->name('brands.update');
+        Route::delete('brands/{brand}', [BrandController::class, 'destroy'])
+            ->middleware('permission:brand.delete')->name('brands.destroy');
 
-        /*
-        10.3. ĐƠN HÀNG
-        Danh sách, chi tiết, hóa đơn, cập nhật trạng thái và yêu cầu trả hàng.
-        */
+        Route::get('attributes', [AdminAttributeController::class, 'index'])
+            ->middleware('permission:attribute.view')->name('attributes.index');
+        Route::get('attributes/create', [AdminAttributeController::class, 'create'])
+            ->middleware('permission:attribute.create')->name('attributes.create');
+        Route::post('attributes', [AdminAttributeController::class, 'store'])
+            ->middleware('permission:attribute.create')->name('attributes.store');
+        Route::get('attributes/{attribute}/edit', [AdminAttributeController::class, 'edit'])
+            ->middleware('permission:attribute.update')->name('attributes.edit');
+        Route::match(['put', 'patch'], 'attributes/{attribute}', [AdminAttributeController::class, 'update'])
+            ->middleware('permission:attribute.update')->name('attributes.update');
+        Route::delete('attributes/{attribute}', [AdminAttributeController::class, 'destroy'])
+            ->middleware('permission:attribute.delete')->name('attributes.destroy');
 
+        // 10.3 ĐƠN HÀNG
         Route::prefix('orders')->name('orders.')->group(function () {
-            Route::get('/', [OrderController::class, 'index'])->name('index');
-
-            // Yêu cầu trả hàng — ADMIN ONLY, khai báo trước /{order} để tránh bị bắt nhầm
-            Route::middleware('role:admin')->prefix('returns')->name('returns.')->group(function () {
+            Route::get('/', [OrderController::class, 'index'])->middleware('permission:order.view')->name('index');
+            Route::middleware('permission:order.refund')->prefix('returns')->name('returns.')->group(function () {
                 Route::get('/', [ReturnRequestController::class, 'index'])->name('index');
                 Route::get('/{returnRequest}', [ReturnRequestController::class, 'show'])->name('show');
                 Route::patch('/{returnRequest}/approve', [ReturnRequestController::class, 'approve'])->name('approve');
                 Route::patch('/{returnRequest}/reject', [ReturnRequestController::class, 'reject'])->name('reject');
                 Route::patch('/{returnRequest}/mark-refunded', [ReturnRequestController::class, 'markRefunded'])->name('markRefunded');
             });
-
-            Route::get('/{order}', [OrderController::class, 'show'])->name('show');
-            Route::get('/{order}/invoice', [InvoiceController::class, 'download'])->name('invoice');
-            Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->name('updateStatus');
-            Route::patch('/{order}/payment-status', [OrderController::class, 'updatePaymentStatus'])
-                ->middleware('role:admin')
-                ->name('updatePaymentStatus');
+            Route::get('/{order}', [OrderController::class, 'show'])->middleware('permission:order.view')->name('show');
+            Route::get('/{order}/invoice', [InvoiceController::class, 'download'])->middleware('permission:order.view')->name('invoice');
+            Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->middleware('permission:order.update')->name('updateStatus');
+            Route::patch('/{order}/payment-status', [OrderController::class, 'updatePaymentStatus'])->middleware('permission:order.refund')->name('updatePaymentStatus');
         });
 
-        /*
-        10.4. NỘI DUNG
-        Banner, FAQ, trang tĩnh, blog và ẩn/hiện đánh giá.
-        */
-
-        // ===== ADMIN-ONLY: Banner, FAQ, Pages, Blog, Reviews, Kho =====
-        Route::middleware('role:admin')->group(function () {
-
-            // Banner quảng cáo
+        // 10.4 NỘI DUNG
+        Route::middleware('permission:content.manage')->group(function () {
             Route::resource('banners', BannerController::class)->except('show');
-
-            // Câu hỏi thường gặp
             Route::resource('faqs', FaqController::class)->except('show');
-
-            // Trang tĩnh: About / Terms / Privacy
             Route::resource('pages', PageController::class)->except('show');
-
-            // Danh mục blog
             Route::resource('post_categories', PostCategoryController::class)->except('show');
-
-            // Bài viết blog
             Route::resource('posts', PostController::class)->except('show');
+        });
 
-            // Ẩn hoặc hiển thị đánh giá sản phẩm
+        Route::middleware('permission:review.manage')->group(function () {
             Route::prefix('reviews')->name('reviews.')->group(function () {
                 Route::get('/', [ReviewController::class, 'index'])->name('index');
                 Route::patch('/{review}/hide', [ReviewController::class, 'hide'])->name('hide');
                 Route::patch('/{review}/show', [ReviewController::class, 'show'])->name('show');
             });
+        });
 
-            /*
-            10.5. KHO HÀNG
-            Quản lý kho và nhập/xuất kho.
-            */
-
+        // Dữ liệu nền
+        Route::middleware('permission:warehouse.manage')->group(function () {
             Route::resource('warehouses', WarehouseController::class)->except('show');
-            // Mã giảm giá
-            Route::resource('coupons', CouponController::class)->except('show');
-            Route::get('coupons/{coupon}/usages', [CouponController::class, 'usages'])
-                ->name('coupons.usages');
-            // Nhập/xuất kho
-            Route::prefix('inventories')->name('inventories.')->group(function () {
-                Route::get('/', [InventoryController::class, 'index'])->name('index');
-                Route::get('/create', [InventoryController::class, 'create'])->name('create');
-                Route::post('/', [InventoryController::class, 'store'])->name('store');
-            });
+        });
+        Route::middleware('permission:supplier.manage')->group(function () {
+            Route::resource('suppliers', SupplierController::class)->except('show');
+        });
 
-        }); // end admin-only group
+        // Coupon
+        Route::get('coupons', [CouponController::class, 'index'])
+            ->middleware('permission:coupon.view')->name('coupons.index');
+        Route::get('coupons/create', [CouponController::class, 'create'])
+            ->middleware('permission:coupon.create')->name('coupons.create');
+        Route::post('coupons', [CouponController::class, 'store'])
+            ->middleware('permission:coupon.create')->name('coupons.store');
+        Route::get('coupons/{coupon}/edit', [CouponController::class, 'edit'])
+            ->middleware('permission:coupon.update')->name('coupons.edit');
+        Route::match(['put', 'patch'], 'coupons/{coupon}', [CouponController::class, 'update'])
+            ->middleware('permission:coupon.update')->name('coupons.update');
+        Route::delete('coupons/{coupon}', [CouponController::class, 'destroy'])
+            ->middleware('permission:coupon.delete')->name('coupons.destroy');
+        Route::get('coupons/{coupon}/usages', [CouponController::class, 'usages'])
+            ->middleware('permission:coupon.view')->name('coupons.usages');
+
+        // Nhập / Xuất kho
+        Route::prefix('inventories')->name('inventories.')->group(function () {
+            Route::get('/', [InventoryController::class, 'index'])->middleware('permission:inventory.view')->name('index');
+            Route::get('/create', [InventoryController::class, 'create'])->middleware('permission:inventory.adjust')->name('create');
+            Route::post('/', [InventoryController::class, 'store'])->middleware('permission:inventory.adjust')->name('store');
+        });
+
+        // Phiếu nhập - quyền warehouse chỉ cho xem, lập và sửa phiếu.
+        Route::get('import_receipts', [ImportReceiptController::class, 'index'])
+            ->middleware('permission:import-receipt.view')->name('import_receipts.index');
+        Route::get('import_receipts/create', [ImportReceiptController::class, 'create'])
+            ->middleware('permission:import-receipt.create')->name('import_receipts.create');
+        Route::post('import_receipts', [ImportReceiptController::class, 'store'])
+            ->middleware('permission:import-receipt.create')->name('import_receipts.store');
+        Route::get('import_receipts/{import_receipt}', [ImportReceiptController::class, 'show'])
+            ->middleware('permission:import-receipt.view')->name('import_receipts.show');
+        Route::get('import_receipts/{import_receipt}/edit', [ImportReceiptController::class, 'edit'])
+            ->middleware('permission:import-receipt.update')->name('import_receipts.edit');
+        Route::match(['put', 'patch'], 'import_receipts/{import_receipt}', [ImportReceiptController::class, 'update'])
+            ->middleware('permission:import-receipt.update')->name('import_receipts.update');
+        Route::get('import-receipts/{receipt}/print', [ImportReceiptController::class, 'print'])
+            ->middleware('permission:import-receipt.view')->name('import-receipts.print');
+        Route::delete('import_receipts/{import_receipt}', [ImportReceiptController::class, 'destroy'])
+            ->middleware('permission:import-receipt.delete')->name('import_receipts.destroy');
+        Route::post('import_receipts/{import_receipt}/confirm', [ImportReceiptController::class, 'confirm'])
+            ->middleware('permission:import-receipt.approve')->name('import_receipts.confirm');
+        Route::post('import_receipts/{import_receipt}/cancel', [ImportReceiptController::class, 'cancel'])
+            ->middleware('permission:import-receipt.cancel')->name('import_receipts.cancel');
+
+        Route::post('/notifications/read-all', function () {
+            auth()->user()->unreadNotifications->markAsRead();
+
+            return back();
+        })->name('notifications.read-all');
     });
 
 require __DIR__.'/auth.php';

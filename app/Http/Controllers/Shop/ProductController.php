@@ -63,7 +63,7 @@ class ProductController extends Controller
         };
 
         $products = $q->paginate(12)->withQueryString();
-        $categories = Category::active()->root()->with('children')->get();
+        $categories = Category::treeForSelect();
         $brands = Brand::active()->orderBy('name')->get();
 
         return view('shop.products.index', compact('products', 'categories', 'brands'));

@@ -25,18 +25,32 @@ class ProductController extends Controller
             ->withCount('images');
 
         if ($kw = request('q')) {
-            $q->where(fn($x) => $x->where('name', 'like', "%{$kw}%")
+            $q->where(fn ($x) => $x->where('name', 'like', "%{$kw}%")
                 ->orWhere('sku', 'like', "%{$kw}%"));
         }
+
         if ($cat = request('category_id')) {
-            $q->where('category_id', $cat);
+            // Lấy cả danh mục con, để chọn cha vẫn thấy hàng của con
+            $categoryIds = Category::query()
+                ->where('id', $cat)
+                ->orWhere('parent_id', $cat)
+                ->pluck('id')
+                ->toArray();
+
+            // Nếu cây có nhiều hơn 2 cấp thì dùng đệ quy này thay cho 2 dòng trên:
+            // $categoryIds = Category::treeForSelect() ... // xem ghi chú bên dưới
+
+            $q->whereIn('category_id', $categoryIds);
         }
+
         if ($st = request('status')) {
             $q->where('status', $st);
         }
 
         $products = $q->latest('id')->paginate(15)->withQueryString();
-        $categories = Category::orderBy('name')->get(['id', 'name']);
+
+        // CHỖ QUAN TRỌNG: Đổi dòng này
+        $categories = Category::treeForSelect();
 
         return view('admin.products.index', compact('products', 'categories'));
     }
@@ -83,6 +97,12 @@ class ProductController extends Controller
             return $product;
         });
 
+        notifyAdmins(
+            'Sản phẩm mới',
+            'Sản phẩm '.$product->name.' vừa được thêm',
+            route('admin.products.index'),
+        );
+
         return redirect()->route('admin.products.index')
             ->with('success', "Đã thêm sản phẩm #{$product->id}.");
     }
@@ -115,7 +135,7 @@ class ProductController extends Controller
             'brands' => Brand::orderBy('name')->get(),
             'attributes' => Attribute::with('values')->orderBy('sort_order')->orderBy('name')->get(),
             'assignedAttributeSettings' => $product->productAttributes
-                ->mapWithKeys(fn($productAttribute) => [
+                ->mapWithKeys(fn ($productAttribute) => [
                     $productAttribute->attribute_id => ['is_variation' => $productAttribute->is_variation],
                 ])
                 ->all(),
@@ -223,16 +243,16 @@ class ProductController extends Controller
             $ignoreId = $product?->id;
 
             while (Product::withTrashed()->where('slug', $slug)
-                ->when($ignoreId !== null, fn($q) => $q->where('id', '!=', $ignoreId))
+                ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
                 ->exists()
             ) {
-                $slug = $base . '-' . (++$i);
+                $slug = $base.'-'.(++$i);
             }
             $data['slug'] = $slug;
         }
 
         if (empty($data['sku'])) {
-            $data['sku'] = 'P-' . strtoupper(Str::random(8));
+            $data['sku'] = 'P-'.strtoupper(Str::random(8));
         }
 
         $data['is_featured'] = $request->boolean('is_featured');
@@ -262,7 +282,7 @@ class ProductController extends Controller
             ->where('product_variants.product_id', $product->id)
             ->distinct()
             ->pluck('attribute_values.attribute_id')
-            ->map(fn($id) => (int) $id)
+            ->map(fn ($id) => (int) $id)
             ->all();
 
         if (array_diff($usedAttributeIds, $variationAttributeIds) !== []) {

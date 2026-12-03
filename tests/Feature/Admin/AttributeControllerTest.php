@@ -205,14 +205,14 @@ class AttributeControllerTest extends TestCase
         $this->assertSame(0, $value->fresh()->sort_order);
     }
 
-    public function test_staff_cannot_access_attribute_management(): void
+    public function test_staff_can_view_attribute_management(): void
     {
         $staff = User::factory()->create();
         $staff->assignRole('staff');
 
         $this->actingAs($staff)
             ->get(route('admin.attributes.index'))
-            ->assertForbidden();
+            ->assertOk();
     }
 
     public function test_guest_is_redirected_to_login_from_attribute_management(): void
