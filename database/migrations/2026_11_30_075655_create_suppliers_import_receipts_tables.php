@@ -54,6 +54,7 @@ return new class extends Migration
 
             // Audit — cho phép xoá user, không chặn; null thì giữ chứng từ
             $table->foreignId('created_by')
+                ->nullable()
                 ->constrained('users')->nullOnDelete();
             $table->foreignId('confirmed_by')->nullable()
                 ->constrained('users')->nullOnDelete();
