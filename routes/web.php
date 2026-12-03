@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\ProductVariantController;
 use App\Http\Controllers\Admin\ReturnRequestController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\SupplierController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Shop\BlogController;
@@ -61,12 +62,60 @@ Route::get('/dashboard', function () {
         return redirect()->route('admin.dashboard');
     }
 
-    if ($user && $user->hasRole('staff')) {
+    if ($user && $user->can('product.view')) {
         return redirect()->route('admin.products.index');
     }
 
-    if ($user && $user->hasRole('warehouse')) {
+    if ($user && $user->can('inventory.view')) {
         return redirect()->route('admin.inventories.index');
+    }
+
+    if ($user && $user->can('import-receipt.view')) {
+        return redirect()->route('admin.import_receipts.index');
+    }
+
+    if ($user && $user->can('dashboard.view')) {
+        return redirect()->route('admin.dashboard');
+    }
+
+    if ($user && $user->can('order.view')) {
+        return redirect()->route('admin.orders.index');
+    }
+
+    if ($user && $user->can('category.view')) {
+        return redirect()->route('admin.categories.index');
+    }
+
+    if ($user && $user->can('brand.view')) {
+        return redirect()->route('admin.brands.index');
+    }
+
+    if ($user && $user->can('attribute.view')) {
+        return redirect()->route('admin.attributes.index');
+    }
+
+    if ($user && $user->can('coupon.view')) {
+        return redirect()->route('admin.coupons.index');
+    }
+
+    if ($user && $user->can('user.view')) {
+        return redirect()->route('admin.users.index');
+    }
+
+    if ($user && $user->can('review.manage')) {
+        return redirect()->route('admin.reviews.index');
+    }
+
+    if ($user && $user->can('content.manage')) {
+        return redirect()->route('admin.banners.index');
+    }
+
+    if ($user && $user->can('warehouse.manage')) {
+        return redirect()->route('admin.warehouses.index');
+    }
+
+    if ($user && $user->can('supplier.manage')) {
+        return redirect()->route('admin.suppliers.index');
     }
 
     return redirect()->route('home');
@@ -303,6 +352,23 @@ Route::middleware(['auth'])
         });
         Route::middleware('permission:supplier.manage')->group(function () {
             Route::resource('suppliers', SupplierController::class)->except('show');
+        });
+
+        Route::prefix('users')->name('users.')->group(function () {
+            Route::get('/', [UserController::class, 'index'])
+                ->middleware('permission:user.view')->name('index');
+            Route::get('/create', [UserController::class, 'create'])
+                ->middleware(['permission:user.update', 'permission:role.update'])->name('create');
+            Route::post('/', [UserController::class, 'store'])
+                ->middleware(['permission:user.update', 'permission:role.update'])->name('store');
+            Route::get('/{user}/edit', [UserController::class, 'edit'])
+                ->middleware('permission:user.update')->name('edit');
+            Route::patch('/{user}/role', [UserController::class, 'updateRole'])
+                ->middleware(['permission:user.update', 'permission:role.update'])->name('role');
+            Route::patch('/{user}', [UserController::class, 'update'])
+                ->middleware('permission:user.update')->name('update');
+            Route::patch('/{user}/permissions', [UserController::class, 'updatePermissions'])
+                ->middleware(['permission:user.update', 'permission:role.update'])->name('permissions');
         });
 
         // Coupon

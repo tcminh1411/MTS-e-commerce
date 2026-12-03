@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Security headers toàn cục
         $middleware->append(SecurityHeaders::class);
+        $middleware->web(append: [EnsureUserIsActive::class]);
 
         $middleware->alias([
             'role' => RoleMiddleware::class,

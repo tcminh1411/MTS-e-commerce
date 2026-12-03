@@ -45,6 +45,34 @@ class ReturnRequestControllerTest extends TestCase
             ->assertOk();
     }
 
+    public function test_returns_menu_is_active_without_highlighting_orders_menu(): void
+    {
+        $admin = $this->admin();
+        $response = $this->actingAs($admin)
+            ->get(route('admin.orders.returns.index'))
+            ->assertOk();
+        $html = $response->getContent();
+
+        $ordersPattern = '~<a href="'.preg_quote(route('admin.orders.index'), '~').'"[^>]*class="([^"]*)"~';
+        $returnsPattern = '~<a href="'.preg_quote(route('admin.orders.returns.index'), '~').'"[^>]*class="([^"]*)"~';
+
+        $this->assertSame(1, preg_match($ordersPattern, $html, $ordersLink));
+        $this->assertSame(1, preg_match($returnsPattern, $html, $returnsLink));
+        $this->assertStringNotContainsString('bg-indigo-600 text-white', $ordersLink[1]);
+        $this->assertStringContainsString('bg-indigo-600 text-white', $returnsLink[1]);
+    }
+
+    public function test_show_renders_return_request_with_valid_back_link(): void
+    {
+        $admin = $this->admin();
+        $return = $this->makeReturnRequest('pending');
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders.returns.show', $return))
+            ->assertOk()
+            ->assertSee(route('admin.orders.returns.index'));
+    }
+
     public function test_approve_transitions_pending_to_approved(): void
     {
         $admin = $this->admin();

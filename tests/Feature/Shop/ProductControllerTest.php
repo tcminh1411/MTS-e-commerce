@@ -280,6 +280,9 @@ class ProductControllerTest extends TestCase
             ->assertOk()
             ->assertSee('Mua ngay')
             ->assertSee('selectedVariantId: null', false)
+            ->assertSee("purchaseIntent = 'cart'", false)
+            ->assertSee("purchaseIntent = 'buy-now'", false)
+            ->assertSee('x-bind:action="purchaseIntent === \'cart\' ? cartAction : buyNowAction"', false)
             ->assertSee('Quick view product')
             ->assertSee('Blue')
             ->assertSee('Red')
@@ -311,8 +314,10 @@ class ProductControllerTest extends TestCase
         $this->get(route('products.index'))
             ->assertOk()
             ->assertSee('Blue')
+            ->assertSee('action="'.route('cart.store').'"', false)
+            ->assertSee('action="'.route('checkout.buy-now').'"', false)
             ->assertSee('name="variant_id" value="'.$variant->id.'"', false)
-            ->assertDontSee("open-modal', 'buy-now-modal-{$product->id}'", false);
+            ->assertDontSee('open-modal', false);
     }
 
     public function test_product_listing_disables_buy_now_for_a_single_out_of_stock_variant(): void
@@ -338,6 +343,7 @@ class ProductControllerTest extends TestCase
             ->assertSee($product->name)
             ->assertSee('Hết hàng')
             ->assertSee('type="button" disabled', false)
+            ->assertDontSee('aria-label="Thêm nhanh vào giỏ"', false)
             ->assertDontSee('name="variant_id" value="'.$variant->id.'"', false);
     }
 

@@ -55,6 +55,8 @@ class WishlistControllerTest extends TestCase
             ->get(route('wishlist.index'))
             ->assertOk()
             ->assertSee('Mine')
+            ->assertSee('aria-label="Thêm nhanh vào giỏ"', false)
+            ->assertSee(route('cart.store'))
             ->assertDontSee('OtherUser');
     }
 
