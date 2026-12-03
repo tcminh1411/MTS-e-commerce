@@ -6,6 +6,7 @@
 .env.production
 .phpactor.json
 .phpunit.result.cache
+.claude/
 /.codex
 /.cursor/
 /.idea
@@ -56,3 +57,4 @@ docker-compose.override.yml
 # Windows Zone.Identifier từ WSL
 *:Zone.Identifier
 *.Zone.Identifier
+repomix-database.md
