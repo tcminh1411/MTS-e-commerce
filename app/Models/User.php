@@ -7,12 +7,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
+use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Traits\HasRoles;
 
 /** Đại diện dữ liệu tài khoản người dùng và các quan hệ liên quan. */
 class User extends Authenticatable
 {
-    use HasFactory, HasRoles, Notifiable, SoftDeletes;
+    use HasFactory, Notifiable, SoftDeletes;
+    use HasRoles {
+        getPermissionsViaRoles as protected getPermissionsViaRolesThroughRoles;
+        hasPermissionTo as protected hasPermissionToThroughRoles;
+    }
 
     protected $fillable = [
         'email',
@@ -32,6 +38,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'last_login_at' => 'datetime',
         'birthday' => 'date',
+        'permissions_override' => 'boolean',
     ];
 
     /* ---------- Relations ---------- */
@@ -53,6 +60,34 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->hasRole('admin');
+    }
+
+    /**
+     * Managed staff and warehouse accounts can replace their role's default permissions.
+     *
+     * @param  string|int|\BackedEnum|Permission  $permission
+     */
+    public function hasPermissionTo($permission, ?string $guardName = null): bool
+    {
+        if ($this->permissions_override && ! $this->hasRole('admin')) {
+            return $this->hasDirectPermission($this->filterPermission($permission, $guardName));
+        }
+
+        return $this->hasPermissionToThroughRoles($permission, $guardName);
+    }
+
+    public function getPermissionsViaRoles(): Collection
+    {
+        if ($this->permissions_override && ! $this->hasRole('admin')) {
+            return collect();
+        }
+
+        return $this->getRoleDefaultPermissions();
+    }
+
+    public function getRoleDefaultPermissions(): Collection
+    {
+        return $this->getPermissionsViaRolesThroughRoles();
     }
 
     public function wishlists(): HasMany
