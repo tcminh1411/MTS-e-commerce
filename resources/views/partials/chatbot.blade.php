@@ -719,7 +719,7 @@
                 }
             },
 
-            // Escape HTML trước, rồi mới dựng markdown nhẹ → an toàn với x-html
+            // Escape HTML trước, rồi mới dựng markdown nhẹ để an toàn với x-html
             render(text) {
                 let s = String(text ?? '')
                     .replace(/&/g, '&amp;')

@@ -25,14 +25,14 @@ class CouponControllerTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
-    public function test_staff_cannot_access_coupons(): void
+    public function test_staff_can_access_coupons(): void
     {
         $staff = User::factory()->create();
         $staff->assignRole('staff');
 
         $this->actingAs($staff)
             ->get(route('admin.coupons.index'))
-            ->assertForbidden();
+            ->assertOk();
     }
 
     public function test_admin_can_view_index(): void

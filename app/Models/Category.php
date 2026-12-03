@@ -65,4 +65,46 @@ class Category extends Model
     {
         return $q->whereNull('parent_id');
     }
+
+    /**
+     * @return array<int, Category>
+     */
+    public static function treeForSelect(?int $excludeId = null): array
+    {
+        $categories = static::query()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'parent_id']);
+
+        $childrenByParent = [];
+        foreach ($categories as $category) {
+            $parentKey = $category->parent_id === null ? 'root' : (string) $category->parent_id;
+            $childrenByParent[$parentKey][] = $category;
+        }
+
+        $visited = [];
+        $flatten = function (?int $parentId, string $prefix) use (
+            &$flatten,
+            &$visited,
+            $childrenByParent,
+            $excludeId
+        ): array {
+            $parentKey = $parentId === null ? 'root' : (string) $parentId;
+            $result = [];
+
+            foreach ($childrenByParent[$parentKey] ?? [] as $category) {
+                if ($category->id === $excludeId || isset($visited[$category->id])) {
+                    continue;
+                }
+                $visited[$category->id] = true;
+                $category->display_name = $prefix.$category->name;
+                $result[] = $category;
+                $result = array_merge($result, $flatten($category->id, $prefix.'---'));
+            }
+
+            return $result;
+        };
+
+        return $flatten(null, '');
+    }
 }

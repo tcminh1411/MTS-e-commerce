@@ -231,16 +231,16 @@
         <tr>
             <td>
                 <span class="label">Nhà cung cấp</span>
-                <div><strong>{{ $receipt->supplier?->name ?? '—' }}</strong></div>
-                <div>ĐT: {{ $receipt->supplier?->phone ?? '—' }}</div>
-                <div>Email: {{ $receipt->supplier?->email ?? '—' }}</div>
-                <div>Địa chỉ: {{ $receipt->supplier?->address ?? '—' }}</div>
+                <div><strong>{{ $receipt->supplier?->name ?? '-' }}</strong></div>
+                <div>ĐT: {{ $receipt->supplier?->phone ?? '-' }}</div>
+                <div>Email: {{ $receipt->supplier?->email ?? '-' }}</div>
+                <div>Địa chỉ: {{ $receipt->supplier?->address ?? '-' }}</div>
             </td>
             <td>
                 <span class="label">Thông tin nhập kho</span>
-                <div>Kho nhập: <strong>{{ $receipt->warehouse?->name ?? '—' }}</strong></div>
-                <div>Người lập: {{ $receipt->creator?->full_name ?? '—' }}</div>
-                <div>Người xác nhận: {{ $receipt->confirmer?->full_name ?? '—' }}</div>
+                <div>Kho nhập: <strong>{{ $receipt->warehouse?->name ?? '-' }}</strong></div>
+                <div>Người lập: {{ $receipt->creator?->full_name ?? '-' }}</div>
+                <div>Người xác nhận: {{ $receipt->confirmer?->full_name ?? '-' }}</div>
                 @if ($receipt->invoice_number)
                 <div>Hóa đơn NCC: {{ $receipt->invoice_symbol }} {{ $receipt->invoice_number }}
                     @if ($receipt->invoice_date) ({{ $receipt->invoice_date->format('d/m/Y') }}) @endif
@@ -277,7 +277,7 @@
                 </td>
                 <td class="text-right nowrap">{{ number_format($d->unit_cost, 0, ',', '.') }} ₫</td>
                 <td class="text-center">{{ $d->quantity }}</td>
-                <td class="text-center">{{ $d->tax_rate === null ? '—' : $d->tax_rate . '%' }}</td>
+                <td class="text-center">{{ $d->tax_rate === null ? '-' : $d->tax_rate . '%' }}</td>
                 <td class="text-right nowrap">{{ number_format($d->line_total, 0, ',', '.') }} ₫</td>
             </tr>
             @endforeach

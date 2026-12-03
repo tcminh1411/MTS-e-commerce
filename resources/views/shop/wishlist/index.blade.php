@@ -18,9 +18,11 @@
             Bạn chưa có sản phẩm yêu thích nào.
             <a
                 href="{{ route('products.index') }}"
-                class="text-indigo-600 hover:underline"
-                >Khám phá ngay →</a
+                class="inline-flex items-center gap-1 text-indigo-600 hover:underline"
             >
+                <span>Khám phá ngay</span>
+                <x-icons.arrow direction="right" />
+            </a>
         </div>
     @else
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">

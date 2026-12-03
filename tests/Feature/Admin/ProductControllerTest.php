@@ -6,9 +6,11 @@ use App\Models\Attribute;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Notifications\AdminActivityNotification;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -25,6 +27,8 @@ class ProductControllerTest extends TestCase
     public function test_admin_creating_simple_product_also_creates_default_variant(): void
     {
         $admin = $this->admin();
+        $notificationRecipient = $this->admin();
+        Notification::fake();
 
         $this->actingAs($admin)
             ->post(route('admin.products.store'), [
@@ -46,6 +50,14 @@ class ProductControllerTest extends TestCase
         $this->assertSame(120000.0, (float) $variant->price);
         $this->assertSame(110000.0, (float) $variant->sale_price);
         $this->assertTrue($variant->is_default);
+
+        Notification::assertSentTo(
+            $notificationRecipient,
+            AdminActivityNotification::class,
+            fn (AdminActivityNotification $notification): bool => $notification->title === 'Sản phẩm mới'
+                && $notification->message === 'Sản phẩm Simple product vừa được thêm'
+                && $notification->url === route('admin.products.index'),
+        );
     }
 
     public function test_updating_simple_product_preserves_its_attribute_less_default_variant_and_stock(): void

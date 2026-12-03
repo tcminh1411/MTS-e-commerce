@@ -51,7 +51,7 @@ class DemoUserSeeder extends Seeder
             ]);
             $user->refresh();
 
-            $user->assignRole('customer');
+            $user->syncRoles('customer');
 
             $created++;
         }

@@ -2,3 +2,48 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer utilities {
+    .admin-scrollbar,
+    .admin-scrollbar * {
+        scrollbar-color: transparent transparent;
+        scrollbar-width: thin;
+    }
+
+    .admin-scrollbar:hover,
+    .admin-scrollbar:focus-within,
+    .admin-scrollbar:active,
+    .admin-scrollbar *:hover,
+    .admin-scrollbar *:focus-within,
+    .admin-scrollbar *:active {
+        scrollbar-color: #4f46e5 transparent;
+    }
+
+    .admin-scrollbar::-webkit-scrollbar,
+    .admin-scrollbar *::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    .admin-scrollbar::-webkit-scrollbar-track,
+    .admin-scrollbar *::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .admin-scrollbar::-webkit-scrollbar-thumb,
+    .admin-scrollbar *::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 9999px;
+        background-color: transparent;
+        background-clip: content-box;
+    }
+
+    .admin-scrollbar:hover::-webkit-scrollbar-thumb,
+    .admin-scrollbar:focus-within::-webkit-scrollbar-thumb,
+    .admin-scrollbar:active::-webkit-scrollbar-thumb,
+    .admin-scrollbar *:hover::-webkit-scrollbar-thumb,
+    .admin-scrollbar *:focus-within::-webkit-scrollbar-thumb,
+    .admin-scrollbar *:active::-webkit-scrollbar-thumb {
+        background-color: #4f46e5;
+    }
+}

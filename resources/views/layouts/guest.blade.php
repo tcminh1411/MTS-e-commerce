@@ -47,7 +47,10 @@
 
         {{-- Nav phụ --}}
         <div class="mt-8 text-center text-xs text-muted flex items-center justify-center gap-3">
-            <a href="{{ route('home') }}" class="hover:text-ink transition">← Trang chủ</a>
+            <a href="{{ route('home') }}" class="inline-flex items-center gap-1 hover:text-ink transition">
+                <x-icons.arrow direction="left" />
+                <span>Trang chủ</span>
+            </a>
             <span class="text-gray-300">·</span>
             <a href="{{ route('faq.index') }}" class="hover:text-ink transition">FAQ</a>
             <span class="text-gray-300">·</span>

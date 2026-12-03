@@ -97,7 +97,7 @@
             type="submit"
             class="px-4 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-700"
         >
-            {{ $isEdit ? 'Cập nhật' : 'Tạo danh mục' }}
+            {{ $isEdit ? 'Cập nhật' : 'Thêm danh mục' }}
         </button>
         <a
             href="{{ route('admin.post_categories.index') }}"

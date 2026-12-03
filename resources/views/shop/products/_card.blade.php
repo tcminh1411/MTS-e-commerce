@@ -19,12 +19,18 @@ $hasUnavailableVariants = ($variantCount > 0 && $activeVariantCount === 0)
 $ratingAverage = min(5, max(0, (float) $product->rating_avg));
 $ratingCount = (int) $product->rating_count;
 $displayRating = round($ratingAverage * 2) / 2;
+$modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
+    ? 'buy-now-modal-'.(string) \Illuminate\Support\Str::uuid()
+    : null;
 @endphp
 
 <article x-data="{
         variants: @js($buyNowVariants),
         selectedVariantId: null,
         chosen: {},
+        purchaseIntent: 'buy-now',
+        cartAction: @js(route('cart.store')),
+        buyNowAction: @js(route('checkout.buy-now')),
         groups: [],
         useGroups: false,
         init() {
@@ -161,28 +167,40 @@ $displayRating = round($ratingAverage * 2) / 2;
             Hết phân loại khả dụng
         </button>
         @elseif ($buyNowVariants->count() > 1)
-        <button type="button"
-            x-on:click="selectedVariantId = null; chosen = {}; $dispatch('open-modal', 'buy-now-modal-{{ $product->id }}')"
-            class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-            Mua ngay
-        </button>
+        <div class="flex gap-2">
+            <button type="button"
+                x-on:click="purchaseIntent = 'cart'; selectedVariantId = null; chosen = {}; $dispatch('open-modal', '{{ $modalName }}')"
+                aria-label="Thêm nhanh vào giỏ" title="Thêm nhanh vào giỏ"
+                class="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-indigo-600 text-indigo-600 transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
+                </svg>
+            </button>
+            <button type="button"
+                x-on:click="purchaseIntent = 'buy-now'; selectedVariantId = null; chosen = {}; $dispatch('open-modal', '{{ $modalName }}')"
+                class="min-w-0 flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                Mua ngay
+            </button>
+        </div>
 
-        <x-modal name="buy-now-modal-{{ $product->id }}" maxWidth="lg" focusable>
-            <div role="dialog" aria-modal="true" aria-labelledby="quick-view-title-{{ $product->id }}" class="p-5">
+        <x-modal name="{{ $modalName }}" maxWidth="lg" focusable>
+            <div role="dialog" aria-modal="true" aria-labelledby="quick-view-title-{{ $modalName }}" class="p-5">
                 <div class="mb-4 flex items-start justify-between gap-4">
                     <div>
-                        <h2 id="quick-view-title-{{ $product->id }}" class="text-lg font-bold">
+                        <h2 id="quick-view-title-{{ $modalName }}" class="text-lg font-bold">
                             Chọn phân loại
                         </h2>
                         <p class="mt-1 text-sm text-gray-600">{{ $product->name }}</p>
                     </div>
-                    <button type="button" x-on:click="$dispatch('close-modal', 'buy-now-modal-{{ $product->id }}')"
+                    <button type="button" x-on:click="$dispatch('close-modal', '{{ $modalName }}')"
                         aria-label="Đóng" class="rounded p-1 text-2xl leading-none text-gray-500 hover:bg-gray-100">
                         &times;
                     </button>
                 </div>
 
-                <form method="POST" action="{{ route('checkout.buy-now') }}" class="space-y-4">
+                <form method="POST" action="{{ route('checkout.buy-now') }}"
+                    x-bind:action="purchaseIntent === 'cart' ? cartAction : buyNowAction" class="space-y-4">
                     @csrf
                     <input type="hidden" name="product_id" value="{{ $product->id }}" />
                     <input type="hidden" name="quantity" value="1" />
@@ -247,7 +265,7 @@ $displayRating = round($ratingAverage * 2) / 2;
                     <button type="submit"
                         x-bind:disabled="selectedVariantId === null || selectedVariant.stock < 1"
                         class="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-300">
-                        Tiếp tục thanh toán
+                        <span x-text="purchaseIntent === 'cart' ? 'Thêm vào giỏ' : 'Tiếp tục thanh toán'">Tiếp tục thanh toán</span>
                     </button>
                 </form>
             </div>
@@ -259,18 +277,35 @@ $displayRating = round($ratingAverage * 2) / 2;
             Hết hàng
         </button>
         @else
-        <form method="POST" action="{{ route('checkout.buy-now') }}">
-            @csrf
-            <input type="hidden" name="product_id" value="{{ $product->id }}" />
-            <input type="hidden" name="quantity" value="1" />
-            @if ($buyNowVariants->isNotEmpty())
-            <input type="hidden" name="variant_id" value="{{ $buyNowVariants->first()['id'] }}" />
-            @endif
-            <button type="submit"
-                class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-                Mua ngay
-            </button>
-        </form>
+        <div class="flex gap-2">
+            <form method="POST" action="{{ route('cart.store') }}">
+                @csrf
+                <input type="hidden" name="product_id" value="{{ $product->id }}" />
+                <input type="hidden" name="quantity" value="1" />
+                @if ($buyNowVariants->isNotEmpty())
+                <input type="hidden" name="variant_id" value="{{ $buyNowVariants->first()['id'] }}" />
+                @endif
+                <button type="submit" aria-label="Thêm nhanh vào giỏ" title="Thêm nhanh vào giỏ"
+                    class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-indigo-600 text-indigo-600 transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
+                    </svg>
+                </button>
+            </form>
+            <form method="POST" action="{{ route('checkout.buy-now') }}" class="min-w-0 flex-1">
+                @csrf
+                <input type="hidden" name="product_id" value="{{ $product->id }}" />
+                <input type="hidden" name="quantity" value="1" />
+                @if ($buyNowVariants->isNotEmpty())
+                <input type="hidden" name="variant_id" value="{{ $buyNowVariants->first()['id'] }}" />
+                @endif
+                <button type="submit"
+                    class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                    Mua ngay
+                </button>
+            </form>
+        </div>
         @endif
         @endif
     </div>

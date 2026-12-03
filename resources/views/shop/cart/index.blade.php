@@ -10,9 +10,11 @@
             Giỏ hàng trống.
             <a
                 href="{{ route('products.index') }}"
-                class="text-indigo-600 hover:underline"
-                >Mua sắm ngay →</a
+                class="inline-flex items-center gap-1 text-indigo-600 hover:underline"
             >
+                <span>Mua sắm ngay</span>
+                <x-icons.arrow direction="right" />
+            </a>
         </div>
     @else
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -97,8 +99,9 @@
                                             max="{{ $item->variant ? min(99, $item->variant->stock) : 99 }}"
                                             class="w-14 border rounded text-center px-2 py-1"
                                         />
-                                        <button class="text-xs text-indigo-600">
-                                            ↻
+                                        <button type="submit" aria-label="Cập nhật số lượng" title="Cập nhật số lượng"
+                                            class="text-xs text-indigo-600">
+                                            <x-icons.arrow direction="refresh" />
                                         </button>
                                         @error ('quantity')
                                             <span class="w-full text-center text-red-600 text-xs" role="alert">
@@ -132,9 +135,11 @@
                 <div class="px-4 py-3 border-t flex justify-between">
                     <a
                         href="{{ route('products.index') }}"
-                        class="text-indigo-600 text-sm"
-                        >← Tiếp tục mua</a
+                        class="inline-flex items-center gap-1 text-indigo-600 text-sm"
                     >
+                        <x-icons.arrow direction="left" />
+                        <span>Tiếp tục mua</span>
+                    </a>
                     <form method="POST" action="{{ route('cart.clear') }}">
                         @csrf
                         @method ('DELETE')

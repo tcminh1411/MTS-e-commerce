@@ -18,11 +18,7 @@
                 {{ $coupon->name }} - tổng {{ $coupon->usages()->count() }} lượt
             </p>
         </div>
-        <a
-            href="{{ route('admin.coupons.edit', $coupon) }}"
-            class="text-sm text-indigo-600 hover:underline"
-            >← Sửa mã</a
-        >
+        <x-admin.edit-link :href="route('admin.coupons.edit', $coupon)" />
     </div>
 
     <div class="bg-white rounded-xl shadow-sm overflow-hidden">

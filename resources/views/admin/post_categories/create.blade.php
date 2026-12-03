@@ -5,18 +5,9 @@
 @section ('page_title', 'Thêm danh mục blog')
 
 @section ('content')
-    <div class="max-w-3xl">
-        <div class="mb-6">
-            <h1 class="text-2xl font-bold">Thêm danh mục blog</h1>
-            <p class="text-sm text-gray-500">
-                <a href="{{ route('admin.post_categories.index') }}" class="text-indigo-600 hover:underline">
-                    ← Quay lại danh sách
-                </a>
-            </p>
-        </div>
-
-        <div class="bg-white rounded-lg shadow p-6">
-            @include ('admin.post_categories._form')
-        </div>
+<x-admin.form-page title="Thêm danh mục blog" :back-url="route('admin.post_categories.index')">
+    <div class="rounded-xl bg-white p-6 shadow-sm">
+        @include ('admin.post_categories._form')
     </div>
+</x-admin.form-page>
 @endsection

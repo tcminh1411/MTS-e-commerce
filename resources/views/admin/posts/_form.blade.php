@@ -160,7 +160,7 @@
         <label class="block text-sm font-medium text-gray-700 mb-1"
             >Thumbnail</label
         >
-        <p class="text-xs text-gray-500 mb-2">Upload file ảnh <strong>HOẶC</strong> dán URL external. Nếu cả 2 trống và đang edit → giữ ảnh cũ.</p>
+        <p class="text-xs text-gray-500 mb-2">Upload file ảnh <strong>HOẶC</strong> dán URL external. Nếu cả 2 trống và đang edit thì giữ ảnh cũ.</p>
 
         @if ($isEdit && $post->thumbnail)
             <div class="mb-3 p-2 bg-gray-50 rounded inline-block">
@@ -247,7 +247,7 @@
             type="submit"
             class="px-4 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-700"
         >
-            {{ $isEdit ? 'Cập nhật' : 'Tạo bài viết' }}
+            {{ $isEdit ? 'Cập nhật' : 'Thêm bài viết' }}
         </button>
         <a
             href="{{ route('admin.posts.index') }}"

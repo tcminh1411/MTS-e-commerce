@@ -5,18 +5,9 @@
 @section ('page_title', 'Thêm banner')
 
 @section ('content')
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold">Thêm banner</h1>
-        <p class="text-sm text-gray-500">
-            <a
-                href="{{ route('admin.banners.index') }}"
-                class="text-indigo-600 hover:underline"
-                >← Quay lại danh sách</a
-            >
-        </p>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-3xl">
+<x-admin.form-page title="Thêm banner" :back-url="route('admin.banners.index')">
+    <div class="rounded-xl bg-white p-6 shadow-sm">
         @include ('admin.banners._form', ['banner' => $banner])
     </div>
+</x-admin.form-page>
 @endsection

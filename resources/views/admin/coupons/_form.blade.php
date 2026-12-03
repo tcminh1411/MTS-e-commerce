@@ -308,7 +308,7 @@
             type="submit"
             class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
         >
-            {{ $isEdit ? 'Cập nhật' : 'Thêm mới' }}
+            {{ $isEdit ? 'Cập nhật' : 'Thêm mã giảm giá' }}
         </button>
         <a
             href="{{ route('admin.coupons.index') }}"

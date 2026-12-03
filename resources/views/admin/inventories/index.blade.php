@@ -10,10 +10,7 @@
             Danh sách tồn kho
             <span class="text-gray-500">({{ $inventories->total() }})</span>
         </h2>
-        <a href="{{ route('admin.inventories.create') }}"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-            + Nhập / Xuất kho
-        </a>
+        <x-admin.create-button :href="route('admin.inventories.create')" label="+ Thêm nhập / xuất kho" />
     </div>
 
     <form method="GET" action="{{ route('admin.inventories.index') }}"

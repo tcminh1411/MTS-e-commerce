@@ -20,14 +20,9 @@
             <select id="product-category" name="category" class="w-full border rounded px-3 py-2 text-sm">
                 <option value="">Tất cả</option>
                 @foreach ($categories as $c)
-                <option value="{{ $c->slug }}" @selected(request('category')===$c->slug)>
-                    {{ $c->name }}
+                <option value="{{ $c->slug }}" @selected(request('category')==$c->slug)>
+                    {{ $c->display_name }}
                 </option>
-                @foreach ($c->children as $child)
-                <option value="{{ $child->slug }}" @selected(request('category')===$child->slug)>
-                    - {{ $child->name }}
-                </option>
-                @endforeach
                 @endforeach
             </select>
         </div>

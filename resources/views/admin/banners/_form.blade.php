@@ -73,7 +73,7 @@
             class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             placeholder="https://example.com/image.jpg"
         />
-        <p class="text-xs text-gray-500 mt-1">Nếu vừa upload vừa nhập URL → ưu tiên file upload.</p>
+        <p class="text-xs text-gray-500 mt-1">Nếu vừa upload vừa nhập URL thì ưu tiên file upload.</p>
         @error ('image_url')
             <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
         @enderror
@@ -155,7 +155,7 @@
             type="submit"
             class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
         >
-            {{ $isEdit ? 'Cập nhật' : 'Thêm mới' }}
+            {{ $isEdit ? 'Cập nhật' : 'Thêm banner' }}
         </button>
         <a
             href="{{ route('admin.banners.index') }}"

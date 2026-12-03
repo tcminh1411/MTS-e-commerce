@@ -7,9 +7,11 @@
         <div class="mb-4">
             <a
                 href="{{ route('orders.index') }}"
-                class="text-indigo-600 hover:underline text-sm"
-                >← Danh sách đơn hàng</a
+                class="inline-flex items-center gap-1 text-indigo-600 hover:underline text-sm"
             >
+                <x-icons.arrow direction="left" />
+                <span>Danh sách đơn hàng</span>
+            </a>
         </div>
 
         @php
@@ -329,9 +331,10 @@
                 <p class="text-sm text-gray-600 mb-3">Có vấn đề với đơn hàng?</p>
                 <a
                     href="{{ route('orders.return.create', $order) }}"
-                    class="inline-block px-5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded"
+                    class="inline-flex items-center gap-1 px-5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded"
                 >
-                    ↩ Yêu cầu trả hàng
+                    <x-icons.arrow direction="left" />
+                    <span>Yêu cầu trả hàng</span>
                 </a>
             </div>
         @endif
