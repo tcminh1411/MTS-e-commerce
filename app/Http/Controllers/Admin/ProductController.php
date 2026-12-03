@@ -123,6 +123,7 @@ class ProductController extends Controller
                 'name' => $variant->name,
                 'price' => $variant->price,
                 'sale_price' => $variant->sale_price,
+                'cost_price' => $variant->cost_price,
                 'stock' => $variant->stock,
                 'status' => $variant->status,
                 'attribute_value_ids' => $variant->attributeValues->pluck('id')->toArray(),
@@ -325,14 +326,18 @@ class ProductController extends Controller
             if (! empty($vData['id'])) {
                 $variant = $product->variants()->withTrashed()->find($vData['id']);
                 if ($variant) {
-                    $variant->update([
+                    $variantData = [
                         'sku' => $vData['sku'],
                         'name' => $vData['name'] ?? '',
                         'price' => $vData['price'] ?? 0,
                         'sale_price' => $vData['sale_price'] ?? null,
                         'status' => $vData['status'] ?? 'active',
                         'deleted_at' => null, // Khôi phục nếu lỡ bị xóa mềm
-                    ]);
+                    ];
+                    if (array_key_exists('cost_price', $vData)) {
+                        $variantData['cost_price'] = $vData['cost_price'];
+                    }
+                    $variant->update($variantData);
                     $submittedVariantIds[] = $variant->id;
                     $variant->attributeValues()->sync($attributeValueIds);
                 }
@@ -344,6 +349,9 @@ class ProductController extends Controller
                     'name' => $vData['name'] ?? '',
                     'price' => $vData['price'] ?? 0,
                     'sale_price' => $vData['sale_price'] ?? null,
+                    'cost_price' => array_key_exists('cost_price', $vData)
+                        ? $vData['cost_price']
+                        : $product->cost_price,
                     'status' => $vData['status'] ?? 'active',
                     'is_default' => false,
                 ]);

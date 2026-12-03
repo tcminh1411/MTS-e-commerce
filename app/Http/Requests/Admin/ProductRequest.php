@@ -27,6 +27,8 @@ class ProductRequest extends FormRequest
             'attribute_ids.*' => ['integer', 'distinct', 'exists:attributes,id'],
             'variation_attribute_ids' => ['nullable', 'array'],
             'variation_attribute_ids.*' => ['integer', 'distinct', 'exists:attributes,id'],
+            'variants' => ['nullable', 'array'],
+            'variants.*.cost_price' => ['nullable', 'numeric', 'min:0'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'description' => ['nullable', 'string'],
             'price' => ['required', 'numeric', 'min:0'],
