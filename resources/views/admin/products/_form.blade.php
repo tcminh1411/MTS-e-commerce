@@ -92,17 +92,19 @@ return ['id' => (int) $val->id, 'value' => $val->value];
             <div class="grid grid-cols-3 gap-4">
                 <div>
                     <label class="block text-sm font-medium mb-1">Giá bán *</label>
-                    <input type="number" name="price" min="0" step="1" value="{{ old('price', $product->price) }}"
+                    <input type="number" name="price" min="0" step="1"
+                        value="{{ old('price', (int) $product->price) }}"
                         class="w-full border rounded px-3 py-2" required />
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">Giá khuyến mãi</label>
                     <input type="number" name="sale_price" min="0" step="1"
-                        value="{{ old('sale_price', $product->sale_price) }}" class="w-full border rounded px-3 py-2" />
+                        value="{{ old('sale_price', $product->sale_price === null ? '' : (int) $product->sale_price) }}"
+                        class="w-full border rounded px-3 py-2" />
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">Giá vốn</label>
-                    <input type="number" name="cost_price" min="0" step="1"
+                    <input type="number" name="cost_price" min="0" step="0.01"
                         value="{{ old('cost_price', $product->cost_price) }}" class="w-full border rounded px-3 py-2" />
                 </div>
             </div>
@@ -274,15 +276,17 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                             </td>
                             <td class="px-4 py-2">
                                 <input type="number" :name="`variants[${index}][price]`" x-model="variant.price"
-                                    required class="w-full border rounded px-2 py-1.5">
+                                    min="0" step="1" required class="w-full border rounded px-2 py-1.5">
                             </td>
                             <td class="px-4 py-2">
                                 <input type="number" :name="`variants[${index}][sale_price]`"
-                                    x-model="variant.sale_price" class="w-full border rounded px-2 py-1.5">
+                                    x-model="variant.sale_price" min="0" step="1"
+                                    class="w-full border rounded px-2 py-1.5">
                             </td>
                             <td class="px-4 py-2">
                                 <input type="number" :name="`variants[${index}][cost_price]`"
-                                    x-model="variant.cost_price" class="w-full border rounded px-2 py-1.5">
+                                    x-model="variant.cost_price" min="0" step="0.01"
+                                    class="w-full border rounded px-2 py-1.5">
                             </td>
                             <td class="px-4 py-2">
                                 <input type="number" :name="`variants[${index}][weight_gram]`"

@@ -289,7 +289,7 @@ selectVariant(id) {
             @endif
         </div>
         <div class="mt-5 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p class="text-sm font-medium text-blue-800 mb-2">📩 Nhận thông báo khi có hàng / giảm giá</p>
+            <p class="text-sm font-medium text-blue-800 mb-2">📩 Nhận thông báo khi có hàng trở lại</p>
             <form method="POST" action="{{ route('stock-alerts.store', $product) }}" class="flex gap-2">
                 @csrf
                 <input type="email" name="email" value="{{ \Illuminate\Support\Facades\Auth::user()?->email }}"

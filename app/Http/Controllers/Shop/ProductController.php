@@ -36,8 +36,21 @@ class ProductController extends Controller
         if ($catSlug = $request->category) {
             $cat = Category::where('slug', $catSlug)->first();
             if ($cat) {
-                $ids = $cat->children()->pluck('id')->push($cat->id);
-                $q->whereIn('category_id', $ids);
+                $categoriesByParent = Category::query()
+                    ->get(['id', 'parent_id'])
+                    ->groupBy('parent_id');
+                $categoryIds = collect([$cat->id]);
+                $parentIds = $categoryIds;
+
+                while ($parentIds->isNotEmpty()) {
+                    $childIds = $parentIds->flatMap(
+                        fn ($parentId) => $categoriesByParent->get($parentId, collect())->pluck('id')
+                    );
+                    $parentIds = $childIds->diff($categoryIds)->values();
+                    $categoryIds = $categoryIds->merge($parentIds);
+                }
+
+                $q->whereIn('category_id', $categoryIds);
             }
         }
 

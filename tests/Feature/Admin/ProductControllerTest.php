@@ -36,6 +36,7 @@ class ProductControllerTest extends TestCase
                 'sku' => 'SIMPLE-001',
                 'price' => 120000,
                 'sale_price' => 110000,
+                'cost_price' => 30000.75,
                 'status' => 'active',
             ])
             ->assertRedirect(route('admin.products.index'))
@@ -49,6 +50,8 @@ class ProductControllerTest extends TestCase
         $this->assertSame('SIMPLE-001', $variant->sku);
         $this->assertSame(120000.0, (float) $variant->price);
         $this->assertSame(110000.0, (float) $variant->sale_price);
+        $this->assertSame(30000.75, (float) $product->cost_price);
+        $this->assertSame(30000.75, (float) $variant->cost_price);
         $this->assertTrue($variant->is_default);
 
         Notification::assertSentTo(
@@ -87,7 +90,7 @@ class ProductControllerTest extends TestCase
                         'name' => 'Mặc định',
                         'sku' => $variant->sku,
                         'price' => 110000,
-                        'cost_price' => 12500,
+                        'cost_price' => 12500.75,
                         'status' => 'active',
                     ],
                 ],
@@ -99,7 +102,7 @@ class ProductControllerTest extends TestCase
         $this->assertModelExists($variant);
         $this->assertSame(7, $variant->stock);
         $this->assertTrue($variant->is_default);
-        $this->assertSame(12500.0, (float) $variant->cost_price);
+        $this->assertSame(12500.75, (float) $variant->cost_price);
         $this->assertSame('simple', $product->fresh()->product_type);
     }
 
@@ -118,7 +121,7 @@ class ProductControllerTest extends TestCase
                 'name' => 'Product with variant cost',
                 'sku' => 'VARIANT-COST-PRODUCT',
                 'price' => 120000,
-                'cost_price' => 30000,
+                'cost_price' => 30000.25,
                 'status' => 'active',
                 'attribute_ids' => [$attribute->id],
                 'variation_attribute_ids' => [$attribute->id],
@@ -127,7 +130,7 @@ class ProductControllerTest extends TestCase
                         'sku' => 'VARIANT-COST-BLUE',
                         'name' => 'Blue',
                         'price' => 120000,
-                        'cost_price' => 35000,
+                        'cost_price' => 35000.75,
                         'status' => 'active',
                         'attribute_value_ids' => [$value->id],
                     ],
@@ -137,7 +140,92 @@ class ProductControllerTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $variant = ProductVariant::where('sku', 'VARIANT-COST-BLUE')->firstOrFail();
-        $this->assertSame(35000.0, (float) $variant->cost_price);
+        $this->assertSame(35000.75, (float) $variant->cost_price);
+    }
+
+    public function test_admin_rejects_fractional_prices_for_products_and_variants(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Fractional prices product',
+                'sku' => 'FRACTIONAL-PRICES',
+                'price' => 120000.5,
+                'sale_price' => 110000.25,
+                'cost_price' => 35000.75,
+                'status' => 'active',
+                'variants' => [
+                    [
+                        'sku' => 'FRACTIONAL-PRICES-VARIANT',
+                        'name' => 'Default',
+                        'price' => 120000.5,
+                        'sale_price' => 110000.25,
+                        'cost_price' => 35000.75,
+                        'status' => 'active',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors([
+                'price',
+                'sale_price',
+                'variants.0.price',
+                'variants.0.sale_price',
+            ]);
+
+        $this->assertDatabaseMissing('products', ['sku' => 'FRACTIONAL-PRICES']);
+    }
+
+    public function test_admin_variant_endpoint_rejects_fractional_prices(): void
+    {
+        $admin = $this->admin();
+        $product = $this->makeProduct();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.variants.store', $product), [
+                'name' => 'Fractional variant',
+                'sku' => 'FRACTIONAL-VARIANT',
+                'price' => 120000.5,
+                'sale_price' => 110000.25,
+                'status' => 'active',
+            ])
+            ->assertSessionHasErrors(['price', 'sale_price']);
+
+        $this->assertDatabaseMissing('product_variants', ['sku' => 'FRACTIONAL-VARIANT']);
+    }
+
+    public function test_product_edit_form_displays_selling_prices_as_whole_dong(): void
+    {
+        $admin = $this->admin();
+        $product = Product::create([
+            'name' => 'Whole dong prices',
+            'sku' => 'WHOLE-DONG-PRICES',
+            'slug' => 'whole-dong-prices',
+            'price' => 120000,
+            'sale_price' => 110000,
+            'cost_price' => 35000.75,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'WHOLE-DONG-PRICES-VARIANT',
+            'name' => 'Default',
+            'price' => 120000,
+            'sale_price' => 110000,
+            'cost_price' => 35000.75,
+            'is_default' => true,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertSee('value="120000"', false)
+            ->assertSee('value="110000"', false)
+            ->assertViewHas('existingVariants', fn (array $variants): bool => $variants[0]['id'] === $variant->id
+                && $variants[0]['price'] === 120000
+                && $variants[0]['sale_price'] === 110000
+                && $variants[0]['cost_price'] === '35000.75');
     }
 
     public function test_admin_cannot_save_a_negative_variant_cost_price(): void
