@@ -90,7 +90,7 @@
                                 :class="stockOf(variant.id) > 0 ? 'text-green-600' : 'text-gray-400'"><span
                                     x-text="stockOf(variant.id)"></span></td>
                             <td class="px-4 py-3"><input type="number" min="1" x-model="quantities[variant.id]"
-                                    :disabled="!selectedVariantIds.includes(variant.id)"
+                                    :disabled="!selectedVariantIds.includes(String(variant.id))"
                                     class="w-full border rounded px-2 py-1.5 disabled:bg-gray-100 disabled:text-gray-400 text-sm"
                                     placeholder="0" /></td>
                         </tr>

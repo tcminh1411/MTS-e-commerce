@@ -74,7 +74,7 @@ class Category extends Model
         $categories = static::query()
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get(['id', 'name', 'parent_id']);
+            ->get(['id', 'name', 'slug', 'parent_id']);
 
         $childrenByParent = [];
         foreach ($categories as $category) {

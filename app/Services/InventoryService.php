@@ -438,7 +438,7 @@ class InventoryService
             ->firstOrFail();
 
         $oldStock = (int) $variant->stock;
-        $oldCost = (int) ($variant->cost_price ?? 0);
+        $oldCost = (float) ($variant->cost_price ?? 0);
 
         // 2) Đảm bảo row inventories tồn tại rồi lock nó
         DB::table('inventories')->insertOrIgnore([
@@ -468,7 +468,7 @@ class InventoryService
         // 4) Giá vốn bình quân gia quyền (theo tồn cũ của variant trước khi cộng)
         $totalQty = $oldStock + $quantity;
         $weightedCost = $totalQty > 0
-            ? (int) round(($oldStock * $oldCost + $quantity * $unitCost) / $totalQty)
+            ? round(($oldStock * $oldCost + $quantity * $unitCost) / $totalQty, 2)
             : $unitCost;
 
         $variant->stock = $totalStock;

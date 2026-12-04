@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services;
 
 use App\Mail\StockAvailableMail;
+use App\Models\ImportReceipt;
 use App\Models\Inventory;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -10,10 +11,12 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockAlert;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\InventoryService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -113,6 +116,51 @@ class InventoryServiceTest extends TestCase
         $this->expectException(ValidationException::class);
 
         app(InventoryService::class)->deduct($order, $warehouse->id);
+    }
+
+    public function test_receiving_inventory_preserves_fractional_average_cost(): void
+    {
+        $warehouse = $this->makeWarehouse('WH-COST');
+        $supplier = Supplier::create(['name' => 'Fractional cost supplier']);
+        $product = Product::create([
+            'name' => 'Fractional cost product',
+            'slug' => 'fractional-cost-'.Str::random(6),
+            'price' => 120000,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'COST-'.Str::upper(Str::random(6)),
+            'name' => 'Default',
+            'price' => 120000,
+            'cost_price' => 10000.25,
+            'stock' => 1,
+            'status' => 'active',
+        ]);
+        Inventory::create([
+            'warehouse_id' => $warehouse->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+        ]);
+        $receipt = ImportReceipt::create([
+            'code' => 'PN-COST-'.Str::upper(Str::random(6)),
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'status' => ImportReceipt::STATUS_DRAFT,
+        ]);
+        $receipt->details()->create([
+            'product_variant_id' => $variant->id,
+            'product_name' => $product->name,
+            'sku' => $variant->sku,
+            'quantity' => 2,
+            'unit_cost' => 10000,
+        ]);
+
+        DB::transaction(function () use ($receipt): void {
+            app(InventoryService::class)->receive($receipt);
+        });
+
+        $this->assertSame(10000.08, (float) $variant->fresh()->cost_price);
     }
 
     public function test_deduct_moves_stock_between_warehouses(): void

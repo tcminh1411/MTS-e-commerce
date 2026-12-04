@@ -329,6 +329,7 @@ class ProductControllerTest extends TestCase
 
         $this->get(route('products.index', ['q' => 'Searchable', 'category' => $category->slug]))
             ->assertOk()
+            ->assertSee('<option value="'.$category->slug.'" selected>', false)
             ->assertSee('Searchable Android phone')
             ->assertDontSee('Searchable accessory');
     }
