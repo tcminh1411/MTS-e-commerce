@@ -1,5 +1,3 @@
-@props (['href'])
+@props (['href', 'iconOnly' => false])
 
-<a href="{{ $href }}" {{ $attributes->merge(['class' => 'text-indigo-600 hover:underline']) }}>
-    Sửa
-</a>
+<x-admin.action-button :href="$href" label="Sửa" icon="edit" :icon-only="$iconOnly" {{ $attributes }} />

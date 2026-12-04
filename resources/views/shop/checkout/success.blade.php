@@ -4,9 +4,9 @@
 @section ('title', 'Đặt hàng thành công')
 
 @section ('content')
-    <div class="max-w-4xl mx-auto px-4 py-8">
+    <div class="mx-auto max-w-4xl px-3 py-5 sm:px-4 sm:py-8">
         <div
-            class="bg-green-50 border border-green-200 rounded-lg p-6 mb-6 text-center"
+            class="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-center sm:p-6"
         >
             <div class="text-5xl mb-3">✅</div>
             <h1 class="text-2xl font-bold text-green-800 mb-2">
@@ -26,8 +26,8 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             {{-- Thông tin người nhận --}}
-            <div class="bg-white rounded-lg shadow p-6">
-                <h2 class="text-lg font-semibold mb-3">Người nhận</h2>
+            <div class="rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Người nhận" class="mb-3" />
                 <dl class="space-y-2 text-sm">
                     <div>
                         <span class="text-gray-500">Họ tên:</span>
@@ -63,10 +63,8 @@
             </div>
 
             {{-- Thông tin thanh toán + vận chuyển --}}
-            <div class="bg-white rounded-lg shadow p-6">
-                <h2 class="text-lg font-semibold mb-3">
-                    Thanh toán & Vận chuyển
-                </h2>
+            <div class="rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Thanh toán & Vận chuyển" class="mb-3" />
                 <dl class="space-y-2 text-sm">
                     <div>
                         <span class="text-gray-500">Phương thức:</span>
@@ -82,19 +80,15 @@
                     </div>
                     <div>
                         <span class="text-gray-500">Trạng thái:</span>
-                        <span
-                            class="inline-block px-2 py-0.5 rounded bg-yellow-100 text-yellow-800 text-xs font-medium"
-                        >
+                        <x-shop.badge variant="warning">
                             {{ $order->status }}
-                        </span>
+                        </x-shop.badge>
                     </div>
                     <div>
                         <span class="text-gray-500">Thanh toán:</span>
-                        <span
-                            class="inline-block px-2 py-0.5 rounded bg-gray-100 text-gray-800 text-xs font-medium"
-                        >
+                        <x-shop.badge>
                             {{ $order->payment_status }}
-                        </span>
+                        </x-shop.badge>
                     </div>
                     <div>
                         <span class="text-gray-500">Vận chuyển:</span>
@@ -117,10 +111,10 @@
         </div>
 
         {{-- Chi tiết items --}}
-        <div class="bg-white rounded-lg shadow p-6 mb-6">
-            <h2 class="text-lg font-semibold mb-4">Sản phẩm</h2>
+        <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
+            <x-shop.section-title title="Sản phẩm" class="mb-4" />
             <table class="w-full text-sm">
-                <thead>
+                <thead class="hidden md:table-header-group">
                     <tr class="text-left border-b">
                         <th class="pb-2">Sản phẩm</th>
                         <th class="pb-2 text-right">Đơn giá</th>
@@ -128,11 +122,11 @@
                         <th class="pb-2 text-right">Thành tiền</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="block md:table-row-group">
                     @foreach ($order->items as $item)
-                        <tr class="border-b last:border-0">
-                            <td class="py-2">
-                                <div class="font-medium">
+                        <tr class="grid grid-cols-2 gap-x-3 gap-y-2 border-b py-3 last:border-0 md:table-row md:py-0">
+                            <td class="col-span-2 block py-0 md:table-cell md:py-2">
+                                <div class="break-words font-medium leading-tight">
                                     {{ $item->product_name }}
                                 </div>
                                 @if ($item->variant_name)
@@ -146,51 +140,52 @@
                                     </div>
                                 @endif
                             </td>
-                            <td class="py-2 text-right whitespace-nowrap">
-                                {{ number_format($item->unit_price, 0, ',', '.') }} ₫
+                            <td class="block py-0 text-left md:table-cell md:py-2 md:text-right">
+                                <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Đơn giá</span>
+                                <x-shop.price class="font-normal">{{ number_format($item->unit_price, 0, ',', '.') }} ₫</x-shop.price>
                             </td>
-                            <td class="py-2 text-center">
+                            <td class="block py-0 text-left md:table-cell md:py-2 md:text-center">
+                                <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Số lượng</span>
                                 {{ $item->quantity }}
                             </td>
-                            <td
-                                class="py-2 text-right whitespace-nowrap font-medium"
-                            >
-                                {{ number_format($item->line_total, 0, ',', '.') }} ₫
+                            <td class="block py-0 text-left font-medium md:table-cell md:py-2 md:text-right">
+                                <span class="mb-1 block text-[11px] font-normal text-gray-500 md:hidden">Thành tiền</span>
+                                <x-shop.price class="font-medium">{{ number_format($item->line_total, 0, ',', '.') }} ₫</x-shop.price>
                             </td>
                         </tr>
                     @endforeach
                 </tbody>
-                <tfoot class="text-sm">
-                    <tr>
-                        <td colspan="3" class="pt-3 text-right text-gray-600">
+                <tfoot class="block text-sm md:table-footer-group">
+                    <tr class="grid grid-cols-2 gap-3 md:table-row">
+                        <td colspan="3" class="col-span-1 pt-3 text-left text-gray-600 md:col-span-3 md:text-right">
                             Tạm tính:
                         </td>
-                        <td class="pt-3 text-right">
-                            {{ number_format($order->subtotal, 0, ',', '.') }} ₫
+                        <td class="block pt-3 text-left md:table-cell md:text-right">
+                            <x-shop.price class="font-normal">{{ number_format($order->subtotal, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
                     @if ($order->discount_amount > 0)
-                        <tr>
-                            <td colspan="3" class="text-right text-gray-600">
+                        <tr class="grid grid-cols-2 gap-3 md:table-row">
+                            <td colspan="3" class="col-span-1 text-left text-gray-600 md:col-span-3 md:text-right">
                                 Giảm giá:
                             </td>
-                            <td class="text-right text-red-600">
-                                -{{ number_format($order->discount_amount, 0, ',', '.') }} ₫
+                            <td class="block text-left text-red-600 md:table-cell md:text-right">
+                                <x-shop.price tone="sale" class="font-normal">-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</x-shop.price>
                             </td>
                         </tr>
                     @endif
-                    <tr>
-                        <td colspan="3" class="text-right text-gray-600">
+                    <tr class="grid grid-cols-2 gap-3 md:table-row">
+                        <td colspan="3" class="col-span-1 text-left text-gray-600 md:col-span-3 md:text-right">
                             Phí vận chuyển:
                         </td>
-                        <td class="text-right">
-                            {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫
+                        <td class="block text-left md:table-cell md:text-right">
+                            <x-shop.price class="font-normal">{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
-                    <tr class="text-base font-bold">
-                        <td colspan="3" class="pt-2 text-right">Tổng cộng:</td>
-                        <td class="pt-2 text-right text-blue-700">
-                            {{ number_format($order->total, 0, ',', '.') }} ₫
+                    <tr class="grid grid-cols-2 gap-3 text-sm font-bold md:table-row">
+                        <td colspan="3" class="col-span-1 pt-2 text-left md:col-span-3 md:text-right">Tổng cộng:</td>
+                        <td class="block pt-2 text-left md:table-cell md:text-right">
+                            <x-shop.price tone="brand">{{ number_format($order->total, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
                 </tfoot>
@@ -198,42 +193,33 @@
         </div>
 
         @if ($order->note)
-            <div class="bg-white rounded-lg shadow p-6 mb-6">
-                <h2 class="text-lg font-semibold mb-2">Ghi chú</h2>
+            <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Ghi chú" class="mb-2" />
                 <p class="text-sm text-gray-700">{{ $order->note }}</p>
             </div>
         @endif
 
         {{-- Actions --}}
         <div class="flex flex-wrap gap-3 justify-center">
-            <a
-                href="{{ route('home') }}"
-                class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded"
-            >
+            <x-shop.button href="{{ route('home') }}">
                 Về trang chủ
-            </a>
-            <a
-                href="{{ route('products.index') }}"
-                class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded"
-            >
+            </x-shop.button>
+            <x-shop.button href="{{ route('products.index') }}" variant="secondary">
                 Tiếp tục mua sắm
-            </a>
+            </x-shop.button>
             @auth
                 {{-- Route orders.index sẽ có ở Ngày 4 - bọc Route::has để tránh lỗi --}}
                 @if (Route::has('orders.index'))
-                    <a
-                        href="{{ route('orders.index') }}"
-                        class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded"
-                    >
+                    <x-shop.button href="{{ route('orders.index') }}" variant="secondary">
                         Đơn hàng của tôi
-                    </a>
+                    </x-shop.button>
                 @endif
             @endauth
         </div>
 
         @guest
             <div
-                class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800 text-center"
+                class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl text-sm text-yellow-800 text-center"
             >
                 💡 Bạn đang đặt hàng với tư cách khách. Hãy lưu lại mã đơn
                 <span

@@ -15,9 +15,10 @@
     @vite (['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="font-sans antialiased bg-gray-100 text-gray-900 min-h-screen" x-data="{ mobileMenu: false }">
+<body class="min-h-screen bg-gray-100 font-sans text-xs text-gray-900 antialiased sm:text-sm"
+    x-data="{ mobileMenu: false }">
     <div class="flex min-h-screen">
-        <div class="fixed left-1/2 top-3 z-[60] -translate-x-1/2" x-data="{
+        <div         class="fixed right-2 top-1 z-[60] lg:right-4 lg:top-2" x-data="{
                 open: false,
                 closeTimer: null,
                 show() {
@@ -33,7 +34,7 @@
             }" @mouseenter="show()" @mouseleave="scheduleClose()" @focusin="show()"
             @focusout="if (!$el.contains($event.relatedTarget)) scheduleClose()" @click.outside="scheduleClose()">
             <button type="button" @click="show()" :aria-expanded="open.toString()" aria-label="Thông báo"
-                class="relative rounded-full border border-gray-200 bg-white p-2 text-gray-700 shadow hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                class="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.17V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.997 6.165 6 8.388 6 11v3.17c0 .386-.149.735-.395 1.01L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -51,7 +52,7 @@
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
                 x-transition:leave="transition ease-in duration-100"
                 x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 translate-y-1"
-                class="absolute left-1/2 top-full mt-2 max-h-96 w-96 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-y-auto rounded-lg bg-white text-gray-900 shadow-lg ring-1 ring-black/5"
+                class="absolute right-0 top-full mt-2 max-h-96 w-96 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg bg-white text-gray-900 shadow-lg ring-1 ring-black/5"
                 style="display: none">
                 <div class="flex items-center justify-between border-b p-3">
                     <span class="font-semibold">Thông báo</span>
@@ -65,7 +66,7 @@
                 @forelse (auth()->user()->notifications()->latest()->take(20)->get() as $notification)
                 <a href="{{ $notification->data['url'] ?? '#' }}"
                     class="block border-b px-3 py-2 hover:bg-gray-50 {{ $notification->read_at ? '' : 'bg-blue-50' }}">
-                    <div class="text-sm font-medium">{{ $notification->data['title'] ?? 'Thông báo' }}</div>
+                    <div class="text-xs font-medium sm:text-sm">{{ $notification->data['title'] ?? 'Thông báo' }}</div>
                     <div class="text-xs text-gray-600">{{ $notification->data['message'] ?? '' }}</div>
                     <div class="text-xs text-gray-400">
                         {{ $notification->data['actor'] ?? '' }} •
@@ -73,7 +74,7 @@
                     </div>
                 </a>
                 @empty
-                <div class="p-3 text-sm text-gray-500">Chưa có thông báo nào.</div>
+                <div class="p-3 text-xs text-gray-500 sm:text-sm">Chưa có thông báo nào.</div>
                 @endforelse
             </div>
         </div>
@@ -83,21 +84,19 @@
             x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
             x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0" @click="mobileMenu = false"
-            class="fixed inset-0 bg-black/50 z-40 md:hidden" style="display: none"></div>
+            class="fixed inset-0 z-40 bg-black/50 lg:hidden" style="display: none"></div>
         {{-- SIDEBAR --}}
         <aside
-            class="w-64 bg-gray-900 text-gray-100 flex-shrink-0 flex flex-col fixed md:sticky top-0 h-screen z-50 md:z-auto transition-transform duration-300"
-            :class="mobileMenu
-                ? 'translate-x-0'
-                : '-translate-x-full md:translate-x-0'">
+            class="fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-shrink-0 flex-col bg-gray-900 text-gray-100 transition-transform duration-300 lg:z-auto"
+            :class="mobileMenu ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
             <div class="h-12 flex items-center flex-shrink-0 px-5 border-b border-gray-800 justify-center">
-                <a href="{{ route('dashboard') }}" class="flex items-center gap-2 text-lg font-bold text-indigo-400">
+                <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-bold text-indigo-400">
                     <img src="{{ asset('storage/Logo.png') }}" alt="" class="h-8 w-8 rounded object-cover" />
-                    <span>Admin</span>
+                    <span class="text-base sm:text-xl">Admin</span>
                 </a>
             </div>
 
-            <nav class="flex-1 p-3 space-y-1 text-sm overflow-y-auto">
+            <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs sm:text-sm">
                 @php
                 $items = [
                 ['admin.dashboard', 'Dashboard', 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0
@@ -185,15 +184,28 @@
         </aside>
 
         {{-- MAIN --}}
-        <div class="flex-1 flex flex-col min-w-0">
-            <main class="flex-1 p-6 overflow-x-auto font-sans text-sm text-gray-900">
+        <div class="flex min-w-0 flex-1 flex-col lg:ml-64">
+            <header
+                class="sticky top-0 z-40 flex h-12 items-center gap-3 border-b border-gray-200 bg-white/95 px-3 backdrop-blur sm:h-14 sm:px-6">
+                <button type="button" @click="mobileMenu = !mobileMenu" :aria-expanded="mobileMenu.toString()"
+                    aria-label="Mở menu quản trị"
+                    class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 lg:hidden">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <span class="font-semibold text-gray-800 text-base sm:text-xl">Admin</span>
+            </header>
+
+            <main class="min-w-0 flex-1 overflow-x-hidden p-3 font-sans text-xs text-gray-900 sm:p-6 sm:text-sm">
                 @if (session('success'))
-                <div class="mb-4 p-3 rounded bg-green-100 text-green-800 text-sm">
+                <div class="mb-3 rounded-lg bg-green-100 p-3 text-xs text-green-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
                     {{ session('success') }}
                 </div>
                 @endif
                 @if (session('error'))
-                <div class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">
+                <div class="mb-3 rounded-lg bg-red-100 p-3 text-xs text-red-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
                     {{ session('error') }}
                 </div>
                 @endif

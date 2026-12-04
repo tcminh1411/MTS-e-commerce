@@ -2,103 +2,103 @@
 
 @section('content')
 {{-- Header --}}
-<div class="mb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-    <h1 class="text-2xl font-bold">Bảng điều khiển Admin</h1>
-    <p class="text-sm text-gray-500">
+<div class="mb-3 flex flex-col gap-2 sm:mb-6 sm:gap-4 md:flex-row md:items-center md:justify-between">
+    <h1 class="font-bold text-base sm:text-xl">Bảng điều khiển Admin</h1>
+    <p class="text-gray-500 text-xs sm:text-sm">
         Xin chào, {{ Auth::user()->full_name }} - Vai trò: {{ Auth::user()->getRoleNames()->implode(', ') }}
     </p>
 </div>
 
 {{-- ===== BỘ LỌC - canh đều, cao bằng nhau ===== --}}
-<form method="GET" class="flex flex-wrap items-center gap-3 bg-white rounded-xl shadow-sm px-4 py-3 mb-6">
-    <input type="hidden" name="period" value="custom">
-    <div class="flex items-center gap-2">
-        <label class="text-sm text-gray-500 whitespace-nowrap">Từ ngày</label>
-        <input type="date" name="from" value="{{ $startDate->format('Y-m-d') }}"
-            class="h-10 w-44 border border-gray-300 rounded-lg px-3 text-sm">
+<form method="GET" class="mb-3 flex flex-col items-stretch gap-2 rounded-lg sm:rounded-xl bg-white px-3 py-3 shadow-sm sm:mb-6 sm:gap-4 sm:px-4 md:flex-row md:flex-wrap md:items-center">
+    <x-admin.input type="hidden" name="period" value="custom" />
+    <div class="flex w-full flex-col items-start gap-1 md:w-auto md:flex-row md:items-center md:gap-2">
+        <x-admin.label class="whitespace-nowrap font-medium text-gray-500 text-xs sm:text-sm">Từ ngày</x-admin.label>
+        <x-admin.input type="date" name="from" value="{{ $startDate->format('Y-m-d') }}"
+            class="h-10 w-full rounded-lg sm:rounded-xl border border-gray-300 px-3 md:w-44 text-sm" />
     </div>
-    <div class="flex items-center gap-2">
-        <label class="text-sm text-gray-500 whitespace-nowrap">Đến ngày</label>
-        <input type="date" name="to" value="{{ $endDate->format('Y-m-d') }}"
-            class="h-10 w-44 border border-gray-300 rounded-lg px-3 text-sm">
+    <div class="flex w-full flex-col items-start gap-1 md:w-auto md:flex-row md:items-center md:gap-2">
+        <x-admin.label class="whitespace-nowrap font-medium text-gray-500 text-xs sm:text-sm">Đến ngày</x-admin.label>
+        <x-admin.input type="date" name="to" value="{{ $endDate->format('Y-m-d') }}"
+            class="h-10 w-full rounded-lg sm:rounded-xl border border-gray-300 px-3 md:w-44 text-sm" />
     </div>
-    <button class="h-10 px-5 rounded-lg bg-gray-900 text-white text-sm font-medium">Lọc</button>
+    <button class="h-10 w-full rounded-lg sm:rounded-xl bg-gray-900 px-5 font-medium text-white md:w-auto text-xs sm:text-sm min-h-10 sm:w-auto">Lọc</button>
 
-    <div class="flex items-center gap-2 ml-auto">
+    <div class="flex w-full flex-col gap-2 md:ml-auto md:w-auto md:flex-row">
         <a href="{{ route('admin.dashboard', ['period' => 'this_month']) }}"
-            class="h-10 w-32 inline-flex items-center justify-center rounded-lg text-sm font-medium {{ $period === 'this_month' ? 'bg-indigo-600 text-white' : 'border border-gray-300 hover:bg-gray-50' }}">Tháng
+            class="inline-flex min-h-10 w-full items-center justify-center rounded-lg sm:rounded-xl font-medium md:w-32 {{ $period === 'this_month' ? 'bg-indigo-600 text-white' : 'border border-gray-300 hover:bg-gray-50' }} text-xs sm:text-sm">Tháng
             này</a>
         <a href="{{ route('admin.dashboard', ['period' => 'last_month']) }}"
-            class="h-10 w-32 inline-flex items-center justify-center rounded-lg text-sm font-medium {{ $period === 'last_month' ? 'bg-indigo-600 text-white' : 'border border-gray-300 hover:bg-gray-50' }}">Tháng
+            class="inline-flex min-h-10 w-full items-center justify-center rounded-lg sm:rounded-xl font-medium md:w-32 {{ $period === 'last_month' ? 'bg-indigo-600 text-white' : 'border border-gray-300 hover:bg-gray-50' }} text-xs sm:text-sm">Tháng
             trước</a>
         <a href="{{ route('admin.dashboard', ['period' => 'this_year']) }}"
-            class="h-10 w-32 inline-flex items-center justify-center rounded-lg text-sm font-medium {{ $period === 'this_year' ? 'bg-indigo-600 text-white' : 'border border-gray-300 hover:bg-gray-50' }}">Năm
+            class="inline-flex min-h-10 w-full items-center justify-center rounded-lg sm:rounded-xl font-medium md:w-32 {{ $period === 'this_year' ? 'bg-indigo-600 text-white' : 'border border-gray-300 hover:bg-gray-50' }} text-xs sm:text-sm">Năm
             nay</a>
     </div>
 
-    <span class="w-full sm:w-auto text-sm text-gray-500 sm:ml-2">Đang xem: {{ $startDate->format('d/m/Y') }} -
+    <span class="w-full text-gray-500 md:ml-2 md:w-auto text-xs sm:text-sm">Đang xem: {{ $startDate->format('d/m/Y') }} -
         {{ $endDate->format('d/m/Y') }}</span>
 </form>
 
 {{-- ===== KPI - gộp 1 lưới duy nhất, không còn trùng ===== --}}
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <div class="text-sm text-gray-500">Doanh thu (hoàn thành + đã thanh toán)</div>
-        <div class="text-2xl font-bold text-emerald-600 mt-1">{{ number_format($totalRevenue) }} ₫</div>
+<div class="mb-3 grid grid-cols-2 gap-2 sm:mb-6 lg:grid-cols-4 lg:gap-4">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <div class="text-gray-500 text-xs sm:text-sm">Doanh thu (hoàn thành + đã thanh toán)</div>
+        <div class="mt-1 font-bold text-emerald-600 text-lg sm:text-2xl">{{ number_format($totalRevenue) }} ₫</div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <div class="text-sm text-gray-500">Giá vốn (theo phiếu nhập)</div>
-        <div class="text-2xl font-bold text-red-500 mt-1">{{ number_format($totalCogs) }} ₫</div>
-        <div class="text-xs text-gray-400 mt-1">Giá nhập bình quân từ phiếu nhập đã xác nhận</div>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <div class="text-gray-500 text-xs sm:text-sm">Giá vốn (theo phiếu nhập)</div>
+        <div class="mt-1 font-bold text-red-500 text-lg sm:text-2xl">{{ number_format($totalCogs) }} ₫</div>
+        <div class="mt-1 text-gray-400 text-xs sm:text-sm">Giá nhập bình quân từ phiếu nhập đã xác nhận</div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <div class="text-sm text-gray-500">Lợi nhuận</div>
-        <div class="text-2xl font-bold {{ $totalProfit >= 0 ? 'text-emerald-600' : 'text-red-600' }} mt-1">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <div class="text-gray-500 text-xs sm:text-sm">Lợi nhuận</div>
+        <div class="mt-1 font-bold {{ $totalProfit >= 0 ? 'text-emerald-600' : 'text-red-600' }} text-lg sm:text-2xl">
             {{ number_format($totalProfit) }} ₫
         </div>
-        <div class="text-xs text-gray-400 mt-1">Doanh thu - Giá vốn</div>
+        <div class="mt-1 text-gray-400 text-xs sm:text-sm">Doanh thu - Giá vốn</div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <div class="text-sm text-gray-500">Tổng đơn hàng</div>
-        <div class="text-2xl font-bold text-blue-600 mt-1">{{ number_format($totalOrders) }}</div>
-        <div class="text-xs text-gray-400 mt-1">Hoàn thành + đã thanh toán</div>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <div class="text-gray-500 text-xs sm:text-sm">Tổng đơn hàng</div>
+        <div class="mt-1 font-bold text-blue-600 text-lg sm:text-2xl">{{ number_format($totalOrders) }}</div>
+        <div class="mt-1 text-gray-400 text-xs sm:text-sm">Hoàn thành + đã thanh toán</div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <div class="text-sm text-gray-500">Người dùng mới</div>
-        <div class="text-2xl font-bold text-purple-600 mt-1">{{ number_format($totalUsers) }}</div>
-        <div class="text-xs text-gray-400 mt-1">Trong kỳ đang xem</div>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <div class="text-gray-500 text-xs sm:text-sm">Người dùng mới</div>
+        <div class="mt-1 font-bold text-purple-600 text-lg sm:text-2xl">{{ number_format($totalUsers) }}</div>
+        <div class="mt-1 text-gray-400 text-xs sm:text-sm">Trong kỳ đang xem</div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <div class="text-sm text-gray-500">Sản phẩm đã bán</div>
-        <div class="text-2xl font-bold text-orange-600 mt-1">{{ number_format($totalProductsSold) }}</div>
-        <div class="text-xs text-gray-400 mt-1">Tổng số lượng (hoàn thành + đã thanh toán)</div>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <div class="text-gray-500 text-xs sm:text-sm">Sản phẩm đã bán</div>
+        <div class="mt-1 font-bold text-orange-600 text-lg sm:text-2xl">{{ number_format($totalProductsSold) }}</div>
+        <div class="mt-1 text-gray-400 text-xs sm:text-sm">Tổng số lượng (hoàn thành + đã thanh toán)</div>
     </div>
 </div>
 
 {{-- ===== 4 BIỂU ĐỒ - chia đều 2x2 ===== --}}
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <h3 class="font-semibold mb-3">Doanh thu trong kỳ</h3>
+<div class="mb-3 grid grid-cols-1 gap-2 sm:mb-6 sm:gap-4 lg:grid-cols-2">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <h3 class="mb-3 font-semibold text-base sm:text-xl">Doanh thu trong kỳ</h3>
         <div style="height: 280px">
             <canvas id="revenueChart" data-labels='@json($revenueLabels)' data-values='@json($revenueData)'
                 data-profit='@json($profitData)'></canvas>
         </div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <h3 class="font-semibold mb-3">Đơn theo trạng thái</h3>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <h3 class="mb-3 font-semibold text-base sm:text-xl">Đơn theo trạng thái</h3>
         <div style="height: 280px">
             <canvas id="statusChart" data-labels='@json($statusLabels)' data-values='@json($statusData)'></canvas>
         </div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <h3 class="font-semibold mb-3">Top 5 sản phẩm bán chạy</h3>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <h3 class="mb-3 font-semibold text-base sm:text-xl">Top 5 sản phẩm bán chạy</h3>
         <div style="height: 260px">
             <canvas id="topProductsChart" data-labels='@json($topProductsLabels)'
                 data-values='@json($topProductsData)'></canvas>
         </div>
     </div>
-    <div class="bg-white rounded-xl shadow-sm p-5">
-        <h3 class="font-semibold mb-3">Người dùng mới trong kỳ</h3>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 shadow-sm sm:p-4">
+        <h3 class="mb-3 font-semibold text-base sm:text-xl">Người dùng mới trong kỳ</h3>
         <div style="height: 260px">
             <canvas id="newUsersChart" data-labels='@json($userLabels)' data-values='@json($userData)'></canvas>
         </div>
@@ -106,32 +106,44 @@
 </div>
 
 {{-- ===== LOW STOCK ===== --}}
-<div class="bg-white rounded-xl shadow-sm p-5">
-    <h3 class="font-semibold mb-3">⚠ Sản phẩm sắp hết hàng</h3>
+<div class="bg-transparent p-0 shadow-none">
+    <h3 class="mb-3 font-semibold text-base sm:text-xl">⚠ Sản phẩm sắp hết hàng</h3>
     @if ($lowStocks->isEmpty())
-    <p class="text-sm text-gray-500">Không có sản phẩm nào sắp hết hàng.</p>
+    <p class="text-gray-500 text-xs sm:text-sm">Không có sản phẩm nào sắp hết hàng.</p>
     @else
-    <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-            <thead class="bg-gray-50 text-left text-xs uppercase text-gray-500">
+    <div class="overflow-visible bg-transparent">
+        <x-admin.table class="w-full text-xs sm:text-sm">
+            <thead class="hidden md:table-header-group bg-gray-50 text-left uppercase text-gray-500 text-xs sm:text-sm">
                 <tr>
-                    <th class="px-3 py-2">Sản phẩm</th>
-                    <th class="px-3 py-2">Phân loại</th>
-                    <th class="px-3 py-2">Kho</th>
-                    <th class="px-3 py-2 text-right">Tồn</th>
+                    <th class="px-4 py-3">Sản phẩm</th>
+                    <th class="px-4 py-3">Phân loại</th>
+                    <th class="px-4 py-3">Kho</th>
+                    <th class="px-4 py-3 text-right">Tồn</th>
                 </tr>
             </thead>
-            <tbody class="divide-y">
+            <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group text-xs sm:text-sm">
                 @foreach ($lowStocks as $inv)
-                <tr>
-                    <td class="px-3 py-2">{{ $inv->variant?->product?->name ?? '(đã xoá)' }}</td>
-                    <td class="px-3 py-2 text-gray-600">{{ $inv->variant?->display_name }}</td>
-                    <td class="px-3 py-2 text-gray-600">{{ $inv->warehouse?->name }}</td>
-                    <td class="px-3 py-2 text-right font-semibold text-red-600">{{ $inv->quantity }}</td>
+                <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 md:shadow-none">
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0">
+                        <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
+                        {{ $inv->variant?->product?->name ?? '(đã xoá)' }}
+                    </td>
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600">
+                        <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Phân loại</span>
+                        {{ $inv->variant?->display_name }}
+                    </td>
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600">
+                        <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Kho</span>
+                        {{ $inv->warehouse?->name }}
+                    </td>
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-semibold text-red-600 md:text-right">
+                        <span class="mb-1 block font-normal text-gray-500 md:hidden text-xs sm:text-sm">Tồn</span>
+                        {{ $inv->quantity }}
+                    </td>
                 </tr>
                 @endforeach
             </tbody>
-        </table>
+        </x-admin.table>
     </div>
     @endif
 </div>

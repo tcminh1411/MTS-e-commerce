@@ -5,9 +5,9 @@
 @section ('page_title', 'Mã giảm giá')
 
 @section ('content')
-    <div class="space-y-4">
-        <div class="flex items-center justify-between gap-4">
-            <h2 class="text-2xl font-semibold text-gray-800">
+    <div class="space-y-3 sm:space-y-6">
+        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
+            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
                 Danh sách mã giảm giá
                 <span class="text-gray-500">({{ $counts['all'] }})</span>
             </h2>
@@ -17,43 +17,42 @@
         <form
             method="GET"
             action="{{ route('admin.coupons.index') }}"
-            class="flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow"
+            class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap"
         >
             @if ($status)
-                <input type="hidden" name="status" value="{{ $status }}" />
+                <x-admin.input type="hidden" name="status" value="{{ $status }}" />
             @endif
-            <div class="min-w-[220px] flex-1">
-                <label
+            <div class="md:min-w-[220px] w-full flex-1">
+                <x-admin.label
                     for="coupon-search"
-                    class="mb-1 block text-xs font-medium text-gray-600"
-                    >Tìm kiếm</label
-                >
-                <input
+                    class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm"
+                    >Tìm kiếm</x-admin.label>
+                <x-admin.input
                     id="coupon-search"
                     type="text"
                     name="q"
                     value="{{ request('q') }}"
                     placeholder="Mã hoặc tên..."
-                    class="w-full rounded border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    class="w-full rounded-lg sm:rounded-xl border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                 />
             </div>
             <button
                 type="submit"
-                class="rounded bg-gray-800 px-4 py-2 text-sm text-white hover:bg-gray-900"
+                class="rounded-lg sm:rounded-xl bg-gray-800 px-4 py-2 text-white hover:bg-gray-900 text-xs sm:text-sm min-h-10 w-full sm:w-auto"
             >
                 Tìm
             </button>
             @if (request('q'))
                 <a
                     href="{{ route('admin.coupons.index', $status ? ['status' => $status] : []) }}"
-                    class="rounded border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    class="rounded-lg sm:rounded-xl border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm"
                     >Xoá lọc</a
                 >
             @endif
         </form>
 
         {{-- Filter tabs --}}
-        <div class="flex flex-wrap items-center gap-2 text-sm">
+        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             @php
         $tabs = [
             ''         => ['all', 'Tất cả'],
@@ -72,7 +71,7 @@
                     {{ $label }}
                     @if ($countKey)
                         <span
-                            class="ml-1 text-xs {{ $isActive ? 'text-indigo-100' : 'text-gray-500' }}"
+                            class="ml-1 {{ $isActive ? 'text-indigo-100' : 'text-gray-500' }} text-xs sm:text-sm"
                             >({{ $counts[$countKey] }})</span
                         >
                     @endif
@@ -81,16 +80,16 @@
         </div>
 
         {{-- Table --}}
-        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <div class="overflow-visible bg-transparent">
             @if ($coupons->isEmpty())
                 <div class="p-8 text-center text-gray-500">
                     Không có mã giảm giá nào.
                 </div>
             @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
+                <div class="overflow-visible bg-transparent">
+                    <x-admin.table class="w-full text-xs sm:text-sm">
                         <thead
-                            class="bg-gray-50 text-left text-xs uppercase text-gray-500"
+                            class="hidden md:table-header-group bg-gray-50 text-left uppercase text-gray-500 text-xs sm:text-sm"
                         >
                             <tr>
                                 <th class="px-3 py-2 w-12">#</th>
@@ -108,7 +107,7 @@
                                 <th class="px-3 py-2 w-40">Hành động</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y align-top">
+                        <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 align-top md:table-row-group">
                             @foreach ($coupons as $c)
                                 @php
                             $now = now();
@@ -117,55 +116,49 @@
                             $isOutOfQuota = $c->usage_limit !== null && $c->used_count >= $c->usage_limit;
                             $isRunning = $c->is_active && !$isExpired && !$isUpcoming && !$isOutOfQuota;
                         @endphp
-                                <tr>
+                                <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
                                     <td
-                                        class="px-3 py-3 font-mono text-gray-500"
-                                    >
+                                        class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-gray-500"
+                                    ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">#</span>
                                         {{ $c->id }}
                                     </td>
-                                    <td class="px-3 py-3">
+                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Mã</span>
                                         <span
                                             class="font-mono font-bold text-indigo-700"
                                             >{{ $c->code }}</span
                                         >
                                     </td>
-                                    <td class="px-3 py-3">
+                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tên</span>
                                         <div class="font-medium text-gray-900">
                                             {{ $c->name }}
                                         </div>
                                         @if ($c->description)
                                             <div
-                                                class="text-xs text-gray-500 mt-0.5"
+                                                class="text-gray-500 mt-0.5 text-xs sm:text-sm"
                                             >
                                                 {{ \Illuminate\Support\Str::limit($c->description, 60) }}
                                             </div>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3">
+                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giá trị</span>
                                         @if ($c->type === 'percent')
-                                            <span
-                                                class="inline-block px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-800"
-                                                >%</span
-                                            >
+                                            <x-admin.badge class="bg-blue-100 text-blue-800">%</x-admin.badge>
                                             <strong>{{ $c->value }}%</strong>
                                             @if ($c->max_discount_amount)
                                                 <div
-                                                    class="text-xs text-gray-500"
+                                                    class="text-gray-500 text-xs sm:text-sm"
                                                 >
                                                     tối đa {{ number_format($c->max_discount_amount, 0, ',', '.') }}đ
                                                 </div>
                                             @endif
                                         @else
-                                            <span
-                                                class="inline-block px-2 py-0.5 rounded text-xs bg-green-100 text-green-800"
-                                                >₫</span
-                                            >
+                                            <x-admin.badge class="bg-green-100 text-green-800">₫</x-admin.badge>
                                             <strong
                                                 >{{ number_format($c->value, 0, ',', '.') }}đ</strong
                                             >
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3 text-center text-xs">
+                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Điều kiện</span>
                                         @if ($c->min_order_amount > 0)
                                             <div>
                                                 Từ {{ number_format($c->min_order_amount, 0, ',', '.') }}đ
@@ -181,7 +174,7 @@
                                             </div>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3 text-center">
+                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Lượt dùng</span>
                                         <span
                                             class="font-medium text-gray-800"
                                             >{{ $c->used_count }}</span
@@ -189,13 +182,13 @@
                                         <span class="text-gray-400"
                                             >/ {{ $c->usage_limit ?? '∞' }}</span
                                         >
-                                        <div class="text-xs text-gray-500">
+                                        <div class="text-gray-500 text-xs sm:text-sm">
                                             {{ $c->usages_count }} giao dịch
                                         </div>
                                     </td>
                                     <td
-                                        class="px-3 py-3 text-xs text-gray-600 whitespace-nowrap"
-                                    >
+                                        class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600 md:whitespace-nowrap text-xs sm:text-sm"
+                                    ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Thời gian</span>
                                         <div>
                                             BĐ: {{ $c->starts_at?->format('d/m/Y H:i') ?? '-' }}
                                         </div>
@@ -203,39 +196,24 @@
                                             KT: {{ $c->ends_at?->format('d/m/Y H:i') ?? '-' }}
                                         </div>
                                     </td>
-                                    <td class="px-3 py-3 text-center">
+                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Bật</span>
                                         @if ($isRunning)
-                                            <span
-                                                class="inline-block px-2 py-0.5 rounded text-xs bg-green-100 text-green-800"
-                                                >Chạy</span
-                                            >
+                                            <x-admin.badge class="bg-green-100 text-green-800">Chạy</x-admin.badge>
                                         @elseif ($isExpired)
-                                            <span
-                                                class="inline-block px-2 py-0.5 rounded text-xs bg-red-100 text-red-800"
-                                                >Hết hạn</span
-                                            >
+                                            <x-admin.badge class="bg-red-100 text-red-800">Hết hạn</x-admin.badge>
                                         @elseif ($isUpcoming)
-                                            <span
-                                                class="inline-block px-2 py-0.5 rounded text-xs bg-blue-100 text-blue-800"
-                                                >Sắp chạy</span
-                                            >
+                                            <x-admin.badge class="bg-blue-100 text-blue-800">Sắp chạy</x-admin.badge>
                                         @elseif ($isOutOfQuota)
-                                            <span
-                                                class="inline-block px-2 py-0.5 rounded text-xs bg-orange-100 text-orange-800"
-                                                >Hết lượt</span
-                                            >
+                                            <x-admin.badge class="bg-orange-100 text-orange-800">Hết lượt</x-admin.badge>
                                         @else
-                                            <span
-                                                class="inline-block px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600"
-                                                >Tắt</span
-                                            >
+                                            <x-admin.badge class="bg-gray-100 text-gray-600">Tắt</x-admin.badge>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3">
+                                    <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
                                         <div
-                                            class="flex items-center gap-2 text-xs"
+                                            class="flex items-center gap-2 text-xs sm:text-sm"
                                         >
-                                            <x-admin.edit-link :href="route('admin.coupons.edit', $c)" />
+                                            <x-admin.edit-link :href="route('admin.coupons.edit', $c)" icon-only />
                                             <span class="text-gray-300">|</span>
                                             <a
                                                 href="{{ route('admin.coupons.usages', $c) }}"
@@ -250,16 +228,16 @@
                                             >
                                                 @csrf
                                                 @method ('DELETE')
-                                                <x-admin.delete-button />
+                                                <x-admin.delete-button icon-only />
                                             </form>
                                         </div>
-                                    </td>
+                                    </div></td>
                                 </tr>
                             @endforeach
                         </tbody>
-                    </table>
+                    </x-admin.table>
                 </div>
-                <div class="p-4 border-t">{{ $coupons->links() }}</div>
+                <div class="p-3 sm:p-4 border-t"><div class="max-w-full overflow-x-auto">{{ $coupons->links() }}</div></div>
             @endif
         </div>
     </div>

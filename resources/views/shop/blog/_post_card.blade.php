@@ -1,6 +1,6 @@
 {{-- Thẻ bài viết trong trang blog. --}}
 <article
-    class="bg-white rounded-lg shadow hover:shadow-md transition overflow-hidden flex flex-col"
+    class="bg-white rounded-xl shadow hover:shadow-md transition overflow-hidden flex flex-col"
 >
     <a
         href="{{ route('blog.show', $post) }}"
@@ -10,7 +10,9 @@
             <img
                 src="{{ $post->thumbnail_url }}"
                 alt="{{ $post->title }}"
-                class="w-full h-full object-cover hover:scale-105 transition duration-300"
+                loading="lazy"
+                decoding="async"
+                class="h-full w-full object-cover transition duration-300 hover:scale-105"
             />
         @else
             <div
@@ -28,7 +30,7 @@
         @endif
     </a>
 
-    <div class="p-4 flex-1 flex flex-col">
+    <div class="flex flex-1 flex-col p-2 sm:p-4">
         @if ($post->category)
             <a
                 href="{{ route('blog.index', ['category' => $post->category->slug]) }}"

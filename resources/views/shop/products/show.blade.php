@@ -13,7 +13,7 @@
     / <span class="text-gray-700">{{ $product->name }}</span>
 </nav>
 
-<div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10" x-data="{
+<div class="mb-8 grid grid-cols-1 gap-4 md:mb-10 md:grid-cols-2 md:gap-8" x-data="{
             variants: @js($variantOptions),
             selectedVariantId: @js($selectedVariantId),
             quantity: 1,
@@ -140,18 +140,19 @@ selectVariant(id) {
             <img id="mainImg" src="{{ $initialImage ?: asset('images/product-placeholder.svg') }}"
                 x-bind:src="mainImage"
                 onerror="this.onerror=null;this.src='{{ asset('images/product-placeholder.svg') }}';"
-                alt="{{ $product->name }}" class="w-full h-full object-cover" />
+                alt="{{ $product->name }}" loading="lazy" decoding="async" class="h-full w-full object-cover" />
         </div>
 
         @if ($product->images->count() > 1)
         <div class="grid grid-cols-5 gap-2">
             @foreach ($product->images as $img)
-            <button type="button" data-image="{{ $img->url }}" x-on:click="selectImage($event)"
-                class="aspect-square rounded border overflow-hidden hover:border-indigo-500">
-                <img src="{{ $img->url }}"
+            <x-shop.button type="button" variant="secondary" size="none"
+                data-image="{{ $img->url }}" x-on:click="selectImage($event)"
+                class="aspect-square w-full overflow-hidden border p-0 hover:border-indigo-500">
+                <img src="{{ $img->url }}" loading="lazy" decoding="async"
                     onerror="this.onerror=null;this.src='{{ asset('images/product-placeholder.svg') }}';"
-                    alt="{{ $product->name }}" class="w-full h-full object-cover" />
-            </button>
+                    alt="{{ $product->name }}" class="h-full w-full object-cover" />
+            </x-shop.button>
             @endforeach
         </div>
         @endif
@@ -161,29 +162,29 @@ selectVariant(id) {
         <div class="text-sm text-gray-500 mb-1">
             {{ $product->brand?->name }}
         </div>
-        <h1 class="text-2xl font-bold mb-3">{{ $product->name }}</h1>
+        <x-shop.section-title :title="$product->name" level="h1" class="mb-3" />
 
         <div class="flex items-center gap-3 mb-4 text-sm text-gray-500">
             <span>⭐ {{ number_format($product->rating_avg, 1) }} ({{ $product->rating_count }})</span>
             <span>· Đã bán {{ $product->sold_count }}</span>
         </div>
 
-        <div class="bg-gray-50 rounded-xl p-4 mb-5">
-            <div class="text-sm text-gray-400 line-through"
+        <div class="mb-5 rounded-xl bg-gray-50 p-3 sm:p-4">
+            <x-shop.price tone="muted" class="block text-sm font-normal line-through"
                 x-show="selectedVariant ? selectedVariant.isOnSale : @js($product->is_on_sale)"
                 x-text="selectedVariant ? selectedVariant.originalPriceLabel : @js(number_format($product->price).'đ')">
                 {{ number_format($selectedVariant['price'] ?? $product->price) }}đ
-            </div>
-            <div class="text-3xl font-bold text-red-600"
+            </x-shop.price>
+            <x-shop.price tone="sale" class="block text-2xl font-bold sm:text-3xl"
                 x-text="selectedVariant ? (selectedVariant.salePriceLabel ?? selectedVariant.priceLabel) : @js(number_format($product->sale_price ?? $product->price).'đ')">
                 {{ number_format($selectedVariant['salePrice'] ?? $selectedVariant['price'] ?? $product->sale_price ?? $product->price) }}đ
-            </div>
+            </x-shop.price>
         </div>
 
         <p class="text-sm text-gray-700 mb-5">{{ $product->short_description }}</p>
 
-        <div class="flex gap-3 mb-5">
-            <form method="POST" action="{{ route('cart.store') }}" class="flex flex-wrap gap-3 mb-5">
+        <div class="mb-5 flex flex-col gap-3 lg:flex-row">
+            <form method="POST" action="{{ route('cart.store') }}" class="flex w-full flex-col gap-2 lg:flex-1 lg:flex-row lg:flex-wrap">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}" />
                 @if ($variantOptions->isNotEmpty())
@@ -201,16 +202,15 @@ selectVariant(id) {
 
                                     <div class="flex flex-wrap gap-2">
                                         <template x-for="value in group.values" :key="value.id">
-                                            <button type="button" x-on:click="pick(group.id, value.id)"
+                                            <x-shop.button type="button" variant="secondary" size="sm"
+                                                x-on:click="pick(group.id, value.id)"
                                                 x-bind:disabled="!canPick(group.id, value.id)"
                                                 x-bind:aria-pressed="chosen[group.id] === value.id"
                                                 x-bind:class="chosen[group.id] === value.id
                                                 ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                                 : 'border-gray-300 bg-white text-gray-700'"
-                                                class="rounded-lg border px-4 py-2 text-sm font-medium
-                                                enabled:hover:border-indigo-500
-                                                disabled:cursor-not-allowed disabled:opacity-40"
-                                                x-text="value.label"></button>
+                                                class="border enabled:hover:border-indigo-500 disabled:opacity-40"
+                                                x-text="value.label"></x-shop.button>
                                         </template>
                                     </div>
                                 </fieldset>
@@ -223,14 +223,14 @@ selectVariant(id) {
                             <legend class="mb-2 text-sm font-semibold">Phân loại</legend>
                             <div class="flex flex-wrap gap-2">
                                 <template x-for="variant in variants" :key="variant.id">
-                                    <button type="button" x-on:click="selectVariant(variant.id)"
+                                    <x-shop.button type="button" variant="secondary" size="sm"
+                                        x-on:click="selectVariant(variant.id)"
                                         x-bind:aria-pressed="selectedVariantId === variant.id"
                                         x-bind:class="selectedVariantId === variant.id
                                         ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                         : 'border-gray-300 text-gray-700'"
-                                        class="rounded-lg border px-4 py-2 text-sm
-                                        disabled:cursor-not-allowed disabled:opacity-40"
-                                        x-text="variant.name"></button>
+                                        class="border disabled:opacity-40"
+                                        x-text="variant.name"></x-shop.button>
                                 </template>
                             </div>
                         </fieldset>
@@ -240,15 +240,15 @@ selectVariant(id) {
 
                 <input type="number" name="quantity" value="1" min="1" max="99" x-model.number="quantity"
                     x-bind:max="99"
-                    x-bind:disabled="!canAddToCart" class="w-20 border rounded-lg px-3 py-3 text-sm text-center" />
-                <button type="submit" x-bind:disabled="!canAddToCart"
-                    class="flex-1 px-5 py-3 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700">
+                    x-bind:disabled="!canAddToCart" class="h-10 w-full rounded-lg border px-3 text-center text-sm lg:w-20" />
+                <x-shop.button type="submit" size="lg" x-bind:disabled="!canAddToCart"
+                    class="w-full lg:flex-1">
                     Thêm vào giỏ
-                </button>
-                <button type="submit" formaction="{{ route('checkout.buy-now') }}" x-bind:disabled="!canBuyNow"
-                    class="flex-1 px-5 py-3 rounded-lg bg-orange-500 text-white font-medium hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-300">
+                </x-shop.button>
+                <x-shop.button type="submit" formaction="{{ route('checkout.buy-now') }}"
+                    x-bind:disabled="!canBuyNow" size="lg" class="w-full lg:flex-1 disabled:bg-gray-300 disabled:text-gray-600">
                     Mua ngay
-                </button>
+                </x-shop.button>
             </form>
             @auth
             @php
@@ -257,16 +257,17 @@ selectVariant(id) {
             ->where('product_id', $product->id)
             ->exists();
             @endphp
-            <form method="POST" action="{{ route('wishlist.toggle', $product) }}">
+            <form method="POST" action="{{ route('wishlist.toggle', $product) }}" class="w-full lg:w-auto">
                 @csrf
-                <button type="submit" title="{{ $inWishlist ? 'Xoá khỏi yêu thích' : 'Thêm vào yêu thích' }}"
-                    class="px-5 py-3 rounded-lg border hover:bg-gray-50 {{ $inWishlist ? 'text-red-500 border-red-300 bg-red-50' : '' }}">
+                <x-shop.button type="submit" variant="secondary" size="lg"
+                    title="{{ $inWishlist ? 'Xoá khỏi yêu thích' : 'Thêm vào yêu thích' }}"
+                    class="w-full lg:w-auto {{ $inWishlist ? 'text-red-500 border-red-300 bg-red-50' : '' }}">
                     {{ $inWishlist ? '♥' : '♡' }}
-                </button>
+                </x-shop.button>
             </form>
             @else
-            <a href="{{ route('login') }}" title="Đăng nhập để yêu thích"
-                class="px-5 py-3 rounded-lg border hover:bg-gray-50">♡</a>
+            <x-shop.button href="{{ route('login') }}" variant="secondary" size="lg"
+                title="Đăng nhập để yêu thích">♡</x-shop.button>
             @endauth
         </div>
 
@@ -288,16 +289,15 @@ selectVariant(id) {
                 : 'Hết hàng'"></div>
             @endif
         </div>
-        <div class="mt-5 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p class="text-sm font-medium text-blue-800 mb-2">📩 Nhận thông báo khi có hàng trở lại</p>
-            <form method="POST" action="{{ route('stock-alerts.store', $product) }}" class="flex gap-2">
+        <div class="mt-5 p-4 bg-indigo-50 border border-indigo-200 rounded-xl">
+            <p class="text-sm font-medium text-indigo-800 mb-2">📩 Nhận thông báo khi có hàng trở lại</p>
+            <form method="POST" action="{{ route('stock-alerts.store', $product) }}" class="flex flex-col gap-2 sm:flex-row">
                 @csrf
                 <input type="email" name="email" value="{{ \Illuminate\Support\Facades\Auth::user()?->email }}"
-                    placeholder="email@example.com" required class="flex-1 px-3 py-2 border rounded-lg text-sm" />
-                <button type="submit"
-                    class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 whitespace-nowrap">
+                    placeholder="email@example.com" required class="h-10 min-w-0 flex-1 rounded-lg border px-3 text-sm" />
+                <x-shop.button type="submit" class="w-full whitespace-nowrap sm:w-auto">
                     Đăng ký
-                </button>
+                </x-shop.button>
             </form>
             @error ('email')
             <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
@@ -307,9 +307,9 @@ selectVariant(id) {
 </div>
 
 {{-- ===== REVIEWS ===== --}}
-<div id="reviewsSection" class="bg-white rounded-xl p-6 shadow-sm mb-10">
+<div id="reviewsSection" class="mb-10 rounded-xl bg-white p-4 shadow-sm sm:p-6">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 class="text-lg font-bold">Đánh giá sản phẩm</h2>
+        <x-shop.section-title title="Đánh giá sản phẩm" class="mb-0" />
         @if ($product->rating_count > 0)
         <div class="text-sm text-gray-600">
             <span class="text-yellow-500 text-lg">★</span>
@@ -339,8 +339,8 @@ selectVariant(id) {
     @endif
 </div>
 
-<div class="bg-white rounded-xl p-6 shadow-sm mb-10">
-    <h2 class="text-lg font-bold mb-3">Mô tả sản phẩm</h2>
+<div class="mb-10 rounded-xl bg-white p-4 shadow-sm sm:p-6">
+    <x-shop.section-title title="Mô tả sản phẩm" class="mb-3" />
     <div class="prose max-w-none text-sm text-gray-700">
         {!! $product->description !!}
     </div>
@@ -348,10 +348,10 @@ selectVariant(id) {
 
 @if ($related->count())
 <section>
-    <h2 class="text-xl font-bold mb-4">Sản phẩm liên quan</h2>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <x-shop.section-title title="Sản phẩm liên quan" class="mb-4" />
+    <div class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
         @foreach ($related as $product)
-        @include ('shop.products._card', ['product' => $product])
+        <x-shop.product-card :product="$product" />
         @endforeach
     </div>
 </section>

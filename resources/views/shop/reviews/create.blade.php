@@ -14,12 +14,12 @@
             <span>Viết đánh giá</span>
         </nav>
 
-        <div class="bg-white rounded-xl shadow-sm p-6">
-            <h1 class="text-xl font-bold mb-1">Viết đánh giá sản phẩm</h1>
+        <div class="rounded-xl bg-white p-4 shadow-sm sm:p-6">
+            <x-shop.section-title title="Viết đánh giá sản phẩm" level="h1" class="mb-1" />
             <p class="text-sm text-gray-500 mb-5">Đơn hàng: <span class="font-mono">{{ $order->order_number }}</span></p>
 
             {{-- Sản phẩm --}}
-            <div class="border rounded-lg p-4 bg-gray-50 mb-6">
+            <div class="border rounded-xl p-4 bg-gray-50 mb-6">
                 <div class="font-semibold text-gray-900">
                     {{ $product->name }}
                 </div>
@@ -54,7 +54,7 @@
                         <span class="text-red-500">*</span></label
                     >
                     <div
-                        class="flex flex-row-reverse justify-end gap-1 text-3xl"
+                        class="flex flex-row-reverse justify-end gap-2 text-3xl"
                     >
                         @for ($i = 5; $i >= 1; $i--)
                             <input
@@ -67,7 +67,7 @@
                             />
                             <label
                                 for="star{{ $i }}"
-                                class="cursor-pointer text-gray-300 peer-checked:text-yellow-400 hover:text-yellow-400 [&:has(~label:hover)]:text-yellow-400"
+                                class="flex min-h-10 min-w-10 cursor-pointer items-center justify-center text-gray-300 peer-checked:text-yellow-400 hover:text-yellow-400 [&:has(~label:hover)]:text-yellow-400"
                             >
                                 ★
                             </label>
@@ -98,18 +98,12 @@
                 </div>
 
                 <div class="flex gap-3">
-                    <button
-                        type="submit"
-                        class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
-                    >
+                    <x-shop.button type="submit">
                         Gửi đánh giá
-                    </button>
-                    <a
-                        href="{{ route('orders.show', $order) }}"
-                        class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg"
-                    >
+                    </x-shop.button>
+                    <x-shop.button href="{{ route('orders.show', $order) }}" variant="secondary">
                         Hủy
-                    </a>
+                    </x-shop.button>
                 </div>
             </form>
         </div>

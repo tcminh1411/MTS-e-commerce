@@ -26,11 +26,7 @@
 
         {{-- Header --}}
         <header class="mb-6">
-            <h1
-                class="text-2xl md:text-3xl font-bold text-gray-800 leading-tight"
-            >
-                {{ $post->title }}
-            </h1>
+            <x-shop.section-title :title="$post->title" level="h1" class="mb-0" />
             <div class="mt-3 flex items-center gap-4 text-xs text-gray-500">
                 <span>{{ $post->published_at?->format('d/m/Y') }}</span>
                 <span>•</span>
@@ -40,11 +36,13 @@
 
         {{-- Thumbnail --}}
         @if ($post->thumbnail)
-            <div class="mb-6 rounded-lg overflow-hidden">
+            <div class="mb-6 rounded-xl overflow-hidden">
                 <img
                     src="{{ $post->thumbnail_url }}"
                     alt="{{ $post->title }}"
-                    class="w-full h-auto object-cover"
+                    loading="lazy"
+                    decoding="async"
+                    class="h-auto w-full object-cover"
                 />
             </div>
         @endif
@@ -66,9 +64,7 @@
         {{-- Related --}}
         @if ($related->isNotEmpty())
             <section class="mt-12 pt-6 border-t">
-                <h2 class="text-lg font-semibold text-gray-800 mb-4">
-                    Bài viết liên quan
-                </h2>
+                <x-shop.section-title title="Bài viết liên quan" class="mb-4" />
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     @foreach ($related as $post)
                         @include ('shop.blog._post_card', ['post' => $post])

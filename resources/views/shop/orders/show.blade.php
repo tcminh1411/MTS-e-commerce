@@ -17,7 +17,7 @@
         @php
     $statusLabels = [
     'pending' => ['label' => 'Chờ xử lý', 'class' => 'bg-yellow-100 text-yellow-800'],
-    'confirmed' => ['label' => 'Đã xác nhận', 'class' => 'bg-blue-100 text-blue-800'],
+    'confirmed' => ['label' => 'Đã xác nhận', 'class' => 'bg-indigo-100 text-indigo-800'],
     'shipping' => ['label' => 'Đang giao', 'class' => 'bg-indigo-100 text-indigo-800'],
     'completed' => ['label' => 'Hoàn thành', 'class' => 'bg-green-100 text-green-800'],
     'cancelled' => ['label' => 'Đã hủy', 'class' => 'bg-red-100 text-red-800'],
@@ -33,7 +33,7 @@
     @endphp
 
         {{-- Header --}}
-        <div class="bg-white rounded-xl shadow p-6 mb-6">
+        <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <div class="text-sm text-gray-500">Mã đơn hàng</div>
@@ -45,16 +45,12 @@
                     </div>
                 </div>
                 <div class="flex flex-col gap-2 items-end">
-                    <span
-                        class="inline-block px-3 py-1 rounded text-sm font-medium {{ $st['class'] }}"
-                    >
+                    <x-shop.badge class="{{ $st['class'] }}">
                         {{ $st['label'] }}
-                    </span>
-                    <span
-                        class="inline-block px-3 py-1 rounded text-sm font-medium {{ $pm['class'] }}"
-                    >
+                    </x-shop.badge>
+                    <x-shop.badge class="{{ $pm['class'] }}">
                         {{ $pm['label'] }}
-                    </span>
+                    </x-shop.badge>
                     @if ($canCancel)
                         <form
                             method="POST"
@@ -66,12 +62,10 @@
                             "
                         >
                             @csrf
-                            <button
-                                type="submit"
-                                class="rounded border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
-                            >
+                            <x-shop.button type="submit" variant="secondary" size="sm"
+                                class="border-red-200 bg-red-50 text-red-700 hover:bg-red-100">
                                 Hủy đơn hàng
-                            </button>
+                            </x-shop.button>
                         </form>
                     @endif
                 </div>
@@ -83,19 +77,16 @@
                 <p class="text-sm text-indigo-900">
                     Đơn hàng đã hoàn thành. Chia sẻ cảm nhận của bạn về sản phẩm nhé.
                 </p>
-                <a
-                    href="#order-products"
-                    class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-                >
+                <x-shop.button href="#order-products">
                     Đánh giá sản phẩm
-                </a>
+                </x-shop.button>
             </div>
         @endif
 
         {{-- Người nhận + Thanh toán --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div class="bg-white rounded-xl shadow p-6">
-                <h2 class="text-lg font-semibold mb-3">Người nhận</h2>
+            <div class="rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Người nhận" class="mb-3" />
                 <dl class="space-y-2 text-sm">
                     <div>
                         <span class="text-gray-500">Họ tên:</span>
@@ -130,10 +121,8 @@
                 </dl>
             </div>
 
-            <div class="bg-white rounded-xl shadow p-6">
-                <h2 class="text-lg font-semibold mb-3">
-                    Thanh toán & Vận chuyển
-                </h2>
+            <div class="rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Thanh toán & Vận chuyển" class="mb-3" />
                 <dl class="space-y-2 text-sm">
                     <div>
                         <span class="text-gray-500">Phương thức:</span>
@@ -168,15 +157,15 @@
         </div>
 
         {{-- Items --}}
-        <div id="order-products" class="bg-white rounded-xl shadow p-6 mb-6">
-            <h2 class="text-lg font-semibold mb-4">Sản phẩm</h2>
+        <div id="order-products" class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
+            <x-shop.section-title title="Sản phẩm" class="mb-4" />
             @if ($order->status !== 'completed')
                 <p class="mb-4 text-sm text-gray-500">
                     Bạn có thể đánh giá sản phẩm sau khi đơn hàng hoàn thành.
                 </p>
             @endif
             <table class="w-full text-sm">
-                <thead>
+                <thead class="hidden md:table-header-group">
                     <tr class="text-left border-b">
                         <th class="pb-2">Sản phẩm</th>
                         <th class="pb-2 text-right">Đơn giá</th>
@@ -184,14 +173,14 @@
                         <th class="pb-2 text-right">Thành tiền</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="block md:table-row-group">
                     @php
                     $existingReviews = $order->reviews->keyBy('product_id');
                 @endphp
                     @foreach ($order->items as $item)
-                        <tr class="border-b last:border-0">
-                            <td class="py-2">
-                                <div class="font-medium">
+                        <tr class="grid grid-cols-2 gap-x-3 gap-y-2 border-b py-3 last:border-0 md:table-row md:py-0">
+                            <td class="col-span-2 block py-0 md:table-cell md:py-2">
+                                <div class="break-words font-medium leading-tight">
                                     {{ $item->product_name }}
                                 </div>
                                 @if ($item->variant_name)
@@ -224,60 +213,61 @@
                                             </div>
                                         @endif
                                     @else
-                                        <a
+                                        <x-shop.button
                                             href="{{ route('orders.reviews.create', ['order' => $order, 'product_id' => $item->product_id]) }}"
-                                            class="mt-2 inline-flex items-center rounded-md bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
-                                        >
+                                            variant="ghost" size="sm"
+                                            class="mt-2 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">
                                             ⭐ Viết đánh giá
-                                        </a>
+                                        </x-shop.button>
                                     @endif
                                 @endif
                             </td>
-                            <td class="py-2 text-right whitespace-nowrap">
-                                {{ number_format($item->unit_price, 0, ',', '.') }} ₫
+                            <td class="block py-0 text-left md:table-cell md:py-2 md:text-right">
+                                <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Đơn giá</span>
+                                <x-shop.price class="font-normal">{{ number_format($item->unit_price, 0, ',', '.') }} ₫</x-shop.price>
                             </td>
-                            <td class="py-2 text-center">
+                            <td class="block py-0 text-left md:table-cell md:py-2 md:text-center">
+                                <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Số lượng</span>
                                 {{ $item->quantity }}
                             </td>
-                            <td
-                                class="py-2 text-right whitespace-nowrap font-medium"
-                            >
-                                {{ number_format($item->line_total, 0, ',', '.') }} ₫
+                            <td class="block py-0 text-left font-medium md:table-cell md:py-2 md:text-right">
+                                <span class="mb-1 block text-[11px] font-normal text-gray-500 md:hidden">Thành tiền</span>
+                                <x-shop.price class="font-medium">{{ number_format($item->line_total, 0, ',', '.') }} ₫</x-shop.price>
                             </td>
                         </tr>
                     @endforeach
                 </tbody>
-                <tfoot class="text-sm">
-                    <tr>
-                        <td colspan="3" class="pt-3 text-right text-gray-600">
+                <tfoot class="block text-sm md:table-footer-group">
+                    <tr class="grid grid-cols-2 gap-3 md:table-row">
+                        <td colspan="3" class="col-span-1 block pt-3 text-left text-gray-600 md:col-span-3 md:table-cell md:text-right">
                             Tạm tính:
                         </td>
-                        <td class="pt-3 text-right">
-                            {{ number_format($order->subtotal, 0, ',', '.') }} ₫
+                        <td class="block pt-3 text-left md:table-cell md:text-right">
+                            <x-shop.price class="font-normal">{{ number_format($order->subtotal, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
                     @if ($order->discount_amount > 0)
-                        <tr>
-                            <td colspan="3" class="text-right text-gray-600">
+                        <tr class="grid grid-cols-2 gap-3 md:table-row">
+                            <td colspan="3" class="col-span-1 block text-left text-gray-600 md:col-span-3 md:table-cell md:text-right">
                                 Giảm giá:
                             </td>
-                            <td class="text-right text-red-600">
-                                -{{ number_format($order->discount_amount, 0, ',', '.') }} ₫
+                            <td class="block text-left text-red-600 md:table-cell md:text-right">
+                                <x-shop.price tone="sale" class="font-normal">-{{ number_format($order->discount_amount, 0, ',', '.') }} ₫</x-shop.price>
                             </td>
                         </tr>
                     @endif
-                    <tr>
-                        <td colspan="3" class="text-right text-gray-600">
+                    <tr class="grid grid-cols-2 gap-3 md:table-row">
+                        <td colspan="3" class="col-span-1 block text-left text-gray-600 md:col-span-3 md:table-cell md:text-right">
                             Phí vận chuyển:
                         </td>
-                        <td class="text-right">
-                            {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫
+                        <td class="block text-left md:table-cell md:text-right">
+                            <x-shop.price class="font-normal">{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
-                    <tr class="text-base font-bold">
-                        <td colspan="3" class="pt-2 text-right">Tổng cộng:</td>
-                        <td class="pt-2 text-right text-indigo-700">
-                            {{ number_format($order->total, 0, ',', '.') }} ₫
+                    <tr class="grid grid-cols-2 gap-3 text-sm font-bold md:table-row">
+                        <td colspan="3" class="col-span-1 block pt-2 text-left md:col-span-3 md:table-cell md:text-right">Tổng cộng:</td>
+                        <td class="block pt-2 text-left text-indigo-700 md:table-cell md:text-right">
+                            <x-shop.price tone="brand">{{ number_format($order->total, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
                 </tfoot>
@@ -286,8 +276,8 @@
 
         {{-- Timeline --}}
         @if ($order->statusHistory->isNotEmpty())
-            <div class="bg-white rounded-xl shadow p-6 mb-6">
-                <h2 class="text-lg font-semibold mb-4">Lịch sử trạng thái</h2>
+            <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Lịch sử trạng thái" class="mb-4" />
                 <ol class="relative border-l-2 border-gray-200 ml-2">
                     @foreach ($order->statusHistory as $h)
                         @php
@@ -298,11 +288,9 @@
                                 class="absolute -left-[9px] mt-1 w-4 h-4 rounded-full bg-indigo-500 border-2 border-white"
                             ></span>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span
-                                    class="inline-block px-2 py-0.5 rounded text-xs font-medium {{ $hSt['class'] }}"
-                                >
+                                <x-shop.badge class="{{ $hSt['class'] }}">
                                     {{ $hSt['label'] }}
-                                </span>
+                                </x-shop.badge>
                                 <span
                                     class="text-xs text-gray-500"
                                     >{{ $h->created_at->format('d/m/Y H:i') }}</span
@@ -320,22 +308,20 @@
         @endif
 
         @if ($order->note)
-            <div class="bg-white rounded-xl shadow p-6 mb-6">
-                <h2 class="text-lg font-semibold mb-2">Ghi chú</h2>
+            <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Ghi chú" class="mb-2" />
                 <p class="text-sm text-gray-700">{{ $order->note }}</p>
             </div>
         @endif
         {{-- Yêu cầu trả hàng: chỉ hiện khi đơn completed và chưa có return --}}
         @if ($order->status === 'completed' && ! $order->returnRequest)
-            <div class="bg-white rounded-xl shadow p-6 mb-6 text-center">
+            <div class="mb-6 rounded-xl bg-white p-4 text-center shadow sm:p-6">
                 <p class="text-sm text-gray-600 mb-3">Có vấn đề với đơn hàng?</p>
-                <a
-                    href="{{ route('orders.return.create', $order) }}"
-                    class="inline-flex items-center gap-1 px-5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded"
-                >
+                <x-shop.button href="{{ route('orders.return.create', $order) }}" variant="secondary"
+                    class="border-red-200 bg-red-50 text-red-700 hover:bg-red-100">
                     <x-icons.arrow direction="left" />
                     <span>Yêu cầu trả hàng</span>
-                </a>
+                </x-shop.button>
             </div>
         @endif
 
@@ -344,22 +330,20 @@
             @php
     $rLabels = [
     'pending' => ['Chờ xử lý', 'bg-yellow-100 text-yellow-800'],
-    'approved' => ['Đã chấp nhận', 'bg-blue-100 text-blue-800'],
+    'approved' => ['Đã chấp nhận', 'bg-indigo-100 text-indigo-800'],
     'rejected' => ['Đã từ chối', 'bg-red-100 text-red-800'],
     'refunded' => ['Đã hoàn tiền', 'bg-green-100 text-green-800'],
     ];
     $rInfo = $rLabels[$order->returnRequest->status] ?? [$order->returnRequest->status, 'bg-gray-100 text-gray-800'];
     @endphp
-            <div class="bg-white rounded-xl shadow p-6 mb-6">
-                <h2 class="text-lg font-semibold mb-3">Yêu cầu trả hàng</h2>
+            <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
+                <x-shop.section-title title="Yêu cầu trả hàng" class="mb-3" />
                 <div class="text-sm space-y-2">
                     <div>
                         <span class="text-gray-500">Trạng thái:</span>
-                        <span
-                            class="inline-block px-2 py-0.5 rounded text-xs font-medium {{ $rInfo[1] }}"
-                        >
+                        <x-shop.badge class="{{ $rInfo[1] }}">
                             {{ $rInfo[0] }}
-                        </span>
+                        </x-shop.badge>
                     </div>
                     <div>
                         <span class="text-gray-500">Lý do:</span>
@@ -380,28 +364,19 @@
                     @if ($order->returnRequest->refund_amount)
                         <div>
                             <span class="text-gray-500">Số tiền hoàn:</span>
-                            <span class="font-medium text-green-700"
-                                >{{ number_format($order->returnRequest->refund_amount, 0, ',', '.') }} ₫</span
-                            >
+                            <x-shop.price tone="success">{{ number_format($order->returnRequest->refund_amount, 0, ',', '.') }} ₫</x-shop.price>
                         </div>
                     @endif
                 </div>
             </div>
         @endif
         <div class="flex flex-wrap gap-3 justify-center mt-6">
-            <a
-                href="{{ route('orders.invoice', $order) }}"
-                target="_blank"
-                class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded"
-            >
+            <x-shop.button href="{{ route('orders.invoice', $order) }}" variant="secondary" target="_blank">
                 🖨 In hóa đơn
-            </a>
-            <a
-                href="{{ route('products.index') }}"
-                class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded"
-            >
+            </x-shop.button>
+            <x-shop.button href="{{ route('products.index') }}">
                 Tiếp tục mua sắm
-            </a>
+            </x-shop.button>
         </div>
     </div>
 @endsection

@@ -53,29 +53,29 @@
             this.showUnsaved = false;      // Không lưu, hủy thao tác xác nhận
         },
      }">
-        <div class="flex flex-wrap justify-end gap-2">
+        <div class="flex flex-wrap justify-end gap-2 mb-3 sm:mb-4 flex-col sm:flex-row sm:justify-end">
             @if ($receipt->isDraft())
             <button type="button" @click="openConfirm()"
-                class="shrink-0 rounded bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700">
+                class="shrink-0 rounded-lg sm:rounded-xl bg-green-600 px-4 py-2 text-white hover:bg-green-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                 Xác nhận nhập kho
             </button>
             @endif
 
             @if ($receipt->isCompleted())
             <button type="button" @click="showCancel = true"
-                class="shrink-0 rounded bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700">
+                class="shrink-0 rounded-lg sm:rounded-xl bg-red-600 px-4 py-2 text-white hover:bg-red-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                 Huỷ phiếu
             </button>
             @endif
         </div>
 
         @if ($receipt->isCompleted())
-        <div class="mb-4 p-3 rounded bg-yellow-100 text-yellow-800 text-sm">
+        <div class="mb-3 sm:mb-4 p-3 rounded-lg sm:rounded-xl bg-yellow-100 text-yellow-800 text-xs sm:text-sm">
             Phiếu này đã nhập kho, không được chỉnh sửa và không được xóa nữa. Nếu sai, chỉ được Huỷ phiếu để đảo tồn
             kho.
         </div>
         @elseif ($receipt->isCancelled())
-        <div class="mb-4 p-3 rounded bg-gray-100 text-gray-700 text-sm">
+        <div class="mb-3 sm:mb-4 p-3 rounded-lg sm:rounded-xl bg-gray-100 text-gray-700 text-xs sm:text-sm">
             Phiếu này đã bị huỷ, không được chỉnh sửa nữa.
         </div>
         @endif
@@ -93,21 +93,21 @@
         @endif
 
         {{-- Modal: Thay đổi chưa lưu --}}
-        <div x-show="showUnsaved" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        <div x-show="showUnsaved" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
             style="display: none;">
-            <div @click.away="showUnsaved = false" class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-                <h3 class="text-lg font-semibold text-gray-900">Phiếu có thay đổi chưa lưu</h3>
-                <p class="mt-2 text-sm text-gray-600">
+            <div @click.away="showUnsaved = false" class="w-full max-w-md rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-xl">
+                <h3 class="font-semibold text-gray-900 text-base sm:text-xl">Phiếu có thay đổi chưa lưu</h3>
+                <p class="mt-2 text-gray-600 text-xs sm:text-sm">
                     Bạn đã chỉnh sửa phiếu <span class="font-semibold">{{ $receipt->code }}</span> nhưng chưa lưu.
                     Bạn có muốn lưu phiếu trước khi xác nhận nhập kho không?
                 </p>
-                <div class="mt-6 flex justify-end gap-2">
+                <div class="mt-6 flex justify-end gap-2 flex-col sm:flex-row sm:justify-end">
                     <button type="button" @click="discardAndClose()"
-                        class="rounded border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                        class="rounded-lg sm:rounded-xl border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                         Không lưu
                     </button>
                     <button type="button" @click="saveAndContinue()"
-                        class="rounded bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
+                        class="rounded-lg sm:rounded-xl bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                         Lưu phiếu
                     </button>
                 </div>
@@ -115,23 +115,23 @@
         </div>
 
         {{-- Modal: Xác nhận nhập kho --}}
-        <div x-show="showConfirm" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        <div x-show="showConfirm" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
             style="display: none;">
-            <div @click.away="showConfirm = false" class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-                <h3 class="text-lg font-semibold text-gray-900">Xác nhận nhập kho?</h3>
-                <p class="mt-2 text-sm text-gray-600">
+            <div @click.away="showConfirm = false" class="w-full max-w-md rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-xl">
+                <h3 class="font-semibold text-gray-900 text-base sm:text-xl">Xác nhận nhập kho?</h3>
+                <p class="mt-2 text-gray-600 text-xs sm:text-sm">
                     Sau bước này phiếu <span class="font-semibold">{{ $receipt->code }}</span> sẽ được nhập kho và <span
                         class="font-semibold text-red-600">không sửa được nữa</span>.
                 </p>
-                <div class="mt-6 flex justify-end gap-2">
+                <div class="mt-6 flex justify-end gap-2 flex-col sm:flex-row sm:justify-end">
                     <button type="button" @click="showConfirm = false"
-                        class="rounded border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                        class="rounded-lg sm:rounded-xl border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                         Hủy
                     </button>
                     <form method="POST" action="{{ route('admin.import_receipts.confirm', $receipt) }}">
                         @csrf
                         <button type="submit"
-                            class="rounded bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700">
+                            class="rounded-lg sm:rounded-xl bg-green-600 px-4 py-2 text-white hover:bg-green-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                             Đồng ý, nhập kho
                         </button>
                     </form>
@@ -140,24 +140,24 @@
         </div>
 
         {{-- Modal: Huỷ phiếu --}}
-        <div x-show="showCancel" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        <div x-show="showCancel" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
             style="display: none;">
-            <div @click.away="showCancel = false" class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-                <h3 class="text-lg font-semibold text-gray-900">Huỷ phiếu nhập?</h3>
-                <p class="mt-2 text-sm text-gray-600">
+            <div @click.away="showCancel = false" class="w-full max-w-md rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-xl">
+                <h3 class="font-semibold text-gray-900 text-base sm:text-xl">Huỷ phiếu nhập?</h3>
+                <p class="mt-2 text-gray-600 text-xs sm:text-sm">
                     Huỷ phiếu <span class="font-semibold">{{ $receipt->code }}</span> sẽ đảo tồn kho về như trước khi
                     nhập.
                 </p>
                 <form method="POST" action="{{ route('admin.import_receipts.cancel', $receipt) }}">
                     @csrf
-                    <input name="reason" placeholder="Lý do huỷ (bắt buộc)" required
-                        class="mt-4 w-full rounded border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
-                    <div class="mt-6 flex justify-end gap-2">
+                    <x-admin.input name="reason" placeholder="Lý do huỷ (bắt buộc)" required
+                        class="mt-4 w-full rounded-lg sm:rounded-xl border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
+                    <div class="mt-6 flex justify-end gap-2 flex-col sm:flex-row sm:justify-end">
                         <button type="button" @click="showCancel = false"
-                            class="rounded border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                            class="rounded-lg sm:rounded-xl border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                             Hủy
                         </button>
-                        <button type="submit" class="rounded bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700">
+                        <button type="submit" class="rounded-lg sm:rounded-xl bg-red-600 px-4 py-2 text-white hover:bg-red-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                             Đồng ý huỷ
                         </button>
                     </div>

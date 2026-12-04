@@ -14,8 +14,8 @@
             </a>
         </div>
 
-        <div class="bg-white rounded-xl shadow p-6">
-            <h1 class="text-xl font-bold mb-2">Yêu cầu trả hàng</h1>
+        <div class="rounded-xl bg-white p-4 shadow sm:p-6">
+            <x-shop.section-title title="Yêu cầu trả hàng" level="h1" class="mb-2" />
             <p class="text-sm text-gray-600 mb-6">
                 Đơn hàng:
                 <span
@@ -23,9 +23,7 @@
                     >{{ $order->order_number }}</span
                 >
                 &nbsp;|&nbsp; Tổng:
-                <span class="font-medium"
-                    >{{ number_format($order->total, 0, ',', '.') }} ₫</span
-                >
+                <x-shop.price class="font-medium">{{ number_format($order->total, 0, ',', '.') }} ₫</x-shop.price>
             </p>
 
             <form
@@ -57,23 +55,17 @@
                 </div>
 
                 <div class="flex gap-3 mt-6">
-                    <button
-                        type="submit"
-                        class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded"
-                    >
+                    <x-shop.button type="submit">
                         Gửi yêu cầu
-                    </button>
-                    <a
-                        href="{{ route('orders.show', $order) }}"
-                        class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded"
-                    >
+                    </x-shop.button>
+                    <x-shop.button href="{{ route('orders.show', $order) }}" variant="secondary">
                         Hủy
-                    </a>
+                    </x-shop.button>
                 </div>
             </form>
 
             <div
-                class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded text-sm text-yellow-800"
+                class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl text-sm text-yellow-800"
             >
                 💡 Sau khi gửi, yêu cầu sẽ ở trạng thái
                 <strong>Chờ xử lý</strong>. Bộ phận CSKH sẽ liên hệ với bạn qua

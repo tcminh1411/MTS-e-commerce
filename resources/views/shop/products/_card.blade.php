@@ -109,21 +109,21 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
         selectVariant(id) {
             this.selectedVariantId = this.variants.find(variant => variant.id === id)?.id ?? null;
         },
-    }" class="relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm transition hover:shadow-md">
-    <a href="{{ route('products.show', $product->slug) }}" class="flex flex-1 flex-col">
+    }" class="relative flex min-w-0 flex-col overflow-hidden rounded-xl bg-white shadow-sm transition hover:shadow-md">
+    <a href="{{ route('products.show', $product->slug) }}" class="flex min-w-0 flex-1 flex-col">
         <div class="aspect-square overflow-hidden bg-gray-100">
             <img src="{{ $product->thumbnail ?? asset('images/product-placeholder.svg') }}"
                 onerror="this.onerror=null;this.src='{{ asset('images/product-placeholder.svg') }}';"
-                alt="{{ $product->name }}" class="h-full w-full object-cover" />
+                alt="{{ $product->name }}" loading="lazy" decoding="async" class="h-full w-full object-cover" />
         </div>
-        <div class="flex flex-1 flex-col p-3">
-            <div class="mb-1 text-xs text-gray-500">
+        <div class="flex flex-1 flex-col p-2 sm:p-3">
+            <div class="mb-1 truncate text-[11px] text-gray-500 sm:text-xs">
                 {{ $product->brand?->name }}
             </div>
-            <h3 class="flex-1 text-sm font-medium line-clamp-2">
+            <h3 class="line-clamp-1 min-w-0 flex-1 break-words text-xs font-medium leading-tight sm:line-clamp-2 sm:text-sm">
                 {{ $product->name }}
             </h3>
-            <div class="mt-1 flex items-center gap-1.5 text-xs">
+            <div class="mt-1 flex min-w-0 items-center gap-1 overflow-hidden text-[11px] sm:gap-1.5 sm:text-xs">
                 <span role="img"
                     aria-label="{{ $ratingCount > 0 ? 'Đánh giá '.number_format($ratingAverage, 1).' trên 5 sao' : 'Chưa có đánh giá' }}"
                     class="flex items-center gap-0.5">
@@ -138,65 +138,65 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                 @endfor
                 </span>
                 @if ($ratingCount > 0)
-                <span class="font-medium text-gray-700">{{ number_format($ratingAverage, 1) }}</span>
-                <span class="text-gray-500">({{ $ratingCount }})</span>
+                <span class="shrink-0 font-medium text-gray-700">{{ number_format($ratingAverage, 1) }}</span>
+                <span class="hidden text-gray-500 sm:inline">({{ $ratingCount }})</span>
                 @else
-                <span class="text-gray-400">Chưa có đánh giá</span>
+                <span class="min-w-0 truncate text-gray-400">Chưa có đánh giá</span>
                 @endif
-                <span class="text-gray-300">·</span>
-                <span class="truncate text-gray-500">Đã bán {{ number_format((int) $product->sold_count, 0, ',', '.') }}</span>
+                <span class="hidden text-gray-300 sm:inline">·</span>
+                <span class="hidden min-w-0 truncate text-gray-500 sm:inline">Đã bán {{ number_format((int) $product->sold_count, 0, ',', '.') }}</span>
             </div>
-            <div class="mt-2 flex items-baseline justify-between gap-2">
-                @if ($product->is_on_sale)
-                <span class="text-xs text-gray-400 line-through whitespace-nowrap">
-                    {{ number_format($product->price) }}đ
-                </span>
-                @endif
-                <span
-                    class="ml-auto font-semibold whitespace-nowrap {{ $product->is_on_sale ? 'text-red-600' : 'text-gray-900' }}">
+            <div class="mt-2 flex min-w-0 items-baseline">
+                <x-shop.price :tone="$product->is_on_sale ? 'sale' : 'default'" class="text-xs font-semibold sm:text-sm">
+                    @if ($product->is_on_sale)
+                    <span class="hidden text-[10px] font-normal text-gray-400 line-through sm:inline sm:text-xs">
+                        {{ number_format($product->price) }}đ
+                    </span>
+                    @endif
                     {{ number_format($product->is_on_sale ? $product->sale_price : $product->price) }}đ
-                </span>
+                </x-shop.price>
             </div>
         </div>
     </a>
 
-    <div class="p-3 pt-0">
+    <div class="p-2 pt-0 sm:p-3 sm:pt-0">
         @if ($hasUnavailableVariants)
-        <button type="button" disabled
-            class="w-full cursor-not-allowed rounded-lg bg-gray-300 px-4 py-2 text-sm font-semibold text-gray-600">
+        <x-shop.button type="button" disabled size="sm"
+            class="w-full disabled:bg-gray-300 disabled:text-gray-600">
             Hết phân loại khả dụng
-        </button>
+        </x-shop.button>
         @elseif ($buyNowVariants->count() > 1)
-        <div class="flex gap-2">
-            <button type="button"
+        <div class="flex flex-col gap-2 sm:flex-row">
+            <x-shop.button type="button" variant="secondary" size="icon"
                 x-on:click="purchaseIntent = 'cart'; selectedVariantId = null; chosen = {}; $dispatch('open-modal', '{{ $modalName }}')"
                 aria-label="Thêm nhanh vào giỏ" title="Thêm nhanh vào giỏ"
-                class="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-indigo-600 text-indigo-600 transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                class="w-full flex-shrink-0 border-indigo-600 text-indigo-600 hover:bg-indigo-50 sm:w-10">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                     class="h-5 w-5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
                 </svg>
-            </button>
-            <button type="button"
+            </x-shop.button>
+            <x-shop.button type="button"
                 x-on:click="purchaseIntent = 'buy-now'; selectedVariantId = null; chosen = {}; $dispatch('open-modal', '{{ $modalName }}')"
-                class="min-w-0 flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                size="sm" class="min-w-0 flex-1">
                 Mua ngay
-            </button>
+            </x-shop.button>
         </div>
 
         <x-modal name="{{ $modalName }}" maxWidth="lg" focusable>
-            <div role="dialog" aria-modal="true" aria-labelledby="quick-view-title-{{ $modalName }}" class="p-5">
+            <div role="dialog" aria-modal="true" aria-labelledby="quick-view-title-{{ $modalName }}" class="p-3 sm:p-5">
                 <div class="mb-4 flex items-start justify-between gap-4">
                     <div>
-                        <h2 id="quick-view-title-{{ $modalName }}" class="text-lg font-bold">
+                        <h2 id="quick-view-title-{{ $modalName }}" class="text-sm font-bold">
                             Chọn phân loại
                         </h2>
                         <p class="mt-1 text-sm text-gray-600">{{ $product->name }}</p>
                     </div>
-                    <button type="button" x-on:click="$dispatch('close-modal', '{{ $modalName }}')"
-                        aria-label="Đóng" class="rounded p-1 text-2xl leading-none text-gray-500 hover:bg-gray-100">
+                    <x-shop.button type="button" variant="ghost" size="icon"
+                        x-on:click="$dispatch('close-modal', '{{ $modalName }}')"
+                        aria-label="Đóng" class="text-2xl leading-none text-gray-500 hover:bg-gray-100">
                         &times;
-                    </button>
+                    </x-shop.button>
                 </div>
 
                 <form method="POST" action="{{ route('checkout.buy-now') }}"
@@ -214,16 +214,15 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                                         x-text="group.name"></legend>
                                     <div class="flex flex-wrap gap-2">
                                         <template x-for="value in group.values" :key="value.id">
-                                            <button type="button" x-on:click="pick(group.id, value.id)"
+                                            <x-shop.button type="button" variant="secondary" size="sm"
+                                                x-on:click="pick(group.id, value.id)"
                                                 x-bind:disabled="!canPick(group.id, value.id)"
                                                 x-bind:aria-pressed="chosen[group.id] === value.id"
                                                 x-bind:class="chosen[group.id] === value.id
                                                 ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                                 : 'border-gray-300 bg-white text-gray-700'"
-                                                class="rounded-lg border px-4 py-2 text-sm font-medium
-                                                enabled:hover:border-indigo-500
-                                                disabled:cursor-not-allowed disabled:opacity-40"
-                                                x-text="value.label"></button>
+                                                class="border enabled:hover:border-indigo-500 disabled:opacity-40"
+                                                x-text="value.label"></x-shop.button>
                                         </template>
                                     </div>
                                 </fieldset>
@@ -234,21 +233,23 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                     <template x-if="!useGroups">
                         <fieldset>
                             <legend class="mb-2 text-sm font-medium">Phân loại sản phẩm</legend>
-                            <div class="grid gap-2 sm:grid-cols-2">
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <template x-for="variant in variants" :key="variant.id">
-                                    <button type="button" x-on:click="selectVariant(variant.id)"
+                                    <x-shop.button type="button" variant="secondary" size="sm"
+                                        x-on:click="selectVariant(variant.id)"
                                         x-bind:aria-pressed="selectedVariantId === variant.id"
                                         x-bind:class="selectedVariantId === variant.id
                                         ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                         : 'border-gray-300 text-gray-700 hover:border-indigo-500'"
-                                        class="flex items-start justify-between gap-3 rounded-lg border p-3 text-left">
+                                        class="flex items-start justify-between gap-3 border p-3 text-left">
                                         <span>
-                                            <span class="block text-sm font-medium" x-text="variant.name"></span>
+                                            <span class="block text-xs font-medium leading-tight sm:text-sm" x-text="variant.name"></span>
                                             <span class="mt-1 block text-xs text-gray-500"
                                                 x-text="variant.stock > 0 ? 'Còn hàng: ' + variant.stock : 'Hết hàng'"></span>
                                         </span>
-                                        <span class="whitespace-nowrap text-sm font-semibold" x-text="variant.price"></span>
-                                    </button>
+                                        <x-shop.price tone="brand" class="whitespace-nowrap text-xs font-semibold sm:text-sm"
+                                            x-text="variant.price"></x-shop.price>
+                                    </x-shop.button>
                                 </template>
                             </div>
                         </fieldset>
@@ -262,48 +263,48 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                         Vui lòng chọn phân loại trước khi tiếp tục.
                     </p>
 
-                    <button type="submit"
+                    <x-shop.button type="submit" size="sm"
                         x-bind:disabled="selectedVariantId === null || selectedVariant.stock < 1"
-                        class="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-300">
+                        class="w-full disabled:bg-gray-300 disabled:text-gray-600">
                         <span x-text="purchaseIntent === 'cart' ? 'Thêm vào giỏ' : 'Tiếp tục thanh toán'">Tiếp tục thanh toán</span>
-                    </button>
+                    </x-shop.button>
                 </form>
             </div>
         </x-modal>
         @else
         @if ($buyNowVariants->isNotEmpty() && $buyNowVariants->first()['stock'] < 1)
-        <button type="button" disabled
-            class="w-full cursor-not-allowed rounded-lg bg-gray-300 px-4 py-2 text-sm font-semibold text-gray-600">
+        <x-shop.button type="button" disabled size="sm"
+            class="w-full disabled:bg-gray-300 disabled:text-gray-600">
             Hết hàng
-        </button>
+        </x-shop.button>
         @else
-        <div class="flex gap-2">
-            <form method="POST" action="{{ route('cart.store') }}">
+        <div class="flex flex-col gap-2 sm:flex-row">
+            <form method="POST" action="{{ route('cart.store') }}" class="w-full sm:w-auto">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}" />
                 <input type="hidden" name="quantity" value="1" />
                 @if ($buyNowVariants->isNotEmpty())
                 <input type="hidden" name="variant_id" value="{{ $buyNowVariants->first()['id'] }}" />
                 @endif
-                <button type="submit" aria-label="Thêm nhanh vào giỏ" title="Thêm nhanh vào giỏ"
-                    class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-indigo-600 text-indigo-600 transition hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                <x-shop.button type="submit" variant="secondary" size="icon"
+                    aria-label="Thêm nhanh vào giỏ" title="Thêm nhanh vào giỏ"
+                    class="w-full border-indigo-600 text-indigo-600 hover:bg-indigo-50 sm:w-10">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         class="h-5 w-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
                     </svg>
-                </button>
+                </x-shop.button>
             </form>
-            <form method="POST" action="{{ route('checkout.buy-now') }}" class="min-w-0 flex-1">
+            <form method="POST" action="{{ route('checkout.buy-now') }}" class="min-w-0 w-full flex-1 sm:w-auto">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}" />
                 <input type="hidden" name="quantity" value="1" />
                 @if ($buyNowVariants->isNotEmpty())
                 <input type="hidden" name="variant_id" value="{{ $buyNowVariants->first()['id'] }}" />
                 @endif
-                <button type="submit"
-                    class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                <x-shop.button type="submit" size="sm" class="w-full">
                     Mua ngay
-                </button>
+                </x-shop.button>
             </form>
         </div>
         @endif

@@ -15,6 +15,10 @@
         rel="stylesheet" />
     @vite (['resources/css/app.css', 'resources/js/app.js'])
     <style>
+        [x-cloak] {
+            display: none !important;
+        }
+
         .line-clamp-2 {
             display: -webkit-box;
             -webkit-line-clamp: 2;
@@ -26,36 +30,47 @@
 </head>
 
 <body class="font-sans antialiased bg-bg text-ink min-h-screen flex flex-col">
-    <header class="bg-white shadow-sm sticky top-0 z-40">
-        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
-            <a href="{{ route('home') }}"
-                class="flex flex-shrink-0 items-center gap-2 text-2xl font-bold tracking-tight text-ink">
-                <img src="{{ asset('storage/Logo.png') }}" alt="" class="h-10 w-10 rounded-md object-cover" />
-            </a>
+    @php
+    $wishlistCount = \App\Models\Wishlist::where('user_id', \Illuminate\Support\Facades\Auth::id())->count();
+    $cartCount = \Illuminate\Support\Facades\Auth::check()
+        ? \App\Models\Cart::where('user_id', \Illuminate\Support\Facades\Auth::id())
+            ->withSum('items', 'quantity')->first()?->items_sum_quantity
+        : (session('guest_cart_token')
+            ? \App\Models\Cart::where('session_token', session('guest_cart_token'))
+                ->withSum('items', 'quantity')->first()?->items_sum_quantity
+            : 0);
+    @endphp
 
-            <form action="{{ route('products.index') }}" method="GET" class="flex-1 max-w-lg hidden md:block">
-                <div class="relative">
+    <header x-data="{ mobileMenuOpen: false }"
+        x-on:keydown.escape.window="mobileMenuOpen = false"
+        class="sticky top-0 z-40 bg-white shadow-sm">
+        <div class="mx-auto max-w-7xl px-3 sm:px-4">
+            <div class="flex h-16 min-w-0 items-center gap-2 sm:gap-4">
+                <a href="{{ route('home') }}"
+                    class="flex shrink-0 items-center gap-2 text-2xl font-bold tracking-tight text-ink">
+                    <img src="{{ asset('storage/Logo.png') }}" alt="" class="h-10 w-10 rounded-md object-cover" />
+                </a>
+
+                <form action="{{ route('products.index') }}" method="GET"
+                    class="relative min-w-0 flex-1 xl:max-w-lg">
                     <input name="q" value="{{ request('q') }}" placeholder="Tìm sản phẩm..."
-                        class="w-full border rounded-lg pl-3 pr-10 py-2 text-sm" />
-                    <button class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        class="h-10 w-full min-w-0 rounded-lg border py-2 pl-3 pr-12 text-sm" />
+                    <x-shop.button type="submit" variant="ghost" size="icon"
+                        class="absolute right-1 top-1/2 -translate-y-1/2 text-gray-400"
+                        aria-label="Tìm kiếm">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
-                    </button>
-                </div>
-            </form>
+                    </x-shop.button>
+                </form>
 
-            <nav class="flex items-center gap-4 text-sm font-medium ml-auto">
+                <nav class="ml-auto hidden items-center gap-3 text-sm font-medium xl:flex">
                 <a href="{{ route('home') }}" class="hidden md:inline hover:text-indigo-600">Trang chủ</a>
                 <a href="{{ route('products.index') }}" class="hidden md:inline hover:text-indigo-600">Sản phẩm</a>
 
                 <a href="{{ route('wishlist.index') }}" class="relative hover:text-indigo-600">
                     Yêu thích
-                    @php
-                    $wishlistCount = \App\Models\Wishlist::where('user_id',
-                    \Illuminate\Support\Facades\Auth::id())->count();
-                    @endphp
                     @if ($wishlistCount)
                     <span
                         class="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] px-1.5 rounded-full">{{ $wishlistCount }}</span>
@@ -64,15 +79,6 @@
 
                 <a href="{{ route('cart.index') }}" class="relative hover:text-indigo-600">
                     Giỏ hàng
-                    @php
-                    $cartCount = \Illuminate\Support\Facades\Auth::check()
-                    ? \App\Models\Cart::where('user_id', \Illuminate\Support\Facades\Auth::id())
-                    ->withSum('items', 'quantity')->first()?->items_sum_quantity
-                    : (session('guest_cart_token')
-                    ? \App\Models\Cart::where('session_token', session('guest_cart_token'))
-                    ->withSum('items', 'quantity')->first()?->items_sum_quantity
-                    : 0);
-                    @endphp
                     @if ($cartCount)
                     <span
                         class="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] px-1.5 rounded-full">{{ $cartCount }}</span>
@@ -88,17 +94,20 @@
 
                 @auth
                 @if (\Illuminate\Support\Facades\Auth::user()->hasAnyRole(['admin', 'staff']))
-                <a href="{{ route('dashboard') }}" class="px-3 py-1 rounded bg-indigo-50 text-indigo-700 text-xs">Quản
-                    trị</a>
+                <x-shop.button href="{{ route('dashboard') }}" variant="secondary" size="sm"
+                    class="border-transparent bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
+                    Quản trị
+                </x-shop.button>
                 @endif
 
                 <a href="{{ route('profile.edit') }}" class="hidden md:flex items-center gap-2 hover:text-indigo-600">
                     @if (\Illuminate\Support\Facades\Auth::user()->avatar_url_full)
                     <img src="{{ \Illuminate\Support\Facades\Auth::user()->avatar_url_full }}" alt="avatar"
+                        loading="lazy" decoding="async"
                         class="w-8 h-8 rounded-full object-cover border border-gray-200" />
                     @else
                     <span
-                        class="w-8 h-8 rounded-full bg-sage text-white flex items-center justify-center text-xs font-bold">
+                        class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">
                         {{ strtoupper(mb_substr(\Illuminate\Support\Facades\Auth::user()->full_name ?? 'U', 0, 1)) }}
                     </span>
                     @endif
@@ -108,22 +117,95 @@
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="text-red-600 hover:underline text-sm">
+                    <x-shop.button type="submit" variant="ghost" size="sm" class="text-red-600 hover:bg-red-50">
                         Đăng xuất
-                    </button>
+                    </x-shop.button>
                 </form>
                 @else
                 <a href="{{ route('login') }}" class="hover:text-indigo-600">Đăng nhập</a>
-                <a href="{{ route('register') }}"
-                    class="px-3 py-1.5 rounded bg-sage text-white text-xs hover:opacity-90 transition">
+                <x-shop.button href="{{ route('register') }}" size="sm">
                     Đăng ký
+                </x-shop.button>
+                @endauth
+
+                </nav>
+
+                <a href="{{ route('cart.index') }}" aria-label="Giỏ hàng"
+                    class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 xl:hidden">
+                    <svg aria-hidden="true" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 3h2l2.2 11.2a2 2 0 002 1.6h8.9a2 2 0 002-1.6L22 7H6" />
+                        <circle cx="10" cy="20" r="1" />
+                        <circle cx="18" cy="20" r="1" />
+                    </svg>
+                    @if ($cartCount)
+                        <span class="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-500 px-1 text-center text-[10px] text-white">
+                            {{ $cartCount }}
+                        </span>
+                    @endif
                 </a>
+
+                <x-shop.button type="button" variant="ghost" size="icon" class="shrink-0 xl:hidden"
+                    x-on:click="mobileMenuOpen = !mobileMenuOpen"
+                    x-bind:aria-expanded="mobileMenuOpen"
+                    x-bind:aria-label="mobileMenuOpen ? 'Đóng menu' : 'Mở menu'"
+                    aria-controls="mobile-navigation">
+                    <svg x-show="!mobileMenuOpen" aria-hidden="true" class="h-5 w-5" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <svg x-show="mobileMenuOpen" aria-hidden="true" class="h-5 w-5" fill="none"
+                        stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </x-shop.button>
+            </div>
+
+            <nav id="mobile-navigation" x-cloak x-show="mobileMenuOpen" x-transition
+                x-on:click="mobileMenuOpen = false"
+                class="border-t py-3 xl:hidden">
+                <div class="grid grid-cols-2 gap-2">
+                    <a href="{{ route('home') }}" class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Trang chủ</a>
+                    <a href="{{ route('products.index') }}" class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Sản phẩm</a>
+                    <a href="{{ route('wishlist.index') }}" class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Yêu thích @if ($wishlistCount) ({{ $wishlistCount }}) @endif</a>
+                    <a href="{{ route('cart.index') }}" class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Giỏ hàng @if ($cartCount) ({{ $cartCount }}) @endif</a>
+                    @auth
+                        <a href="{{ route('orders.index') }}" class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Đơn hàng</a>
+                    @endauth
+                    <a href="{{ route('faq.index') }}" class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">FAQ</a>
+                    <a href="{{ route('blog.index') }}" class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Blog</a>
+                </div>
+
+                @auth
+                    <div class="mt-3 flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center">
+                        <a href="{{ route('profile.edit') }}" class="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-gray-50">
+                            {{ \Illuminate\Support\Facades\Auth::user()->full_name ?? \Illuminate\Support\Facades\Auth::user()->email }}
+                        </a>
+                        @if (\Illuminate\Support\Facades\Auth::user()->hasAnyRole(['admin', 'staff']))
+                            <a href="{{ route('dashboard') }}" class="flex min-h-10 items-center rounded-lg px-3 text-sm text-indigo-700 hover:bg-indigo-50">Quản trị</a>
+                        @endif
+                        <form method="POST" action="{{ route('logout') }}" class="sm:ml-auto">
+                            @csrf
+                            <x-shop.button type="submit" variant="ghost" size="sm" class="w-full text-red-600 hover:bg-red-50 sm:w-auto">
+                                Đăng xuất
+                            </x-shop.button>
+                        </form>
+                    </div>
+                @else
+                    <div class="mt-3 flex gap-2 border-t pt-3">
+                        <a href="{{ route('login') }}" class="flex min-h-10 flex-1 items-center justify-center rounded-lg border px-3 text-sm hover:bg-gray-50">Đăng nhập</a>
+                        <x-shop.button href="{{ route('register') }}" size="sm" class="flex-1">
+                            Đăng ký
+                        </x-shop.button>
+                    </div>
                 @endauth
             </nav>
         </div>
     </header>
 
-    <main class="flex-1 w-full max-w-7xl mx-auto px-4 py-6">
+    <main class="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
         @if (session('success'))
         <div class="mb-4 p-3 rounded bg-green-100 text-green-800 text-sm">
             {{ session('success') }}
@@ -151,7 +233,7 @@
             @endforeach
         </div>
         @endif
-        <div class="max-w-7xl mx-auto px-4 py-6 text-sm text-gray-500 flex justify-between">
+        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-6 text-sm text-gray-500 sm:flex-row sm:justify-between sm:px-4">
             <span>© {{ date('Y') }} MTS - Đồ án tốt nghiệp</span>
             <span>Laravel {{ app()->version() }}</span>
         </div>

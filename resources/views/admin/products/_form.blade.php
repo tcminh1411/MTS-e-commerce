@@ -12,7 +12,7 @@ return ['id' => (int) $val->id, 'value' => $val->value];
 @endphp
 
 @if ($errors->any())
-<div class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">
+<div class="mb-3 sm:mb-4 p-3 rounded-lg sm:rounded-xl bg-red-100 text-red-800 text-xs sm:text-sm">
     <ul class="list-disc list-inside">
         @foreach ($errors->all() as $e)
         <li>{{ $e }}</li>
@@ -26,32 +26,32 @@ return ['id' => (int) $val->id, 'value' => $val->value];
     data-existing-variants='@json($existingVariants ?? [])' data-attribute-map='@json($attributeMapData)'
     x-data="variantMatrix($el.dataset)" x-init="init()">
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
         {{-- CỘT TRÁI: THÔNG TIN CHÍNH --}}
         <div class="md:col-span-2 space-y-5">
             <div>
-                <label class="block text-sm font-medium mb-1">Tên sản phẩm *</label>
-                <input type="text" name="name" value="{{ old('name', $product->name) }}"
-                    class="w-full border rounded px-3 py-2" required />
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Tên sản phẩm *</x-admin.label>
+                <x-admin.input type="text" name="name" value="{{ old('name', $product->name) }}"
+                    class="w-full border rounded-lg sm:rounded-xl px-3 py-2" required />
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4">
                 <div>
-                    <label class="block text-sm font-medium mb-1">Slug</label>
-                    <input type="text" name="slug" value="{{ old('slug', $product->slug) }}"
-                        class="w-full border rounded px-3 py-2" />
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Slug</x-admin.label>
+                    <x-admin.input type="text" name="slug" value="{{ old('slug', $product->slug) }}"
+                        class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium mb-1">SKU</label>
-                    <input type="text" name="sku" value="{{ old('sku', $product->sku) }}"
-                        class="w-full border rounded px-3 py-2" />
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">SKU</x-admin.label>
+                    <x-admin.input type="text" name="sku" value="{{ old('sku', $product->sku) }}"
+                        class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
             </div>
 
             <div>
-                <label class="block text-sm font-medium mb-1">Mô tả ngắn</label>
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Mô tả ngắn</x-admin.label>
                 <textarea name="short_description" rows="2"
-                    class="w-full border rounded px-3 py-2">{{ old('short_description', $product->short_description) }}</textarea>
+                    class="w-full border rounded-lg sm:rounded-xl px-3 py-2 text-sm">{{ old('short_description', $product->short_description) }}</textarea>
             </div>
 
             <div x-data="{ 
@@ -76,60 +76,60 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                     .catch(err => { alert('Lỗi mạng!'); this.aiLoading = false; });
                 }
             }">
-                <div class="flex items-center justify-between mb-1">
-                    <label class="block text-sm font-medium">Mô tả chi tiết</label>
+                <div class="flex mb-1 flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <x-admin.label class="block font-medium text-xs sm:text-sm">Mô tả chi tiết</x-admin.label>
                     <button type="button" @click="genDescription()" :disabled="aiLoading"
-                        class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-semibold rounded hover:bg-indigo-200 transition disabled:opacity-50 flex items-center gap-1">
+                        class="px-3 py-1 bg-indigo-100 text-indigo-700 font-semibold rounded-lg sm:rounded-xl hover:bg-indigo-200 transition disabled:opacity-50 flex items-center gap-1 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                         <span x-show="!aiLoading">✨ Viết bằng AI</span>
                         <span x-show="aiLoading">Đang viết... ⏳</span>
                     </button>
                 </div>
                 <textarea name="description" rows="6"
-                    class="w-full border rounded px-3 py-2">{{ old('description', $product->description) }}</textarea>
+                    class="w-full border rounded-lg sm:rounded-xl px-3 py-2 text-sm">{{ old('description', $product->description) }}</textarea>
             </div>
 
             {{-- CÁC CHỈ SỐ CHUNG --}}
-            <div class="grid grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
                 <div>
-                    <label class="block text-sm font-medium mb-1">Giá bán *</label>
-                    <input type="number" name="price" min="0" step="1"
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Giá bán *</x-admin.label>
+                    <x-admin.input type="number" name="price" min="0" step="1"
                         value="{{ old('price', (int) $product->price) }}"
-                        class="w-full border rounded px-3 py-2" required />
+                        class="w-full border rounded-lg sm:rounded-xl px-3 py-2" required />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium mb-1">Giá khuyến mãi</label>
-                    <input type="number" name="sale_price" min="0" step="1"
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Giá khuyến mãi</x-admin.label>
+                    <x-admin.input type="number" name="sale_price" min="0" step="1"
                         value="{{ old('sale_price', $product->sale_price === null ? '' : (int) $product->sale_price) }}"
-                        class="w-full border rounded px-3 py-2" />
+                        class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium mb-1">Giá vốn</label>
-                    <input type="number" name="cost_price" min="0" step="0.01"
-                        value="{{ old('cost_price', $product->cost_price) }}" class="w-full border rounded px-3 py-2" />
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Giá vốn</x-admin.label>
+                    <x-admin.input type="number" name="cost_price" min="0" step="0.01"
+                        value="{{ old('cost_price', $product->cost_price) }}" class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
             </div>
 
-            <div class="grid grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-2 sm:gap-4">
                 <div>
-                    <label class="block text-sm font-medium mb-1">Cân nặng (g)</label>
-                    <input type="number" name="weight_gram" min="0"
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Cân nặng (g)</x-admin.label>
+                    <x-admin.input type="number" name="weight_gram" min="0"
                         value="{{ old('weight_gram', $product->weight_gram) }}"
-                        class="w-full border rounded px-3 py-2" />
+                        class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium mb-1">Dài (cm)</label>
-                    <input type="number" name="length_cm" min="0" step="0.01"
-                        value="{{ old('length_cm', $product->length_cm) }}" class="w-full border rounded px-3 py-2" />
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Dài (cm)</x-admin.label>
+                    <x-admin.input type="number" name="length_cm" min="0" step="0.01"
+                        value="{{ old('length_cm', $product->length_cm) }}" class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium mb-1">Rộng (cm)</label>
-                    <input type="number" name="width_cm" min="0" step="0.01"
-                        value="{{ old('width_cm', $product->width_cm) }}" class="w-full border rounded px-3 py-2" />
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Rộng (cm)</x-admin.label>
+                    <x-admin.input type="number" name="width_cm" min="0" step="0.01"
+                        value="{{ old('width_cm', $product->width_cm) }}" class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium mb-1">Cao (cm)</label>
-                    <input type="number" name="height_cm" min="0" step="0.01"
-                        value="{{ old('height_cm', $product->height_cm) }}" class="w-full border rounded px-3 py-2" />
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Cao (cm)</x-admin.label>
+                    <x-admin.input type="number" name="height_cm" min="0" step="0.01"
+                        value="{{ old('height_cm', $product->height_cm) }}" class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
             </div>
         </div>
@@ -137,98 +137,98 @@ return ['id' => (int) $val->id, 'value' => $val->value];
         {{-- CỘT PHẢI: THUỘC TÍNH VÀ CÀI ĐẶT --}}
         <div class="space-y-5">
             <div>
-                <label class="block text-sm font-medium mb-1">Danh mục</label>
-                <select name="category_id" class="w-full border rounded px-3 py-2">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Danh mục</x-admin.label>
+                <x-admin.select name="category_id" class="w-full border rounded-lg sm:rounded-xl px-3 py-2">
                     <option value="">- Chưa chọn -</option>
                     @foreach ($categories as $c)
                     <option value="{{ $c->id }}" @selected (old('category_id', $product->category_id) == $c->id)>
                         {{ $c->name }}
                     </option>
                     @endforeach
-                </select>
+                </x-admin.select>
             </div>
 
             <div>
-                <label class="block text-sm font-medium mb-1">Thương hiệu</label>
-                <select name="brand_id" class="w-full border rounded px-3 py-2">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Thương hiệu</x-admin.label>
+                <x-admin.select name="brand_id" class="w-full border rounded-lg sm:rounded-xl px-3 py-2">
                     <option value="">- Chưa chọn -</option>
                     @foreach ($brands as $b)
                     <option value="{{ $b->id }}" @selected (old('brand_id', $product->brand_id) == $b->id)>
                         {{ $b->name }}
                     </option>
                     @endforeach
-                </select>
+                </x-admin.select>
             </div>
 
             {{-- KHỐI CHỌN THUỘC TÍNH --}}
-            <div class="space-y-3 bg-gray-50 p-4 rounded-lg border">
+            <div class="space-y-3 bg-gray-50 p-3 sm:p-4 rounded-lg sm:rounded-xl border">
                 <div>
-                    <h3 class="text-sm font-semibold text-gray-800">Chọn Thuộc tính</h3>
-                    <p class="text-xs text-gray-500">Tích các giá trị để tạo ma trận biến thể.</p>
+                    <h3 class="font-semibold text-gray-800 text-base sm:text-xl">Chọn Thuộc tính</h3>
+                    <p class="text-gray-500 text-xs sm:text-sm">Tích các giá trị để tạo ma trận biến thể.</p>
                 </div>
 
                 @foreach ($attributes as $attribute)
-                <div class="rounded border border-gray-200 p-3 bg-white">
-                    <label class="flex items-center gap-2 text-sm font-medium cursor-pointer">
-                        <input type="checkbox" name="attribute_ids[]" value="{{ $attribute->id }}"
+                <div class="rounded-lg sm:rounded-xl border border-gray-200 p-3 bg-white">
+                    <x-admin.label class="flex items-center gap-2 font-medium cursor-pointer text-xs sm:text-sm">
+                        <x-admin.input type="checkbox" name="attribute_ids[]" value="{{ $attribute->id }}"
                             x-model.number="selectedAttributes" @change="generateVariants()" />
                         <span>{{ $attribute->name }}</span>
-                    </label>
+                    </x-admin.label>
 
-                    <div class="ml-6 mt-2 flex flex-wrap gap-3"
+                    <div class="ml-6 mt-2 flex flex-wrap gap-2 sm:gap-3"
                         x-show="selectedAttributes.includes({{ $attribute->id }})">
                         @foreach ($attribute->values as $value)
-                        <label
-                            class="inline-flex items-center gap-1 text-xs text-gray-700 cursor-pointer bg-gray-50 px-2 py-1 rounded border">
-                            <input type="checkbox" value="{{ $value->id }}" x-model.number="selectedValues"
+                        <x-admin.label
+                            class="inline-flex items-center gap-1 text-gray-700 cursor-pointer bg-gray-50 px-2 py-1 rounded-lg sm:rounded-xl border text-xs sm:text-sm">
+                            <x-admin.input type="checkbox" value="{{ $value->id }}" x-model.number="selectedValues"
                                 @change="generateVariants()" />
                             {{ $value->value }}
-                        </label>
+                        </x-admin.label>
                         @endforeach
                     </div>
-                    <input type="hidden" name="variation_attribute_ids[]" value="{{ $attribute->id }}"
-                        x-bind:disabled="!selectedAttributes.includes({{ $attribute->id }})">
+                    <x-admin.input type="hidden" name="variation_attribute_ids[]" value="{{ $attribute->id }}"
+                        x-bind:disabled="!selectedAttributes.includes({{ $attribute->id }})" />
                 </div>
                 @endforeach
             </div>
 
             <div>
-                <label class="block text-sm font-medium mb-1">Trạng thái *</label>
-                <select name="status" class="w-full border rounded px-3 py-2">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Trạng thái *</x-admin.label>
+                <x-admin.select name="status" class="w-full border rounded-lg sm:rounded-xl px-3 py-2">
                     @foreach (['draft'=>'Nháp','active'=>'Đang bán','inactive'=>'Ẩn'] as $k=>$v)
                     <option value="{{ $k }}" @selected (old('status', $product->status) === $k)>
                         {{ $v }}
                     </option>
                     @endforeach
-                </select>
+                </x-admin.select>
             </div>
 
-            <label class="inline-flex items-center gap-2">
-                <input type="hidden" name="is_featured" value="0" />
-                <input type="checkbox" name="is_featured" value="1" @checked (old('is_featured', $product->is_featured))
+            <x-admin.label class="inline-flex items-center gap-2">
+                <x-admin.input type="hidden" name="is_featured" value="0" />
+                <x-admin.input type="checkbox" name="is_featured" value="1" :checked="old('is_featured', $product->is_featured)"
                 />
-                <span class="text-sm">Sản phẩm nổi bật</span>
-            </label>
+                <span class="text-xs sm:text-sm">Sản phẩm nổi bật</span>
+            </x-admin.label>
 
             <div>
-                <label class="block text-sm font-medium mb-1">Ảnh (tối đa 8)</label>
-                <input type="file" name="images[]" multiple accept="image/*" class="w-full text-sm" />
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Ảnh (tối đa 8)</x-admin.label>
+                <x-admin.input type="file" name="images[]" multiple accept="image/*" class="w-full text-sm" />
             </div>
 
             @if ($product->exists && $product->images->count())
             <div>
-                <div class="text-sm font-medium mb-2">Ảnh hiện có (tick để xoá)</div>
-                <div class="grid grid-cols-2 gap-2">
+                <div class="font-medium mb-2 text-xs sm:text-sm">Ảnh hiện có (tick để xoá)</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                     @foreach ($product->images as $img)
-                    <label class="relative border rounded overflow-hidden cursor-pointer group">
-                        <img src="{{ $img->url }}" class="w-full h-24 object-cover" />
-                        <input type="checkbox" name="remove_images[]" value="{{ $img->id }}"
+                    <x-admin.label class="relative border rounded-lg sm:rounded-xl overflow-hidden cursor-pointer group">
+                        <img src="{{ $img->url }}" class="h-20 w-20 object-cover sm:h-32 sm:w-32" />
+                        <x-admin.input type="checkbox" name="remove_images[]" value="{{ $img->id }}"
                             class="absolute top-1 left-1" />
                         @if ($img->is_primary)
-                        <span
-                            class="absolute bottom-1 right-1 bg-indigo-600 text-white text-[10px] px-1 rounded">Chính</span>
+                        <x-admin.badge
+                            class="absolute bottom-1 right-1 bg-indigo-600 text-white text-[10px]">Chính</x-admin.badge>
                         @endif
-                    </label>
+                    </x-admin.label>
                     @endforeach
                 </div>
             </div>
@@ -238,16 +238,16 @@ return ['id' => (int) $val->id, 'value' => $val->value];
 
     {{-- BẢNG MA TRẬN BIẾN THỂ --}}
     <div class="mt-8 border-t pt-5" x-show="variants.length > 0" x-cloak>
-        <div class="flex items-center justify-between mb-3">
-            <h4 class="font-bold text-gray-800 text-lg">Danh sách biến thể được tạo</h4>
+        <div class="flex mb-3 flex-col sm:flex-row sm:items-center sm:justify-between">
+            <h4 class="font-bold text-gray-800 text-base sm:text-xl">Danh sách biến thể được tạo</h4>
             <button type="button" @click="syncParentValues()"
-                class="px-3 py-1.5 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded border border-yellow-300 hover:bg-yellow-200 transition">
+                class="px-3 py-1.5 bg-yellow-100 text-yellow-800 font-semibold rounded-lg sm:rounded-xl border border-yellow-300 hover:bg-yellow-200 transition text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                 ⚡ Áp dụng chỉ số phía trên cho tất cả
             </button>
         </div>
-        <div class="overflow-x-auto border rounded-lg shadow-sm">
-            <table class="min-w-full text-sm text-left">
-                <thead class="bg-gray-100 text-gray-600">
+        <div class="overflow-visible bg-transparent">
+            <x-admin.table class="w-full md:min-w-full text-left text-xs sm:text-sm">
+                <thead class="hidden md:table-header-group bg-gray-100 text-gray-600">
                     <tr>
                         <th class="px-4 py-3 border-b">Phân loại</th>
                         <th class="px-4 py-3 border-b">SKU *</th>
@@ -258,60 +258,62 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                         <th class="px-4 py-3 border-b text-center">Trạng thái</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                     <template x-for="(variant, index) in variants" :key="index">
-                        <tr class="border-b hover:bg-gray-50">
-                            <td class="px-4 py-2">
+                        <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Phân loại</span>
                                 <span class="font-medium text-gray-800" x-text="variant.name"></span>
-                                <input type="hidden" :name="`variants[${index}][id]`" :value="variant.id">
-                                <input type="hidden" :name="`variants[${index}][name]`" :value="variant.name">
+                                <x-admin.input type="hidden" x-bind:name="`variants[${index}][id]`"
+                                    x-bind:value="variant.id" />
+                                <x-admin.input type="hidden" x-bind:name="`variants[${index}][name]`"
+                                    x-bind:value="variant.name" />
                                 <template x-for="valId in variant.attribute_value_ids" :key="valId">
-                                    <input type="hidden" :name="`variants[${index}][attribute_value_ids][]`"
-                                        :value="valId">
+                                    <x-admin.input type="hidden" x-bind:name="`variants[${index}][attribute_value_ids][]`"
+                                        x-bind:value="valId" />
                                 </template>
                             </td>
-                            <td class="px-4 py-2">
-                                <input type="text" :name="`variants[${index}][sku]`" x-model="variant.sku" required
-                                    class="w-full border rounded px-2 py-1.5" placeholder="Mã SKU">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SKU *</span>
+                                <x-admin.input type="text" x-bind:name="`variants[${index}][sku]`" x-model="variant.sku" required
+                                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5" placeholder="Mã SKU" />
                             </td>
-                            <td class="px-4 py-2">
-                                <input type="number" :name="`variants[${index}][price]`" x-model="variant.price"
-                                    min="0" step="1" required class="w-full border rounded px-2 py-1.5">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giá bán *</span>
+                                <x-admin.input type="number" x-bind:name="`variants[${index}][price]`" x-model="variant.price"
+                                    min="0" step="1" required class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5" />
                             </td>
-                            <td class="px-4 py-2">
-                                <input type="number" :name="`variants[${index}][sale_price]`"
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giá KM</span>
+                                <x-admin.input type="number" x-bind:name="`variants[${index}][sale_price]`"
                                     x-model="variant.sale_price" min="0" step="1"
-                                    class="w-full border rounded px-2 py-1.5">
+                                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5" />
                             </td>
-                            <td class="px-4 py-2">
-                                <input type="number" :name="`variants[${index}][cost_price]`"
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giá vốn</span>
+                                <x-admin.input type="number" x-bind:name="`variants[${index}][cost_price]`"
                                     x-model="variant.cost_price" min="0" step="0.01"
-                                    class="w-full border rounded px-2 py-1.5">
+                                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5" />
                             </td>
-                            <td class="px-4 py-2">
-                                <input type="number" :name="`variants[${index}][weight_gram]`"
-                                    x-model="variant.weight_gram" class="w-full border rounded px-2 py-1.5">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Cân nặng (g)</span>
+                                <x-admin.input type="number" x-bind:name="`variants[${index}][weight_gram]`"
+                                    x-model="variant.weight_gram" class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5" />
                             </td>
-                            <td class="px-4 py-2 text-center">
-                                <select :name="`variants[${index}][status]`" x-model="variant.status"
-                                    class="border rounded px-2 py-1.5">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
+                                <x-admin.select x-bind:name="`variants[${index}][status]`" x-model="variant.status"
+                                    class="border rounded-lg sm:rounded-xl px-2 py-1.5">
                                     <option value="active">Đang bán</option>
                                     <option value="inactive">Ẩn</option>
-                                </select>
+                                </x-admin.select>
                             </td>
                         </tr>
                     </template>
                 </tbody>
-            </table>
+            </x-admin.table>
         </div>
     </div>
 </div>
 
-<div class="mt-6 flex gap-3">
-    <button class="px-5 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 font-medium">
+<div class="mt-3 sm:mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+    <button class="px-5 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-medium min-h-10 w-full sm:w-auto">
         Lưu sản phẩm
     </button>
-    <a href="{{ route('admin.products.index') }}" class="px-5 py-2 rounded border hover:bg-gray-50 font-medium">Huỷ</a>
+    <a href="{{ route('admin.products.index') }}" class="px-5 py-2 rounded-lg sm:rounded-xl border hover:bg-gray-50 font-medium inline-flex min-h-10 w-full items-center justify-center sm:w-auto">Huỷ</a>
 </div>
 
 <script>
