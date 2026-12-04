@@ -3,6 +3,7 @@
 namespace Tests\Feature\Shop;
 
 use App\Models\Attribute;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -291,6 +292,45 @@ class ProductControllerTest extends TestCase
             ->assertSee('Đã bán 42')
             ->assertSee(asset('storage/Logo.png'))
             ->assertSee(asset('storage/Favicon.png'));
+    }
+
+    public function test_product_listing_search_includes_products_in_nested_selected_categories(): void
+    {
+        $category = Category::create([
+            'name' => 'Electronics',
+            'slug' => 'electronics',
+        ]);
+        $childCategory = Category::create([
+            'name' => 'Phones',
+            'slug' => 'phones',
+            'parent_id' => $category->id,
+        ]);
+        $grandchildCategory = Category::create([
+            'name' => 'Android phones',
+            'slug' => 'android-phones',
+            'parent_id' => $childCategory->id,
+        ]);
+        $unrelatedCategory = Category::create([
+            'name' => 'Accessories',
+            'slug' => 'accessories',
+        ]);
+        Product::create([
+            'name' => 'Searchable Android phone',
+            'slug' => 'searchable-android-phone',
+            'category_id' => $grandchildCategory->id,
+            'status' => 'active',
+        ]);
+        Product::create([
+            'name' => 'Searchable accessory',
+            'slug' => 'searchable-accessory',
+            'category_id' => $unrelatedCategory->id,
+            'status' => 'active',
+        ]);
+
+        $this->get(route('products.index', ['q' => 'Searchable', 'category' => $category->slug]))
+            ->assertOk()
+            ->assertSee('Searchable Android phone')
+            ->assertDontSee('Searchable accessory');
     }
 
     public function test_product_listing_goes_directly_to_checkout_for_a_single_in_stock_variant(): void
