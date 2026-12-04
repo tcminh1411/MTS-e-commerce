@@ -55,7 +55,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
                 <label class="block text-sm font-medium mb-1" for="supplier_id">
                     Nhà cung cấp <span class="text-red-500">*</span>
                 </label>
-                <select name="supplier_id" id="supplier_id" x-model="warehouseId" @disabled(! $isDraft)
+                <select name="supplier_id" id="supplier_id" @disabled(! $isDraft)
                     class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                     required>
                     <option value="">Chọn nhà cung cấp</option>
@@ -75,7 +75,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
                 <label class="block text-sm font-medium mb-1" for="warehouse_id">
                     Kho nhập <span class="text-red-500">*</span>
                 </label>
-                <select name="warehouse_id" id="warehouse_id" @disabled(! $isDraft)
+                <select name="warehouse_id" id="warehouse_id" x-model="warehouseId" @disabled(! $isDraft)
                     class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                     required>
                     <option value="">Chọn kho nhập</option>
@@ -176,9 +176,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
                                 :checked="isAllVariantsSelected" class="rounded border-gray-300 text-indigo-600" /></th>
                         <th class="px-3 py-2">SKU</th>
                         <th class="px-3 py-2">Biến thể</th>
-                        <th class="px-3 py-2 w-32 text-right">SL</th>
-                        <th class="px-3 py-2 w-36 text-right">Đơn giá nhập</th>
-                        <th class="px-3 py-2 w-32">VAT</th>
+                        <th class="px-3 py-2 w-36 text-right">Tồn kho tại kho nhập</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y">
@@ -190,26 +188,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
                             </td>
                             <td class="px-3 py-2 font-mono text-xs" x-text="v.sku"></td>
                             <td class="px-3 py-2" x-text="v.name || 'Mặc định'"></td>
-                            <td class="px-3 py-2">
-                                <input type="number" min="1" max="1000000" x-model.number="draftMap[v.id].quantity"
-                                    @input="draftMap[v.id].selected = true"
-                                    class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
-                            </td>
-                            <td class="px-3 py-2">
-                                <input type="number" min="0" step="1" x-model="draftMap[v.id].unit_cost"
-                                    @input="draftMap[v.id].selected = true"
-                                    class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
-                            </td>
-                            <td class="px-3 py-2">
-                                <select x-model="draftMap[v.id].tax_rate" @change="draftMap[v.id].selected = true"
-                                    class="w-full border-gray-300 rounded-md text-sm py-1 px-2">
-                                    <option value="">KCT</option>
-                                    <option value="0">0%</option>
-                                    <option value="5">5%</option>
-                                    <option value="8">8%</option>
-                                    <option value="10">10%</option>
-                                </select>
-                            </td>
+                            <td class="px-3 py-2 text-right font-medium" x-text="stockOf(v.id)"></td>
                         </tr>
                     </template>
                 </tbody>
@@ -396,12 +375,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
                 this.currentVariants = prod ? prod.variants : [];
                 const nextMap = {};
                 this.currentVariants.forEach(v => {
-                    nextMap[v.id] = {
-                        selected: false,
-                        quantity: 1,
-                        unit_cost: Number(v.cost_price) || 0,
-                        tax_rate: '',
-                    };
+                    nextMap[v.id] = { selected: false };
                 });
                 this.draftMap = nextMap;
             },
@@ -424,26 +398,21 @@ $bootDetails = collect($initialDetails ?? [])->values();
                     const draft = this.draftMap[v.id];
                     if (!draft || !draft.selected) return;
 
-                    const qty = Math.max(1, parseInt(draft.quantity, 10) || 1);
-                    const cost = Math.max(0, parseInt(draft.unit_cost, 10) || 0);
-                    const tax = draft.tax_rate === '' ? '' : String(draft.tax_rate);
-
                     const existing = this.items.find(it => Number(it.product_variant_id) ===
                         Number(v.id));
                     if (existing) {
-                        existing.quantity = (parseInt(existing.quantity, 10) || 0) + qty;
-                        existing.unit_cost = cost;
-                        existing.tax_rate = tax;
+                        draft.selected = false;
+                        return;
                     } else {
                         this.items.push({
                             product_variant_id: Number(v.id),
                             product_name: productName,
                             variant_name: v.name || '',
                             sku: v.sku || '',
-                            quantity: qty,
-                            unit_cost: cost,
+                            quantity: 1,
+                            unit_cost: Number(v.cost_price) || 0,
                             discount_amount: 0,
-                            tax_rate: tax,
+                            tax_rate: '',
                         });
                     }
 

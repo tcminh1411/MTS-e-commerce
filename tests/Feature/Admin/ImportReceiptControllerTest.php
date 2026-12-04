@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\ImportReceipt;
 use App\Models\ImportReceiptDetail;
+use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Supplier;
@@ -159,6 +160,16 @@ class ImportReceiptControllerTest extends TestCase
     public function test_create_form_uses_product_cost_when_variant_cost_is_missing(): void
     {
         $warehouseUser = $this->userWithRole('warehouse');
+        $warehouse = Warehouse::create([
+            'name' => 'Primary warehouse',
+            'code' => 'WH-PRIMARY',
+            'is_active' => true,
+        ]);
+        $otherWarehouse = Warehouse::create([
+            'name' => 'Other warehouse',
+            'code' => 'WH-OTHER',
+            'is_active' => true,
+        ]);
         $product = Product::create([
             'name' => 'Product with parent cost',
             'slug' => 'product-with-parent-cost',
@@ -175,16 +186,37 @@ class ImportReceiptControllerTest extends TestCase
             'is_default' => true,
             'status' => 'active',
         ]);
+        Inventory::create([
+            'warehouse_id' => $warehouse->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 7,
+        ]);
+        Inventory::create([
+            'warehouse_id' => $otherWarehouse->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 12,
+        ]);
 
         $this->actingAs($warehouseUser)
             ->get(route('admin.import_receipts.create'))
             ->assertOk()
-            ->assertSee('x-model="draftMap[v.id].unit_cost"', false)
+            ->assertDontSee('id="supplier_id" x-model="warehouseId"', false)
+            ->assertSee('id="warehouse_id" x-model="warehouseId"', false)
+            ->assertSee('x-text="stockOf(v.id)"', false)
+            ->assertDontSee('x-model.number="draftMap[v.id].quantity"', false)
+            ->assertDontSee('x-model="draftMap[v.id].unit_cost"', false)
             ->assertSee('x-model="row.unit_cost"', false)
+            ->assertSee('x-model.number="row.quantity"', false)
+            ->assertSee('x-model="row.tax_rate"', false)
             ->assertDontSee('x-model.number="row.unit_cost"', false)
             ->assertViewHas('products', fn ($products): bool => $products
                 ->firstWhere('id', $product->id)['variants']
-                ->firstWhere('id', $variant->id)['cost_price'] === 12000);
+                ->firstWhere('id', $variant->id)['cost_price'] === 12000
+                && $products->firstWhere('id', $product->id)['variants']
+                    ->firstWhere('id', $variant->id)['stocks'] === [
+                        $warehouse->id => 7,
+                        $otherWarehouse->id => 12,
+                    ]);
     }
 
     private function userWithRole(string $role): User
