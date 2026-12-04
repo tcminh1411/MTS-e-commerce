@@ -179,6 +179,9 @@ class ImportReceiptControllerTest extends TestCase
         $this->actingAs($warehouseUser)
             ->get(route('admin.import_receipts.create'))
             ->assertOk()
+            ->assertSee('x-model="draftMap[v.id].unit_cost"', false)
+            ->assertSee('x-model="row.unit_cost"', false)
+            ->assertDontSee('x-model.number="row.unit_cost"', false)
             ->assertViewHas('products', fn ($products): bool => $products
                 ->firstWhere('id', $product->id)['variants']
                 ->firstWhere('id', $variant->id)['cost_price'] === 12000);

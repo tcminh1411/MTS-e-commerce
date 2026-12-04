@@ -196,7 +196,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
                                     class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
                             </td>
                             <td class="px-3 py-2">
-                                <input type="number" min="0" step="1" x-model.number="draftMap[v.id].unit_cost"
+                                <input type="number" min="0" step="1" x-model="draftMap[v.id].unit_cost"
                                     @input="draftMap[v.id].selected = true"
                                     class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
                             </td>
@@ -267,7 +267,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
                             </td>
                             <td class="px-3 py-2">
                                 <input type="number" min="0" step="1" required @disabled(! $isDraft)
-                                    :name="`details[${idx}][unit_cost]`" x-model.number="row.unit_cost"
+                                    :name="`details[${idx}][unit_cost]`" x-model="row.unit_cost"
                                     class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
                             </td>
                             <td class="px-3 py-2">
