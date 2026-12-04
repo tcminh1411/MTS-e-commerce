@@ -35,12 +35,16 @@ class VNPayServiceTest extends TestCase
         $order = $this->makeOrder(total: 100000);
 
         $url = app(VNPayService::class)->buildPaymentUrl($order, '127.0.0.1');
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
 
         $this->assertStringStartsWith('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?', $url);
         $this->assertStringContainsString('vnp_TmnCode=TESTTMN', $url);
-        $this->assertStringContainsString('vnp_TxnRef='.$order->order_number, $url);
+        $this->assertSame((string) $order->getKey(), $params['vnp_TxnRef']);
         $this->assertStringContainsString('vnp_Amount=10000000', $url);
         $this->assertStringContainsString('vnp_SecureHash=', $url);
+        $this->assertMatchesRegularExpression('/^\d{14}$/', $params['vnp_CreateDate']);
+        $this->assertMatchesRegularExpression('/^\d{14}$/', $params['vnp_ExpireDate']);
+        $this->assertGreaterThan($params['vnp_CreateDate'], $params['vnp_ExpireDate']);
     }
 
     public function test_verify_signature_accepts_valid_hash(): void

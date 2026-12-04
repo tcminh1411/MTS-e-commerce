@@ -35,7 +35,10 @@ class VNPayController extends Controller
         }
 
         // 2. Load order
-        $order = Order::where('order_number', $params['vnp_TxnRef'] ?? null)->first();
+        $transactionReference = $params['vnp_TxnRef'] ?? null;
+        $order = is_string($transactionReference)
+            ? $this->findOrderByTransactionReference($transactionReference)
+            : null;
 
         if (! $order) {
             return redirect()->route('cart.index')
@@ -86,7 +89,10 @@ class VNPayController extends Controller
             return response()->json(['RspCode' => '97', 'Message' => 'Invalid signature']);
         }
 
-        $order = Order::where('order_number', $params['vnp_TxnRef'] ?? null)->first();
+        $transactionReference = $params['vnp_TxnRef'] ?? null;
+        $order = is_string($transactionReference)
+            ? $this->findOrderByTransactionReference($transactionReference)
+            : null;
 
         if (! $order) {
             return response()->json(['RspCode' => '01', 'Message' => 'Order not found']);
@@ -117,5 +123,20 @@ class VNPayController extends Controller
         }
 
         return response()->json(['RspCode' => '00', 'Message' => 'Confirm Success']);
+    }
+
+    private function findOrderByTransactionReference(string $transactionReference): ?Order
+    {
+        $order = Order::query()
+            ->where('order_number', $transactionReference)
+            ->first();
+
+        if ($order !== null || ! ctype_digit($transactionReference)) {
+            return $order;
+        }
+
+        return Order::query()
+            ->whereKey($transactionReference)
+            ->first();
     }
 }
