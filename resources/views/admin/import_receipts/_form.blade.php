@@ -157,10 +157,6 @@ $bootDetails = collect($initialDetails ?? [])->values();
             </div>
 
             <div class="flex items-center gap-2" x-show="currentVariants.length > 0">
-                <button type="button" @click="toggleAllVariants()"
-                    class="px-3 py-2 rounded border text-xs hover:bg-gray-50">
-                    Chọn / Bỏ chọn tất cả
-                </button>
                 <button type="button" @click="addSelectedVariants()"
                     class="px-4 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-700">
                     + Thêm biến thể đã chọn

@@ -181,7 +181,7 @@ class ImportReceiptController extends Controller
             $q->orderBy('sku')->select(['id', 'product_id', 'sku', 'name', 'cost_price']);
         }])
             ->orderBy('name')
-            ->get(['id', 'name'])
+            ->get(['id', 'name', 'cost_price'])
             ->map(function ($p) use ($stockMap) {
                 return [
                     'id' => $p->id,
@@ -190,7 +190,7 @@ class ImportReceiptController extends Controller
                         'id' => $v->id,
                         'sku' => $v->sku,
                         'name' => $v->name,
-                        'cost_price' => (int) ($v->cost_price ?? 0),
+                        'cost_price' => (int) ($v->cost_price ?? $p->cost_price ?? 0),
                         'stocks' => $stockMap[$v->id] ?? [],
                     ])->values(),
                 ];

@@ -46,6 +46,18 @@
         </button>
     </form>
 
+    <div class="mt-6">
+        <div class="relative flex items-center justify-center">
+            <span class="absolute inset-x-0 border-t border-gray-200"></span>
+            <span class="relative bg-surface px-3 text-xs text-muted">Hoặc tiếp tục với</span>
+        </div>
+
+        <a href="{{ route('google.redirect') }}"
+            class="mt-4 flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-gray-50">
+            Tiếp tục với Google
+        </a>
+    </div>
+
     <div class="mt-6 pt-5 border-t text-center text-sm text-muted">
         Chưa có tài khoản?
         <a href="{{ route('register') }}" class="text-ink font-semibold hover:text-sage transition">

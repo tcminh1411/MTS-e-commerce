@@ -87,6 +87,7 @@ class ProductControllerTest extends TestCase
                         'name' => 'Mặc định',
                         'sku' => $variant->sku,
                         'price' => 110000,
+                        'cost_price' => 12500,
                         'status' => 'active',
                     ],
                 ],
@@ -98,7 +99,79 @@ class ProductControllerTest extends TestCase
         $this->assertModelExists($variant);
         $this->assertSame(7, $variant->stock);
         $this->assertTrue($variant->is_default);
+        $this->assertSame(12500.0, (float) $variant->cost_price);
         $this->assertSame('simple', $product->fresh()->product_type);
+    }
+
+    public function test_admin_saves_cost_price_for_new_product_variants(): void
+    {
+        $admin = $this->admin();
+        $attribute = Attribute::create([
+            'name' => 'Color',
+            'slug' => 'color',
+            'type' => 'select',
+        ]);
+        $value = $attribute->values()->create(['value' => 'Blue', 'slug' => 'blue']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Product with variant cost',
+                'sku' => 'VARIANT-COST-PRODUCT',
+                'price' => 120000,
+                'cost_price' => 30000,
+                'status' => 'active',
+                'attribute_ids' => [$attribute->id],
+                'variation_attribute_ids' => [$attribute->id],
+                'variants' => [
+                    [
+                        'sku' => 'VARIANT-COST-BLUE',
+                        'name' => 'Blue',
+                        'price' => 120000,
+                        'cost_price' => 35000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$value->id],
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHasNoErrors();
+
+        $variant = ProductVariant::where('sku', 'VARIANT-COST-BLUE')->firstOrFail();
+        $this->assertSame(35000.0, (float) $variant->cost_price);
+    }
+
+    public function test_admin_cannot_save_a_negative_variant_cost_price(): void
+    {
+        $admin = $this->admin();
+        $attribute = Attribute::create([
+            'name' => 'Color',
+            'slug' => 'negative-cost-color',
+            'type' => 'select',
+        ]);
+        $value = $attribute->values()->create(['value' => 'Blue', 'slug' => 'negative-cost-blue']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Product with invalid variant cost',
+                'sku' => 'INVALID-VARIANT-COST',
+                'price' => 120000,
+                'status' => 'active',
+                'attribute_ids' => [$attribute->id],
+                'variation_attribute_ids' => [$attribute->id],
+                'variants' => [
+                    [
+                        'sku' => 'INVALID-VARIANT-COST-BLUE',
+                        'name' => 'Blue',
+                        'price' => 120000,
+                        'cost_price' => -1,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$value->id],
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('variants.0.cost_price');
+
+        $this->assertDatabaseMissing('products', ['sku' => 'INVALID-VARIANT-COST']);
     }
 
     public function test_admin_can_assign_attributes_to_a_product(): void

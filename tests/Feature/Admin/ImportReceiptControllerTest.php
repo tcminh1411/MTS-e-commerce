@@ -156,6 +156,34 @@ class ImportReceiptControllerTest extends TestCase
         ]);
     }
 
+    public function test_create_form_uses_product_cost_when_variant_cost_is_missing(): void
+    {
+        $warehouseUser = $this->userWithRole('warehouse');
+        $product = Product::create([
+            'name' => 'Product with parent cost',
+            'slug' => 'product-with-parent-cost',
+            'price' => 50000,
+            'cost_price' => 12000,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'PRODUCT-PARENT-COST',
+            'name' => 'Default',
+            'price' => 50000,
+            'cost_price' => null,
+            'is_default' => true,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($warehouseUser)
+            ->get(route('admin.import_receipts.create'))
+            ->assertOk()
+            ->assertViewHas('products', fn ($products): bool => $products
+                ->firstWhere('id', $product->id)['variants']
+                ->firstWhere('id', $variant->id)['cost_price'] === 12000);
+    }
+
     private function userWithRole(string $role): User
     {
         $user = User::factory()->create();

@@ -50,7 +50,7 @@ class VNPayControllerTest extends TestCase
         $order = $this->makeOrder(total: 100000);
 
         $params = [
-            'vnp_TxnRef' => $order->order_number,
+            'vnp_TxnRef' => (string) $order->getKey(),
             'vnp_Amount' => 100000 * 100,
             'vnp_ResponseCode' => '00',
             'vnp_TransactionStatus' => '00',
@@ -133,7 +133,7 @@ class VNPayControllerTest extends TestCase
     {
         $order = $this->makeOrder(total: 100000);
         $params = [
-            'vnp_TxnRef' => $order->order_number,
+            'vnp_TxnRef' => (string) $order->getKey(),
             'vnp_Amount' => 100000 * 100,
             'vnp_ResponseCode' => '00',
             'vnp_TransactionStatus' => '00',

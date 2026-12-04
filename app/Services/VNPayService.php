@@ -31,7 +31,7 @@ class VNPayService
             'vnp_TmnCode' => $cfg['tmn_code'],
             'vnp_Locale' => $cfg['locale'],
             'vnp_CurrCode' => $cfg['curr_code'],
-            'vnp_TxnRef' => $order->order_number,
+            'vnp_TxnRef' => (string) $order->getKey(),
             'vnp_OrderInfo' => $orderInfo,
             'vnp_OrderType' => $cfg['order_type'],
             'vnp_Amount' => $amount,
