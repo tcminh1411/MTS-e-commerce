@@ -3,56 +3,69 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sản phẩm đã có hàng</title>
 </head>
-<body
-    style="
-        font-family: Arial, Helvetica, sans-serif;
-        line-height: 1.5;
-        color: #333;
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
-    "
->
-    <h2 style="color: #4f46e5">Sản phẩm bạn quan tâm đã có hàng trở lại 🎉</h2>
+<body style="margin: 0; padding: 0; background-color: #f3f4f6; font-family: Arial, Helvetica, sans-serif; color: #1f2937;">
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#f3f4f6" style="width: 100%; border-collapse: collapse; background-color: #f3f4f6;">
+        <tr>
+            <td align="center" style="padding: 24px 12px;">
+                <table role="presentation" width="600" border="0" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="width: 100%; max-width: 600px; border-collapse: collapse; background-color: #ffffff;">
+                    <tr>
+                        <td align="center" bgcolor="#4f46e5" style="padding: 24px; background-color: #4f46e5;">
+                            <a href="{{ url('/') }}" style="color: #ffffff; font-size: 22px; font-weight: bold; text-decoration: none;">Minh Thái Shop</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 32px 24px;">
+                            <h1 style="margin: 0 0 20px; color: #4f46e5; font-size: 24px; line-height: 1.3;">Sản phẩm bạn quan tâm đã có hàng trở lại!</h1>
 
-    <p>Xin chào,</p>
+                            <p style="margin: 0 0 16px; font-size: 16px; line-height: 1.6;">Xin chào,</p>
 
-    <p>
-        Sản phẩm
-        <strong>{{ $variant->product?->name ?? 'N/A' }}</strong>
-        @if (! $variant->is_default)
-            (phân loại:
-            <strong
-                >{{ $variant->getAttribute('name') ?? $variant->sku }}</strong
-            >)
-        @endif
-        hiện đã <strong style="color: #16a34a">còn hàng</strong>.
-    </p>
+                            <p style="margin: 0 0 16px; font-size: 16px; line-height: 1.6;">
+                                Sản phẩm
+                                <strong>{{ $variant->product?->name ?? 'N/A' }}</strong>
+                                @if (! $variant->is_default)
+                                    (phân loại: <strong>{{ $variant->getAttribute('name') ?? $variant->sku }}</strong>)
+                                @endif
+                                hiện đã <strong style="color: #15803d;">còn hàng</strong>.
+                            </p>
 
-    <p>Số lượng hiện có: <strong>{{ $variant->stock }}</strong>.</p>
+                            <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="width: 100%; margin: 20px 0; border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #6b7280;">Mã SKU</td>
+                                    <td align="right" style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #1f2937;">{{ $variant->sku }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #6b7280;">Số lượng hiện có</td>
+                                    <td align="right" style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #1f2937;">{{ $variant->stock }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 0; font-size: 14px; color: #6b7280;">Giá bán</td>
+                                    <td align="right" style="padding: 8px 0; font-size: 16px; font-weight: bold; color: #1f2937;">{{ number_format((float) ($variant->sale_price ?? $variant->price), 0, ',', '.') }} ₫</td>
+                                </tr>
+                            </table>
 
-    <p style="margin: 24px 0">
-        <a
-            href="{{ url('/products/'.$variant->product?->slug) }}"
-            style="
-                display: inline-block;
-                padding: 10px 20px;
-                background: #4f46e5;
-                color: #fff;
-                text-decoration: none;
-                border-radius: 6px;
-            "
-        >
-            Xem sản phẩm
-        </a>
-    </p>
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin: 28px auto; border-collapse: collapse;">
+                                <tr>
+                                    <td align="center" bgcolor="#4f46e5" style="border-radius: 6px; background-color: #4f46e5;">
+                                        <a href="{{ url('/products/'.$variant->product?->slug) }}" style="display: inline-block; padding: 13px 24px; border: 1px solid #4f46e5; border-radius: 6px; color: #ffffff; font-size: 16px; font-weight: bold; text-decoration: none;">Xem sản phẩm</a>
+                                    </td>
+                                </tr>
+                            </table>
 
-    <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0" />
-
-    <p
-        style="font-size: 12px; color: #6b7280"
-    >Bạn nhận được email này vì đã đăng ký nhận thông báo khi sản phẩm có hàng.</p>
+                            <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #6b7280;">Bạn nhận được email này vì đã đăng ký nhận thông báo khi sản phẩm có hàng.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td align="center" bgcolor="#f9fafb" style="padding: 20px 24px; border-top: 1px solid #e5e7eb; background-color: #f9fafb;">
+                            <p style="margin: 0 0 8px; font-size: 14px; font-weight: bold; color: #374151;">Minh Thái Shop</p>
+                            <a href="{{ url('/') }}" style="font-size: 13px; color: #4f46e5; text-decoration: underline;">minhthai.shop</a>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
 </html>
