@@ -97,13 +97,17 @@ class Product extends Model
 
     public function getThumbnailAttribute(): ?string
     {
-        $images = $this->relationLoaded('images')
-            ? $this->images
-            : $this->images()->get();
+        if ($this->relationLoaded('primaryImage') && $this->primaryImage) {
+            return $this->primaryImage->url;
+        }
 
-        $img = $images->firstWhere('is_primary', true) ?? $images->first();
+        if ($this->relationLoaded('images')) {
+            $img = $this->images->firstWhere('is_primary', true) ?? $this->images->first();
 
-        return $img?->url;
+            return $img?->url;
+        }
+
+        return $this->primaryImage()->value('url');
     }
 
     public function variants()

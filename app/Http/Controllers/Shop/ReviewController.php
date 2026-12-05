@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Review;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /** Xử lý các yêu cầu liên quan đến đánh giá sản phẩm. */
 class ReviewController extends Controller
@@ -79,15 +80,17 @@ class ReviewController extends Controller
                 ->with('error', 'Bạn đã đánh giá sản phẩm này trong đơn rồi.');
         }
 
-        $review = Review::create([
-            'user_id' => Auth::id(),
-            'product_id' => $data['product_id'],
-            'order_id' => $order->id,
-            'rating' => $data['rating'],
-            'comment' => $data['comment'] ?? null,
-            'is_visible' => true,
-        ]);
-        $review->product?->recalculateRating();
+        DB::transaction(function () use ($order, $data): void {
+            $review = Review::create([
+                'user_id' => Auth::id(),
+                'product_id' => $data['product_id'],
+                'order_id' => $order->id,
+                'rating' => $data['rating'],
+                'comment' => $data['comment'] ?? null,
+                'is_visible' => true,
+            ]);
+            $review->product?->recalculateRating();
+        });
 
         return redirect()
             ->route('orders.show', $order)

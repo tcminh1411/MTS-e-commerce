@@ -15,7 +15,7 @@ class ChatbotController extends Controller
     {
         $data = $request->validate([
             'message' => ['required', 'string', 'max:1000'],
-            'history' => ['nullable', 'array'],
+            'history' => ['nullable', 'array', 'max:10'],
             'history.*.role' => ['nullable', 'string', 'in:user,assistant'],
             'history.*.content' => ['nullable', 'string', 'max:2000'],
         ]);

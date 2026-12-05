@@ -17,7 +17,11 @@ class ChatService
             throw new RuntimeException('Chưa cấu hình GROQ_API_KEY trong .env');
         }
 
-        $products = Product::where('status', 'active')->orderByDesc('sold_count')->get();
+        $products = Product::query()
+            ->where('status', 'active')
+            ->with('variants:id,product_id,stock')
+            ->orderByDesc('sold_count')
+            ->get();
         $total = $products->count();
 
         $saleProducts = $products->filter(fn ($p) => $p->sale_price && $p->sale_price < $p->price);
@@ -33,7 +37,7 @@ class ChatService
         )->implode("\n");
 
         $catalog = $products->map(fn ($p) => '- '.$p->name.' | Giá: '.number_format($p->sale_price ?? $p->price, 0, ',', '.')
-            .'đ | Tồn: '.$p->stock
+            .'đ | Tồn: '.$p->variants->sum('stock')
         )->implode("\n");
 
         $system = "Bạn là nhân viên tư vấn bán hàng của MTS (shop công nghệ).
@@ -75,8 +79,8 @@ SỐ SẢN PHẨM ĐANG GIẢM GIÁ: {$saleCount}
 
         $response = Http::timeout(30)->withHeaders([
             'Authorization' => 'Bearer '.$apiKey,
-        ])->post('https://api.groq.com/openai/v1/chat/completions', [
-            'model' => 'openai/gpt-oss-120b',
+        ])->post((string) config('services.groq.endpoint'), [
+            'model' => (string) config('services.groq.model'),
             'messages' => $messages,
             'temperature' => 0.3,
             'max_tokens' => 600,

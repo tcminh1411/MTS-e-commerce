@@ -26,6 +26,35 @@ class ImportReceiptControllerTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
+    public function test_tax_rate_null_is_preserved_for_non_taxable_import_lines(): void
+    {
+        $creator = $this->userWithRole('staff');
+        $supplier = Supplier::create(['name' => 'Test supplier']);
+        $warehouse = Warehouse::create([
+            'name' => 'Test warehouse',
+            'code' => 'WH-TAX',
+            'is_active' => true,
+        ]);
+        $variant = $this->makeVariant();
+
+        $response = $this->actingAs($creator)->post(route('admin.import_receipts.store'), [
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'details' => [
+                [
+                    'product_variant_id' => $variant->id,
+                    'quantity' => 2,
+                    'unit_cost' => 1000,
+                    'tax_rate' => null,
+                ],
+            ],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $detail = ImportReceiptDetail::query()->firstOrFail();
+        $this->assertNull($detail->tax_rate);
+    }
+
     public function test_creating_receipt_notifies_admin_with_receipt_link(): void
     {
         $creator = $this->userWithRole('staff');

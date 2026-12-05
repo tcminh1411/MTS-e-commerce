@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\SupplierRequest;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 
@@ -40,9 +41,9 @@ class SupplierController extends Controller
         return view('admin.suppliers.create', ['supplier' => null]);
     }
 
-    public function store(Request $request)
+    public function store(SupplierRequest $request)
     {
-        $data = $this->validatedData($request);
+        $data = $request->normalized();
 
         Supplier::create($data);
 
@@ -56,9 +57,9 @@ class SupplierController extends Controller
         return view('admin.suppliers.edit', compact('supplier'));
     }
 
-    public function update(Request $request, Supplier $supplier)
+    public function update(SupplierRequest $request, Supplier $supplier)
     {
-        $data = $this->validatedData($request, $supplier);
+        $data = $request->normalized();
 
         $supplier->update($data);
 
@@ -74,21 +75,5 @@ class SupplierController extends Controller
         return redirect()
             ->route('admin.suppliers.index')
             ->with('success', 'Xoá nhà cung cấp thành công.');
-    }
-
-    private function validatedData(Request $request, ?Supplier $supplier = null): array
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:200'],
-            'tax_code' => ['nullable', 'string', 'max:50'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:191'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
-
-        $validated['is_active'] = $request->boolean('is_active');
-
-        return $validated;
     }
 }
