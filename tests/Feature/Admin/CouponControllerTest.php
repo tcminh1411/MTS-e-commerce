@@ -68,6 +68,7 @@ class CouponControllerTest extends TestCase
             ->assertSee('condition_categories[]')
             ->assertSee('condition_brands[]')
             ->assertSee('condition_products[]')
+            ->assertSee('h-48', false)
             ->assertSee('Laptop')
             ->assertSee('Asus')
             ->assertSee('Laptop Asus');

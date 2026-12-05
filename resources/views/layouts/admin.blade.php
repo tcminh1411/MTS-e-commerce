@@ -18,7 +18,7 @@
 <body class="min-h-screen bg-gray-100 font-sans text-xs text-gray-900 antialiased sm:text-sm"
     x-data="{ mobileMenu: false }">
     <div class="flex min-h-screen">
-        <div         class="fixed right-2 top-1 z-[60] lg:right-4 lg:top-2" x-data="{
+        <div class="fixed right-2 top-1 z-[60] lg:left-[calc(50%+8rem)] lg:right-auto lg:top-2 lg:-translate-x-1/2" x-data="{
                 open: false,
                 closeTimer: null,
                 show() {
@@ -52,7 +52,7 @@
                 x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
                 x-transition:leave="transition ease-in duration-100"
                 x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 translate-y-1"
-                class="absolute right-0 top-full mt-2 max-h-96 w-96 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg bg-white text-gray-900 shadow-lg ring-1 ring-black/5"
+                class="absolute right-0 top-full mt-2 max-h-96 w-96 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg bg-white text-gray-900 shadow-lg ring-1 ring-black/5 lg:left-1/2 lg:right-auto lg:-translate-x-1/2"
                 style="display: none">
                 <div class="flex items-center justify-between border-b p-3">
                     <span class="font-semibold">Thông báo</span>
@@ -186,26 +186,27 @@
         {{-- MAIN --}}
         <div class="flex min-w-0 flex-1 flex-col lg:ml-64">
             <header
-                class="sticky top-0 z-40 flex h-12 items-center gap-3 border-b border-gray-200 bg-white/95 px-3 backdrop-blur sm:h-14 sm:px-6">
+                class="sticky top-0 z-40 flex h-12 items-center border-b border-gray-200 bg-white/95 px-3 backdrop-blur lg:hidden">
                 <button type="button" @click="mobileMenu = !mobileMenu" :aria-expanded="mobileMenu.toString()"
                     aria-label="Mở menu quản trị"
-                    class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 lg:hidden">
-                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                 </button>
-                <span class="font-semibold text-gray-800 text-base sm:text-xl">Admin</span>
             </header>
 
             <main class="min-w-0 flex-1 overflow-x-hidden p-3 font-sans text-xs text-gray-900 sm:p-6 sm:text-sm">
                 @if (session('success'))
-                <div class="mb-3 rounded-lg bg-green-100 p-3 text-xs text-green-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
+                <div
+                    class="mb-3 rounded-lg bg-green-100 p-3 text-xs text-green-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
                     {{ session('success') }}
                 </div>
                 @endif
                 @if (session('error'))
-                <div class="mb-3 rounded-lg bg-red-100 p-3 text-xs text-red-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
+                <div
+                    class="mb-3 rounded-lg bg-red-100 p-3 text-xs text-red-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
                     {{ session('error') }}
                 </div>
                 @endif
