@@ -10,7 +10,9 @@ class ImportReceiptRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $permission = $this->route('import_receipt') ? 'import-receipt.update' : 'import-receipt.create';
+
+        return $this->user()?->can($permission) ?? false;
     }
 
     public function rules(): array
@@ -69,9 +71,8 @@ class ImportReceiptRequest extends FormRequest
         if (isset($data['details'])) {
             foreach ($data['details'] as &$row) {
                 $row['discount_amount'] = (int) ($row['discount_amount'] ?? 0);
-                $row['tax_rate'] = array_key_exists('tax_rate', $row) && $row['tax_rate'] !== ''
-                    ? (int) $row['tax_rate']
-                    : null;
+                $hasTaxRate = isset($row['tax_rate']) && $row['tax_rate'] !== '';
+                $row['tax_rate'] = $hasTaxRate ? (int) $row['tax_rate'] : null;
             }
             unset($row);
         }
