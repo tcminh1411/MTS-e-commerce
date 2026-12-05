@@ -3,14 +3,19 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Shop\CheckoutRequest;
+use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingZone;
+use App\Services\AddressService;
 use App\Services\CartService;
+use App\Services\CouponService;
 use App\Services\OrderService;
 use App\Services\ProductVariantService;
 use App\Services\VNPayService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -77,17 +82,21 @@ class CheckoutController extends Controller
 
         // Chỉ zone active, chỉ rate active + khả dụng cho subtotal & weight hiện tại
         $zones = ShippingZone::active()
-            ->with(['rates' => fn ($q) => $q
-                ->where('is_active', true)
-                ->forSubtotal($subtotal)
-                ->forWeight($totalWeightGram)
-                ->orderBy('sort_order'),
+            ->with([
+                'rates' => fn ($q) => $q
+                    ->where('is_active', true)
+                    ->forSubtotal($subtotal)
+                    ->forWeight($totalWeightGram)
+                    ->orderBy('sort_order'),
             ])
             ->get();
 
         $user = Auth::user();
 
-        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'user'));
+        $addresses = Auth::check() ? Auth::user()->addresses : collect();
+        $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
+
+        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'user', 'addresses', 'defaultAddress'));
     }
 
     public function buyNow(Request $request, ProductVariantService $productVariantService): RedirectResponse
@@ -116,7 +125,8 @@ class CheckoutController extends Controller
         if ($product->product_type === 'simple') {
             $variant = $productVariantService->ensureDefaultForSimpleProduct($product);
 
-            if ($variant->status !== 'active'
+            if (
+                $variant->status !== 'active'
                 || ($variantId !== null && (int) $variantId !== $variant->id)
             ) {
                 throw ValidationException::withMessages([
@@ -165,28 +175,60 @@ class CheckoutController extends Controller
         return redirect()->route('checkout.index');
     }
 
-    public function place(Request $request): RedirectResponse
+    public function checkCoupon(Request $request, CouponService $couponService): JsonResponse
     {
         $data = $request->validate([
-            'recipient_name' => ['required', 'string', 'max:255'],
-            'recipient_phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{8,20}$/'],
-            'recipient_email' => ['nullable', 'email', 'max:255'],
-            'shipping_address' => ['required', 'string', 'max:500'],
-            'shipping_rate_id' => ['required', 'integer', Rule::exists('shipping_rates', 'id')->where('is_active', true)],
-            'payment_method' => ['required', Rule::in(['cod', 'vnpay'])],
-            'note' => ['nullable', 'string', 'max:500'],
-            'coupon_code' => ['nullable', 'string', 'max:50'],
+            'coupon_code' => ['required', 'string', 'max:50'],
         ], [
-            'recipient_name.required' => 'Vui lòng nhập tên người nhận.',
-            'recipient_phone.required' => 'Vui lòng nhập số điện thoại.',
-            'recipient_phone.regex' => 'Số điện thoại không hợp lệ.',
-            'shipping_address.required' => 'Vui lòng nhập địa chỉ giao hàng.',
-            'shipping_rate_id.required' => 'Vui lòng chọn phương thức vận chuyển.',
-            'shipping_rate_id.exists' => 'Phương thức vận chuyển không hợp lệ.',
-            'payment_method.required' => 'Vui lòng chọn phương thức thanh toán.',
-            'payment_method.in' => 'Phương thức thanh toán không hỗ trợ.',
+            'coupon_code.required' => 'Vui lòng nhập mã giảm giá.',
             'coupon_code.max' => 'Mã giảm giá tối đa 50 ký tự.',
         ]);
+
+        $isBuyNow = session()->has(self::BUY_NOW_SESSION_KEY);
+        $buyNowItem = $isBuyNow
+            ? $this->resolveBuyNowItem(session(self::BUY_NOW_SESSION_KEY))
+            : null;
+
+        if ($isBuyNow) {
+            if (! $buyNowItem) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Thông tin mua ngay không còn hợp lệ.',
+                    'discount' => 0,
+                ], 422);
+            }
+
+            $cart = new Cart;
+            $cart->setRelation('items', collect([$buyNowItem]));
+        } else {
+            $cart = $this->cartService->current();
+            $cart->loadMissing(['items.product', 'items.variant']);
+            if ($cart->items->isEmpty()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Giỏ hàng đang trống.',
+                    'discount' => 0,
+                ], 422);
+            }
+        }
+
+        $result = $couponService->apply(
+            $data['coupon_code'],
+            $cart,
+            Auth::user(),
+        );
+
+        return response()->json([
+            'ok' => $result['ok'],
+            'message' => $result['message'],
+            'discount' => $result['discount'] ?? 0,
+            'coupon_code' => $result['coupon']->code ?? null,
+        ], $result['ok'] ? 200 : 422);
+    }
+
+    public function place(CheckoutRequest $request, AddressService $addressService): RedirectResponse
+    {
+        $data = $request->validated();
 
         // Nếu user đã login nhưng bỏ trống email, fallback về email user
         if (Auth::check() && empty($data['recipient_email'])) {
@@ -205,12 +247,28 @@ class CheckoutController extends Controller
         }
 
         try {
+            if (Auth::check() && $request->boolean('save_new_address') && ! empty($data['shipping_address'])) {
+                $addressService->saveFromCheckout(Auth::user(), $data, $request->only([
+                    'new_label',
+                    'new_address_line',
+                    'new_ward',
+                    'new_district',
+                    'new_province',
+                ]));
+            }
+
             $order = $this->orderService->placeOrder($data, $buyNowItem);
         } catch (RuntimeException $e) {
             return back()
                 ->withInput()
                 ->with('error', $e->getMessage());
         }
+
+        notifyAdmins(
+            'Đơn hàng mới',
+            'Đơn #'.$order->id.' vừa được tạo',
+            route('admin.orders.show', $order),
+        );
 
         // Guest: lưu order id vào session để xem lại
         if (! Auth::check()) {

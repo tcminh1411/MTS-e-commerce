@@ -3,6 +3,7 @@
 namespace Tests\Feature\Shop;
 
 use App\Models\Attribute;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -280,6 +281,9 @@ class ProductControllerTest extends TestCase
             ->assertOk()
             ->assertSee('Mua ngay')
             ->assertSee('selectedVariantId: null', false)
+            ->assertSee("purchaseIntent = 'cart'", false)
+            ->assertSee("purchaseIntent = 'buy-now'", false)
+            ->assertSee('x-bind:action="purchaseIntent === \'cart\' ? cartAction : buyNowAction"', false)
             ->assertSee('Quick view product')
             ->assertSee('Blue')
             ->assertSee('Red')
@@ -288,6 +292,46 @@ class ProductControllerTest extends TestCase
             ->assertSee('Đã bán 42')
             ->assertSee(asset('storage/Logo.png'))
             ->assertSee(asset('storage/Favicon.png'));
+    }
+
+    public function test_product_listing_search_includes_products_in_nested_selected_categories(): void
+    {
+        $category = Category::create([
+            'name' => 'Electronics',
+            'slug' => 'electronics',
+        ]);
+        $childCategory = Category::create([
+            'name' => 'Phones',
+            'slug' => 'phones',
+            'parent_id' => $category->id,
+        ]);
+        $grandchildCategory = Category::create([
+            'name' => 'Android phones',
+            'slug' => 'android-phones',
+            'parent_id' => $childCategory->id,
+        ]);
+        $unrelatedCategory = Category::create([
+            'name' => 'Accessories',
+            'slug' => 'accessories',
+        ]);
+        Product::create([
+            'name' => 'Searchable Android phone',
+            'slug' => 'searchable-android-phone',
+            'category_id' => $grandchildCategory->id,
+            'status' => 'active',
+        ]);
+        Product::create([
+            'name' => 'Searchable accessory',
+            'slug' => 'searchable-accessory',
+            'category_id' => $unrelatedCategory->id,
+            'status' => 'active',
+        ]);
+
+        $this->get(route('products.index', ['q' => 'Searchable', 'category' => $category->slug]))
+            ->assertOk()
+            ->assertSee('<option value="'.$category->slug.'" selected>', false)
+            ->assertSee('Searchable Android phone')
+            ->assertDontSee('Searchable accessory');
     }
 
     public function test_product_listing_goes_directly_to_checkout_for_a_single_in_stock_variant(): void
@@ -311,8 +355,10 @@ class ProductControllerTest extends TestCase
         $this->get(route('products.index'))
             ->assertOk()
             ->assertSee('Blue')
+            ->assertSee('action="'.route('cart.store').'"', false)
+            ->assertSee('action="'.route('checkout.buy-now').'"', false)
             ->assertSee('name="variant_id" value="'.$variant->id.'"', false)
-            ->assertDontSee("open-modal', 'buy-now-modal-{$product->id}'", false);
+            ->assertDontSee('open-modal', false);
     }
 
     public function test_product_listing_disables_buy_now_for_a_single_out_of_stock_variant(): void
@@ -338,6 +384,7 @@ class ProductControllerTest extends TestCase
             ->assertSee($product->name)
             ->assertSee('Hết hàng')
             ->assertSee('type="button" disabled', false)
+            ->assertDontSee('aria-label="Thêm nhanh vào giỏ"', false)
             ->assertDontSee('name="variant_id" value="'.$variant->id.'"', false);
     }
 

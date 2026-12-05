@@ -40,32 +40,41 @@ class InventoryController extends Controller
         return view('admin.inventories.index', compact('inventories', 'warehouses', 'warehouseId', 'keyword'));
     }
 
-    public function create(Request $request)
+    public function create()
     {
-        $warehouses = Warehouse::where('is_active', true)->orderBy('id')->get();
+        $stockMap = Inventory::select('product_variant_id', 'warehouse_id', 'quantity')
+            ->get()
+            ->groupBy('product_variant_id')
+            ->map(function ($rows) {
+                $map = [];
+                foreach ($rows as $r) {
+                    $map[$r->warehouse_id] = (int) $r->quantity;
+                }
 
-        $productsData = Product::with(['variants' => function ($q) {
-            $q->where('status', 'active')->orderBy('id');
-        }])->whereHas('variants')->orderBy('name')->get();
+                return $map;
+            })
+            ->toArray();
 
-        // Ép kiểu mảng chuẩn chỉnh để JavaScript đọc không lỗi
-        $products = $productsData->map(function ($product) {
+        $products = Product::with('variants')->orderBy('id', 'desc')->get()->map(function ($p) use ($stockMap) {
             return [
-                'id' => (string) $product->id,
-                'name' => $product->name,
-                'variants' => $product->variants->map(function ($variant) {
+                'id' => $p->id,
+                'name' => $p->name,
+                'variants' => $p->variants->map(function ($v) use ($stockMap) {
                     return [
-                        'id' => (string) $variant->id,
-                        'name' => $variant->name,
-                        'sku' => $variant->sku,
+                        'id' => $v->id,
+                        'name' => $v->name,
+                        'sku' => $v->sku,
+                        'stocks' => $stockMap[$v->id] ?? [],
                     ];
-                })->values()->toArray(),
+                }),
             ];
-        })->values()->toArray();
+        });
 
-        $selectedWarehouseId = $request->input('warehouse_id');
-
-        return view('admin.inventories.create', compact('warehouses', 'products', 'selectedWarehouseId'));
+        return view('admin.inventories.create', [
+            'products' => $products,
+            'warehouses' => Warehouse::all(),
+            'selectedWarehouseId' => old('warehouse_id'),
+        ]);
     }
 
     public function store(Request $request, InventoryService $inventoryService)

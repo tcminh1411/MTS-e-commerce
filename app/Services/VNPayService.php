@@ -31,13 +31,14 @@ class VNPayService
             'vnp_TmnCode' => $cfg['tmn_code'],
             'vnp_Locale' => $cfg['locale'],
             'vnp_CurrCode' => $cfg['curr_code'],
-            'vnp_TxnRef' => $order->order_number,
+            'vnp_TxnRef' => (string) $order->getKey(),
             'vnp_OrderInfo' => $orderInfo,
             'vnp_OrderType' => $cfg['order_type'],
             'vnp_Amount' => $amount,
             'vnp_ReturnUrl' => $cfg['return_url'],
             'vnp_IpAddr' => $ipAddr,
             'vnp_CreateDate' => $now->format('YmdHis'),
+            'vnp_ExpireDate' => $now->copy()->addMinutes(15)->format('YmdHis'),
         ];
 
         // Sắp xếp key theo alphabet — VNPay bắt buộc

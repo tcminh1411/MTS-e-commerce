@@ -1,32 +1,24 @@
 {{-- Mẫu giao diện chỉnh sửa trang tĩnh trong trang quản trị. --}}
 @extends ('layouts.admin')
 
-@section ('title', 'Sửa trang')
-@section ('page_title', 'Sửa trang tĩnh')
+@section ('title', 'Chỉnh sửa trang')
+@section ('page_title', 'Chỉnh sửa trang tĩnh')
 
 @section ('content')
-    <div class="max-w-4xl">
-        <div class="mb-4 flex items-center justify-between">
-            <a
-                href="{{ route('admin.pages.index') }}"
-                class="text-sm text-indigo-600 hover:underline"
-            >
-                ← Danh sách trang
-            </a>
+<x-admin.form-page title="Chỉnh sửa trang tĩnh" :back-url="route('admin.pages.index')">
+    <x-slot:actions>
             <a
                 href="{{ route('page.show', $page) }}"
                 target="_blank"
-                class="text-sm text-gray-600 hover:underline"
+                class="inline-flex items-center gap-1 rounded-lg sm:rounded-xl border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 hover:bg-gray-50 text-xs sm:text-sm min-h-10 w-full justify-center sm:w-auto"
             >
-                Xem trên storefront ↗
+                <span>Xem trên storefront</span>
+                <x-icons.arrow direction="external" />
             </a>
-        </div>
-
-        <div class="bg-white rounded-lg shadow p-6">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">
-                Sửa: <span class="text-indigo-600">{{ $page->title }}</span>
-            </h2>
-            @include ('admin.pages._form')
-        </div>
+    </x-slot:actions>
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
+        <h2 class="mb-3 sm:mb-4 font-semibold text-gray-800 text-base sm:text-xl">{{ $page->title }}</h2>
+        @include ('admin.pages._form')
     </div>
+</x-admin.form-page>
 @endsection

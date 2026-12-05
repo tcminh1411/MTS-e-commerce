@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\PageRequest;
 use App\Models\Page;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /** Xử lý các yêu cầu liên quan đến trang tĩnh. */
 class PageController extends Controller
@@ -36,9 +36,9 @@ class PageController extends Controller
         return view('admin.pages.create', ['page' => new Page]);
     }
 
-    public function store(Request $request)
+    public function store(PageRequest $request)
     {
-        $data = $this->validateData($request);
+        $data = $request->normalized();
 
         if (empty($data['slug'])) {
             $data['slug'] = Page::slugify($data['title']);
@@ -58,9 +58,9 @@ class PageController extends Controller
         return view('admin.pages.edit', compact('page'));
     }
 
-    public function update(Request $request, Page $page)
+    public function update(PageRequest $request, Page $page)
     {
-        $data = $this->validateData($request, $page->id);
+        $data = $request->normalized();
 
         if (empty($data['slug'])) {
             $data['slug'] = Page::slugify($data['title'], $page->id);
@@ -83,35 +83,5 @@ class PageController extends Controller
         return redirect()
             ->route('admin.pages.index')
             ->with('success', 'Đã xoá trang "'.$title.'".');
-    }
-
-    /**
-     * Validate dùng chung cho store + update.
-     * $ignoreId: bỏ qua khi unique check slug (tránh tự so chính mình khi edit).
-     */
-    private function validateData(Request $request, ?int $ignoreId = null): array
-    {
-        $data = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'slug' => [
-                'nullable', 'string', 'max:255', 'regex:/^[a-z0-9\-]+$/',
-                Rule::unique('pages', 'slug')->ignore($ignoreId),
-            ],
-            'body' => ['required', 'string', 'max:100000'],
-            'meta_title' => ['nullable', 'string', 'max:255'],
-            'meta_description' => ['nullable', 'string', 'max:500'],
-            'is_active' => ['nullable', 'boolean'],
-            'show_in_footer' => ['nullable', 'boolean'],
-            'footer_sort' => ['nullable', 'integer', 'min:0', 'max:9999'],
-        ], [
-            'slug.regex' => 'Slug chỉ được chứa chữ thường, số và dấu gạch ngang.',
-            'slug.unique' => 'Slug này đã được dùng cho trang khác.',
-        ]);
-
-        $data['is_active'] = $request->boolean('is_active');
-        $data['show_in_footer'] = $request->boolean('show_in_footer');
-        $data['footer_sort'] = (int) $request->input('footer_sort', 0);
-
-        return $data;
     }
 }

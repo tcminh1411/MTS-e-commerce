@@ -25,14 +25,31 @@ class InventoryControllerTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
-    public function test_staff_cannot_access_inventory(): void
+    public function test_staff_can_access_inventory(): void
     {
         $staff = User::factory()->create();
         $staff->assignRole('staff');
 
         $this->actingAs($staff)
             ->get(route('admin.inventories.index'))
-            ->assertForbidden();
+            ->assertOk();
+    }
+
+    public function test_warehouse_can_view_and_adjust_inventory(): void
+    {
+        $warehouseUser = User::factory()->create();
+        $warehouseUser->assignRole('warehouse');
+
+        $this->actingAs($warehouseUser)
+            ->get(route('admin.inventories.index'))
+            ->assertOk();
+
+        $this->get(route('admin.inventories.create'))
+            ->assertOk();
+
+        $this->post(route('admin.inventories.store'), [])
+            ->assertRedirect()
+            ->assertSessionHasErrors();
     }
 
     public function test_index_renders(): void
@@ -42,6 +59,17 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.inventories.index'))
             ->assertOk();
+    }
+
+    public function test_inventory_quantity_input_is_enabled_for_selected_variants(): void
+    {
+        $admin = $this->admin();
+        $this->setupInventory(qty: 0);
+
+        $this->actingAs($admin)
+            ->get(route('admin.inventories.create'))
+            ->assertOk()
+            ->assertSee(':disabled="!selectedVariantIds.includes(String(variant.id))"', false);
     }
 
     public function test_deleted_product_is_hidden_from_inventory_and_stock_entry_options(): void

@@ -4,19 +4,12 @@
 @section ('page_title', 'Thêm thuộc tính')
 
 @section ('content')
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold">Thêm thuộc tính</h1>
-        <p class="text-sm text-gray-500">
-            <a href="{{ route('admin.attributes.index') }}" class="text-indigo-600 hover:underline">
-                ← Quay lại danh sách
-            </a>
-        </p>
-    </div>
-
-    <div class="max-w-3xl rounded-xl bg-white p-6 shadow-sm">
+<x-admin.form-page title="Thêm thuộc tính" :back-url="route('admin.attributes.index')">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         <form method="POST" action="{{ route('admin.attributes.store') }}">
             @csrf
             @include ('admin.attributes._form')
         </form>
     </div>
+</x-admin.form-page>
 @endsection

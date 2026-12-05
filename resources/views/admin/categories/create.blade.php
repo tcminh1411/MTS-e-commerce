@@ -4,16 +4,8 @@
 @section ('page_title', 'Thêm danh mục')
 
 @section ('content')
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold">Thêm danh mục</h1>
-        <p class="text-sm text-gray-500">
-            <a href="{{ route('admin.categories.index') }}" class="text-indigo-600 hover:underline">
-                ← Quay lại danh sách
-            </a>
-        </p>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-3xl">
+<x-admin.form-page title="Thêm danh mục" :back-url="route('admin.categories.index')">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         <form
             method="POST"
             action="{{ route('admin.categories.store') }}"
@@ -23,4 +15,5 @@
             @include ('admin.categories._form')
         </form>
     </div>
+</x-admin.form-page>
 @endsection

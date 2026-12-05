@@ -43,9 +43,10 @@
     <div class="mt-6 pt-5 border-t text-center text-sm text-muted">
         <a
             href="{{ route('login') }}"
-            class="text-ink font-semibold hover:text-sage transition"
+            class="inline-flex items-center gap-1 text-ink font-semibold hover:text-sage transition"
         >
-            ← Quay lại đăng nhập
+            <x-icons.arrow direction="left" />
+            <span>Quay lại đăng nhập</span>
         </a>
     </div>
 </x-guest-layout>

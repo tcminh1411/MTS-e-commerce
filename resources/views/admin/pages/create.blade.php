@@ -5,18 +5,9 @@
 @section ('page_title', 'Thêm trang tĩnh')
 
 @section ('content')
-    <div class="max-w-4xl">
-        <div class="mb-6">
-            <h1 class="text-2xl font-bold">Thêm trang tĩnh</h1>
-            <p class="text-sm text-gray-500">
-                <a href="{{ route('admin.pages.index') }}" class="text-indigo-600 hover:underline">
-                    ← Quay lại danh sách
-                </a>
-            </p>
-        </div>
-
-        <div class="bg-white rounded-lg shadow p-6">
-            @include ('admin.pages._form')
-        </div>
+<x-admin.form-page title="Thêm trang tĩnh" :back-url="route('admin.pages.index')">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
+        @include ('admin.pages._form')
     </div>
+</x-admin.form-page>
 @endsection

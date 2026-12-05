@@ -14,9 +14,7 @@
         </nav>
 
         <header class="mb-6 pb-4 border-b">
-            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">
-                {{ $page->title }}
-            </h1>
+            <x-shop.section-title :title="$page->title" level="h1" class="mb-0" />
             <p class="text-xs text-gray-400 mt-1">
                 Cập nhật: {{ $page->updated_at->format('d/m/Y') }}
             </p>
@@ -31,9 +29,10 @@
         <div class="mt-10 pt-4 border-t">
             <a
                 href="{{ route('home') }}"
-                class="text-sm text-indigo-600 hover:underline"
+                class="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline"
             >
-                ← Về trang chủ
+                <x-icons.arrow direction="left" />
+                <span>Về trang chủ</span>
             </a>
         </div>
     </article>

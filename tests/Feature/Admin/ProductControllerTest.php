@@ -6,9 +6,11 @@ use App\Models\Attribute;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Notifications\AdminActivityNotification;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -25,6 +27,8 @@ class ProductControllerTest extends TestCase
     public function test_admin_creating_simple_product_also_creates_default_variant(): void
     {
         $admin = $this->admin();
+        $notificationRecipient = $this->admin();
+        Notification::fake();
 
         $this->actingAs($admin)
             ->post(route('admin.products.store'), [
@@ -32,6 +36,7 @@ class ProductControllerTest extends TestCase
                 'sku' => 'SIMPLE-001',
                 'price' => 120000,
                 'sale_price' => 110000,
+                'cost_price' => 30000.75,
                 'status' => 'active',
             ])
             ->assertRedirect(route('admin.products.index'))
@@ -45,7 +50,216 @@ class ProductControllerTest extends TestCase
         $this->assertSame('SIMPLE-001', $variant->sku);
         $this->assertSame(120000.0, (float) $variant->price);
         $this->assertSame(110000.0, (float) $variant->sale_price);
+        $this->assertSame(30000.75, (float) $product->cost_price);
+        $this->assertSame(30000.75, (float) $variant->cost_price);
         $this->assertTrue($variant->is_default);
+
+        Notification::assertSentTo(
+            $notificationRecipient,
+            AdminActivityNotification::class,
+            fn (AdminActivityNotification $notification): bool => $notification->title === 'Sản phẩm mới'
+                && $notification->message === 'Sản phẩm Simple product vừa được thêm'
+                && $notification->url === route('admin.products.index'),
+        );
+    }
+
+    public function test_updating_simple_product_preserves_its_attribute_less_default_variant_and_stock(): void
+    {
+        $admin = $this->admin();
+        $product = $this->makeProduct();
+        $product->update(['product_type' => 'simple']);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => $product->sku,
+            'name' => 'Mặc định',
+            'price' => 100000,
+            'is_default' => true,
+            'stock' => 7,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.products.update', $product), [
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'price' => 110000,
+                'status' => 'active',
+                'variants' => [
+                    [
+                        'id' => $variant->id,
+                        'name' => 'Mặc định',
+                        'sku' => $variant->sku,
+                        'price' => 110000,
+                        'cost_price' => 12500.75,
+                        'status' => 'active',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHasNoErrors();
+
+        $variant->refresh();
+        $this->assertModelExists($variant);
+        $this->assertSame(7, $variant->stock);
+        $this->assertTrue($variant->is_default);
+        $this->assertSame(12500.75, (float) $variant->cost_price);
+        $this->assertSame('simple', $product->fresh()->product_type);
+    }
+
+    public function test_admin_saves_cost_price_for_new_product_variants(): void
+    {
+        $admin = $this->admin();
+        $attribute = Attribute::create([
+            'name' => 'Color',
+            'slug' => 'color',
+            'type' => 'select',
+        ]);
+        $value = $attribute->values()->create(['value' => 'Blue', 'slug' => 'blue']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Product with variant cost',
+                'sku' => 'VARIANT-COST-PRODUCT',
+                'price' => 120000,
+                'cost_price' => 30000.25,
+                'status' => 'active',
+                'attribute_ids' => [$attribute->id],
+                'variation_attribute_ids' => [$attribute->id],
+                'variants' => [
+                    [
+                        'sku' => 'VARIANT-COST-BLUE',
+                        'name' => 'Blue',
+                        'price' => 120000,
+                        'cost_price' => 35000.75,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$value->id],
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHasNoErrors();
+
+        $variant = ProductVariant::where('sku', 'VARIANT-COST-BLUE')->firstOrFail();
+        $this->assertSame(35000.75, (float) $variant->cost_price);
+    }
+
+    public function test_admin_rejects_fractional_prices_for_products_and_variants(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Fractional prices product',
+                'sku' => 'FRACTIONAL-PRICES',
+                'price' => 120000.5,
+                'sale_price' => 110000.25,
+                'cost_price' => 35000.75,
+                'status' => 'active',
+                'variants' => [
+                    [
+                        'sku' => 'FRACTIONAL-PRICES-VARIANT',
+                        'name' => 'Default',
+                        'price' => 120000.5,
+                        'sale_price' => 110000.25,
+                        'cost_price' => 35000.75,
+                        'status' => 'active',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors([
+                'price',
+                'sale_price',
+                'variants.0.price',
+                'variants.0.sale_price',
+            ]);
+
+        $this->assertDatabaseMissing('products', ['sku' => 'FRACTIONAL-PRICES']);
+    }
+
+    public function test_admin_variant_endpoint_rejects_fractional_prices(): void
+    {
+        $admin = $this->admin();
+        $product = $this->makeProduct();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.variants.store', $product), [
+                'name' => 'Fractional variant',
+                'sku' => 'FRACTIONAL-VARIANT',
+                'price' => 120000.5,
+                'sale_price' => 110000.25,
+                'status' => 'active',
+            ])
+            ->assertSessionHasErrors(['price', 'sale_price']);
+
+        $this->assertDatabaseMissing('product_variants', ['sku' => 'FRACTIONAL-VARIANT']);
+    }
+
+    public function test_product_edit_form_displays_selling_prices_as_whole_dong(): void
+    {
+        $admin = $this->admin();
+        $product = Product::create([
+            'name' => 'Whole dong prices',
+            'sku' => 'WHOLE-DONG-PRICES',
+            'slug' => 'whole-dong-prices',
+            'price' => 120000,
+            'sale_price' => 110000,
+            'cost_price' => 35000.75,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'WHOLE-DONG-PRICES-VARIANT',
+            'name' => 'Default',
+            'price' => 120000,
+            'sale_price' => 110000,
+            'cost_price' => 35000.75,
+            'is_default' => true,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertSee('value="120000"', false)
+            ->assertSee('value="110000"', false)
+            ->assertViewHas('existingVariants', fn (array $variants): bool => $variants[0]['id'] === $variant->id
+                && $variants[0]['price'] === 120000
+                && $variants[0]['sale_price'] === 110000
+                && $variants[0]['cost_price'] === '35000.75');
+    }
+
+    public function test_admin_cannot_save_a_negative_variant_cost_price(): void
+    {
+        $admin = $this->admin();
+        $attribute = Attribute::create([
+            'name' => 'Color',
+            'slug' => 'negative-cost-color',
+            'type' => 'select',
+        ]);
+        $value = $attribute->values()->create(['value' => 'Blue', 'slug' => 'negative-cost-blue']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Product with invalid variant cost',
+                'sku' => 'INVALID-VARIANT-COST',
+                'price' => 120000,
+                'status' => 'active',
+                'attribute_ids' => [$attribute->id],
+                'variation_attribute_ids' => [$attribute->id],
+                'variants' => [
+                    [
+                        'sku' => 'INVALID-VARIANT-COST-BLUE',
+                        'name' => 'Blue',
+                        'price' => 120000,
+                        'cost_price' => -1,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$value->id],
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('variants.0.cost_price');
+
+        $this->assertDatabaseMissing('products', ['sku' => 'INVALID-VARIANT-COST']);
     }
 
     public function test_admin_can_assign_attributes_to_a_product(): void
@@ -75,6 +289,7 @@ class ProductControllerTest extends TestCase
             'attribute_id' => $attribute->id,
             'is_variation' => true,
         ]);
+        $this->assertSame('variable', $product->product_type);
     }
 
     public function test_edit_product_form_displays_assigned_attribute_values_for_variant_forms(): void
@@ -237,6 +452,53 @@ class ProductControllerTest extends TestCase
         $this->assertSame(90000.0, (float) $variant->price);
     }
 
+    public function test_backfill_command_repairs_variable_product_without_variation_attributes(): void
+    {
+        $product = Product::create([
+            'name' => 'Legacy product without options',
+            'sku' => 'LEGACY-NO-OPTIONS',
+            'slug' => 'legacy-product-without-options',
+            'product_type' => 'variable',
+            'price' => 90000,
+            'status' => 'active',
+        ]);
+
+        $this->artisan('products:ensure-simple-variants')
+            ->assertSuccessful();
+
+        $variant = $product->variants()->where('is_default', true)->firstOrFail();
+        $this->assertSame('simple', $product->fresh()->product_type);
+        $this->assertSame('Mặc định', $variant->name);
+        $this->assertSame(90000.0, (float) $variant->price);
+    }
+
+    public function test_backfill_command_marks_existing_attribute_less_variant_as_default(): void
+    {
+        $product = Product::create([
+            'name' => 'Legacy product with one optionless variant',
+            'sku' => 'LEGACY-OPTIONLESS-VARIANT',
+            'slug' => 'legacy-product-with-optionless-variant',
+            'product_type' => 'variable',
+            'price' => 90000,
+            'status' => 'active',
+        ]);
+        $variant = $product->variants()->create([
+            'sku' => 'LEGACY-OPTIONLESS-SKU',
+            'name' => 'Base',
+            'price' => 90000,
+            'is_default' => false,
+            'status' => 'active',
+        ]);
+
+        $this->artisan('products:ensure-simple-variants')
+            ->assertSuccessful();
+
+        $variant->refresh();
+        $this->assertSame('simple', $product->fresh()->product_type);
+        $this->assertTrue($variant->is_default);
+        $this->assertSame(1, $product->variants()->count());
+    }
+
     public function test_adding_variant_changes_product_type_to_variable(): void
     {
         $admin = $this->admin();
@@ -267,6 +529,27 @@ class ProductControllerTest extends TestCase
             'sku' => 'IMAGE-RED',
             'name' => 'Red',
         ]);
+    }
+
+    public function test_first_variant_created_without_attributes_is_default(): void
+    {
+        $admin = $this->admin();
+        $product = $this->makeProduct();
+        $product->variants()->delete();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.variants.store', $product), [
+                'name' => 'Mặc định',
+                'sku' => 'ATTRIBUTE-LESS-DEFAULT',
+                'price' => 120000,
+                'status' => 'active',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $variant = $product->variants()->where('sku', 'ATTRIBUTE-LESS-DEFAULT')->firstOrFail();
+        $this->assertTrue($variant->is_default);
+        $this->assertCount(0, $variant->attributeValues);
     }
 
     public function test_admin_can_create_variant_and_auto_generate_its_name_from_selected_attributes(): void

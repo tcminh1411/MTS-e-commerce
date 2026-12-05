@@ -29,7 +29,8 @@ class ProductVariantController extends Controller
 
                 $data['product_id'] = $product->id;
                 $data['sku'] = $data['sku'] ?: 'V-'.strtoupper(Str::random(8));
-                $data['is_default'] = $request->boolean('is_default');
+                $data['is_default'] = $request->boolean('is_default')
+                    || ! $product->variants()->where('is_default', true)->exists();
                 $data['sort_order'] = (int) $product->variants()->max('sort_order') + 1;
                 $data['image_url'] = $imageUrl = $this->resolveImage($request);
                 unset($data['attribute_values']);
@@ -160,8 +161,8 @@ class ProductVariantController extends Controller
             'name' => ['nullable', 'string', 'max:200'],
             'auto_name' => ['nullable', 'boolean'],
             'sku' => ['nullable', 'string', 'max:64', $skuRule],
-            'price' => ['required', 'numeric', 'min:0'],
-            'sale_price' => ['nullable', 'numeric', 'min:0', 'lte:price'],
+            'price' => ['required', 'integer', 'min:0'],
+            'sale_price' => ['nullable', 'integer', 'min:0', 'lte:price'],
             'is_default' => ['nullable', 'boolean'],
             'status' => ['required', 'in:active,inactive'],
             'image_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

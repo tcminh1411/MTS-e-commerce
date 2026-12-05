@@ -4,19 +4,12 @@
 @section ('page_title', 'Thêm kho')
 
 @section ('content')
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold">Thêm kho</h1>
-        <p class="text-sm text-gray-500">
-            <a href="{{ route('admin.warehouses.index') }}" class="text-indigo-600 hover:underline">
-                ← Quay lại danh sách
-            </a>
-        </p>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-3xl">
+<x-admin.form-page title="Thêm kho" :back-url="route('admin.warehouses.index')">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         <form method="POST" action="{{ route('admin.warehouses.store') }}">
             @csrf
             @include ('admin.warehouses._form')
         </form>
     </div>
+</x-admin.form-page>
 @endsection

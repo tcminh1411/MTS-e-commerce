@@ -11,13 +11,84 @@ use App\Models\ProductVariant;
 use App\Models\ShippingRate;
 use App\Models\ShippingZone;
 use App\Models\User;
+use App\Notifications\AdminActivityNotification;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CheckoutControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_successful_checkout_notifies_admins_about_the_new_order(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $user = User::factory()->create();
+        $product = Product::create([
+            'name' => 'Checkout product',
+            'slug' => 'checkout-product',
+            'price' => 2500,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'CHECKOUT-PRODUCT-001',
+            'name' => 'Default',
+            'is_default' => true,
+            'stock' => 5,
+            'status' => 'active',
+        ]);
+        Cart::create([
+            'user_id' => $user->id,
+            'currency' => 'VND',
+        ])->items()->create([
+            'product_id' => $product->id,
+            'variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 2500,
+        ]);
+        $zone = ShippingZone::create([
+            'name' => 'Checkout zone',
+            'code' => 'CHECKOUT',
+            'is_active' => true,
+        ]);
+        $rate = ShippingRate::create([
+            'zone_id' => $zone->id,
+            'name' => 'Standard',
+            'fee' => 0,
+            'is_active' => true,
+        ]);
+        Notification::fake();
+
+        $this->actingAs($user)
+            ->post(route('checkout.place'), [
+                'recipient_name' => 'Test customer',
+                'recipient_phone' => '0900000000',
+                'shipping_address' => 'Test address',
+                'shipping_rate_id' => $rate->id,
+                'payment_method' => 'cod',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'user_id' => $user->id,
+        ]);
+        Notification::assertSentTo(
+            $admin,
+            AdminActivityNotification::class,
+            fn (AdminActivityNotification $notification): bool => $notification->title === 'Đơn hàng mới'
+                && $notification->message === 'Đơn #'.$order->id.' vừa được tạo'
+                && $notification->url === route('admin.orders.show', $order)
+                && $notification->actor === $user->full_name,
+        );
+    }
 
     public function test_buy_now_checks_out_session_item_and_preserves_cart(): void
     {
@@ -557,6 +628,70 @@ class CheckoutControllerTest extends TestCase
             ->assertSessionHas('error', 'Sản phẩm trong giỏ chưa có biến thể để kiểm tra tồn kho. Vui lòng xóa và thêm lại sản phẩm.');
 
         $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_checkout_coupon_check_returns_discount_and_renders_button(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::create([
+            'name' => 'Coupon check product',
+            'slug' => 'coupon-check-product',
+            'price' => 9000,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'COUPON-CHECK',
+            'name' => 'Default',
+            'is_default' => true,
+            'stock' => 5,
+            'status' => 'active',
+        ]);
+        $cart = Cart::create([
+            'user_id' => $user->id,
+            'currency' => 'VND',
+        ]);
+        $cart->items()->create([
+            'product_id' => $product->id,
+            'variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 9000,
+        ]);
+        Coupon::create([
+            'code' => 'SAVE500',
+            'name' => 'Save 500',
+            'type' => 'fixed',
+            'value' => 500,
+            'min_order_amount' => 0,
+            'used_count' => 0,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('checkout.check-coupon'), [
+                'coupon_code' => 'SAVE500',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'discount' => 500,
+                'coupon_code' => 'SAVE500',
+            ]);
+
+        $this->actingAs($user)
+            ->get(route('checkout.index'))
+            ->assertOk()
+            ->assertSee('id="check-coupon-button"', false);
+
+        $this->actingAs($user)
+            ->postJson(route('checkout.check-coupon'), [
+                'coupon_code' => 'INVALID',
+            ])
+            ->assertUnprocessable()
+            ->assertJson([
+                'ok' => false,
+                'discount' => 0,
+            ]);
     }
 
     public function test_order_numbers_increment_sequentially_for_same_day(): void

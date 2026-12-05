@@ -4,16 +4,8 @@
 @section ('page_title', 'Thêm thương hiệu')
 
 @section ('content')
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold">Thêm thương hiệu</h1>
-        <p class="text-sm text-gray-500">
-            <a href="{{ route('admin.brands.index') }}" class="text-indigo-600 hover:underline">
-                ← Quay lại danh sách
-            </a>
-        </p>
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm p-6 max-w-3xl">
+<x-admin.form-page title="Thêm thương hiệu" :back-url="route('admin.brands.index')">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         <form
             method="POST"
             action="{{ route('admin.brands.store') }}"
@@ -23,4 +15,5 @@
             @include ('admin.brands._form')
         </form>
     </div>
+</x-admin.form-page>
 @endsection

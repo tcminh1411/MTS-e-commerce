@@ -28,15 +28,29 @@ class ProductController extends Controller
             $q->where(fn ($x) => $x->where('name', 'like', "%{$kw}%")
                 ->orWhere('sku', 'like', "%{$kw}%"));
         }
+
         if ($cat = request('category_id')) {
-            $q->where('category_id', $cat);
+            // Lấy cả danh mục con, để chọn cha vẫn thấy hàng của con
+            $categoryIds = Category::query()
+                ->where('id', $cat)
+                ->orWhere('parent_id', $cat)
+                ->pluck('id')
+                ->toArray();
+
+            // Nếu cây có nhiều hơn 2 cấp thì dùng đệ quy này thay cho 2 dòng trên:
+            // $categoryIds = Category::treeForSelect() ... // xem ghi chú bên dưới
+
+            $q->whereIn('category_id', $categoryIds);
         }
+
         if ($st = request('status')) {
             $q->where('status', $st);
         }
 
         $products = $q->latest('id')->paginate(15)->withQueryString();
-        $categories = Category::orderBy('name')->get(['id', 'name']);
+
+        // CHỖ QUAN TRỌNG: Đổi dòng này
+        $categories = Category::treeForSelect();
 
         return view('admin.products.index', compact('products', 'categories'));
     }
@@ -44,7 +58,7 @@ class ProductController extends Controller
     public function create(): View
     {
         return view('admin.products.create', [
-            'product' => new Product(['status' => 'draft', 'price' => 0, 'product_type' => 'variable']),
+            'product' => new Product(['status' => 'draft', 'price' => 0, 'product_type' => 'simple']),
             'categories' => Category::orderBy('name')->get(),
             'brands' => Brand::orderBy('name')->get(),
             'attributes' => Attribute::with('values')->orderBy('sort_order')->orderBy('name')->get(),
@@ -59,20 +73,35 @@ class ProductController extends Controller
     ): RedirectResponse {
         $product = DB::transaction(function () use ($request, $productVariantService) {
             $data = $this->prepareData($request);
+
+            // Form có thể gửi tên thuộc tính dù chưa chọn giá trị tạo biến thể.
+            if (empty($request->input('variants', []))) {
+                $request->merge(['variation_attribute_ids' => []]);
+                $data['product_type'] = 'simple';
+            }
+
             $product = Product::create($data);
             $this->syncAttributes($product, $request);
-
-            // Xử lý ma trận biến thể
             $this->syncVariants($product, $request);
 
             if ($product->product_type === 'simple') {
                 $productVariantService->ensureDefaultForSimpleProduct($product);
+            } elseif (! $product->variants()->exists()) {
+                throw ValidationException::withMessages([
+                    'variants' => 'Chưa tạo được biến thể. Vui lòng kiểm tra giá trị thuộc tính và SKU.',
+                ]);
             }
 
             $this->handleImages($product, $request);
 
             return $product;
         });
+
+        notifyAdmins(
+            'Sản phẩm mới',
+            'Sản phẩm '.$product->name.' vừa được thêm',
+            route('admin.products.index'),
+        );
 
         return redirect()->route('admin.products.index')
             ->with('success', "Đã thêm sản phẩm #{$product->id}.");
@@ -92,8 +121,9 @@ class ProductController extends Controller
                 'id' => $variant->id,
                 'sku' => $variant->sku,
                 'name' => $variant->name,
-                'price' => $variant->price,
-                'sale_price' => $variant->sale_price,
+                'price' => (int) $variant->price,
+                'sale_price' => $variant->sale_price === null ? null : (int) $variant->sale_price,
+                'cost_price' => $variant->cost_price,
                 'stock' => $variant->stock,
                 'status' => $variant->status,
                 'attribute_value_ids' => $variant->attributeValues->pluck('id')->toArray(),
@@ -120,21 +150,52 @@ class ProductController extends Controller
         ProductVariantService $productVariantService
     ): RedirectResponse {
         DB::transaction(function () use ($request, $product, $productVariantService) {
-            $product->update($this->prepareData($request, $product));
+            $product = Product::query()
+                ->lockForUpdate()
+                ->findOrFail($product->id);
+
+            $data = $this->prepareData($request, $product);
+            $hasSubmittedVariants = ! empty($request->input('variants', []));
+
+            if (! $hasSubmittedVariants) {
+                // Tránh xóa ma trận và làm mất liên kết kho khi form gửi rỗng.
+                $hasConfiguredVariants = $product->variants()
+                    ->whereHas('attributeValues')
+                    ->exists();
+
+                if ($hasConfiguredVariants || $product->variants()->count() > 1) {
+                    throw ValidationException::withMessages([
+                        'variants' => 'Sản phẩm đang có biến thể. Vui lòng kiểm tra lại danh sách biến thể trước khi lưu.',
+                    ]);
+                }
+
+                $request->merge(['variation_attribute_ids' => []]);
+                $data['product_type'] = 'simple';
+            }
+
+            $product->update($data);
             $this->syncAttributes($product, $request);
 
-            // Xử lý ma trận biến thể (Cập nhật / Thêm mới / Xóa mềm)
-            $this->syncVariants($product, $request);
+            if ($hasSubmittedVariants) {
+                $this->syncVariants($product, $request);
+            }
 
             if ($product->product_type === 'simple') {
                 $productVariantService->ensureDefaultForSimpleProduct($product);
+            } elseif (! $product->variants()->exists()) {
+                throw ValidationException::withMessages([
+                    'variants' => 'Chưa tạo được biến thể. Vui lòng kiểm tra giá trị thuộc tính và SKU.',
+                ]);
             }
 
             if ($ids = $request->input('remove_images', [])) {
-                $toDelete = ProductImage::where('product_id', $product->id)->whereIn('id', $ids)->get();
-                foreach ($toDelete as $img) {
-                    $this->deleteLocalImage($img);
-                    $img->delete();
+                $images = ProductImage::where('product_id', $product->id)
+                    ->whereIn('id', $ids)
+                    ->get();
+
+                foreach ($images as $image) {
+                    $this->deleteLocalImage($image);
+                    $image->delete();
                 }
             }
 
@@ -171,9 +232,10 @@ class ProductController extends Controller
             $data['variants'], // Xóa mảng variants khỏi data chính
         );
 
-        if (! isset($data['product_type'])) {
-            $data['product_type'] = $product?->product_type ?? 'variable';
-        }
+        $data['product_type'] = ! empty($request->input('variation_attribute_ids'))
+            || ($product?->variants()->count() ?? 0) > 1
+            ? 'variable'
+            : 'simple';
 
         if (empty($data['slug'])) {
             $base = Str::slug($data['name']);
@@ -248,10 +310,15 @@ class ProductController extends Controller
     {
         $submittedVariants = $request->input('variants', []);
         $submittedVariantIds = [];
+        $hasVariationAttributes = $product->productAttributes()
+            ->where('is_variation', true)
+            ->exists();
 
         // 1. Duyệt qua các biến thể từ Form gửi lên
         foreach ($submittedVariants as $vData) {
-            if (empty($vData['sku']) || empty($vData['attribute_value_ids'])) {
+            $attributeValueIds = $vData['attribute_value_ids'] ?? [];
+
+            if (empty($vData['sku']) || ($hasVariationAttributes && empty($attributeValueIds))) {
                 continue; // Bỏ qua nếu dữ liệu không hợp lệ
             }
 
@@ -259,16 +326,20 @@ class ProductController extends Controller
             if (! empty($vData['id'])) {
                 $variant = $product->variants()->withTrashed()->find($vData['id']);
                 if ($variant) {
-                    $variant->update([
+                    $variantData = [
                         'sku' => $vData['sku'],
                         'name' => $vData['name'] ?? '',
                         'price' => $vData['price'] ?? 0,
                         'sale_price' => $vData['sale_price'] ?? null,
                         'status' => $vData['status'] ?? 'active',
                         'deleted_at' => null, // Khôi phục nếu lỡ bị xóa mềm
-                    ]);
+                    ];
+                    if (array_key_exists('cost_price', $vData)) {
+                        $variantData['cost_price'] = $vData['cost_price'];
+                    }
+                    $variant->update($variantData);
                     $submittedVariantIds[] = $variant->id;
-                    $variant->attributeValues()->sync($vData['attribute_value_ids']);
+                    $variant->attributeValues()->sync($attributeValueIds);
                 }
             }
             // Nếu không có ID -> Tạo biến thể mới
@@ -278,11 +349,14 @@ class ProductController extends Controller
                     'name' => $vData['name'] ?? '',
                     'price' => $vData['price'] ?? 0,
                     'sale_price' => $vData['sale_price'] ?? null,
+                    'cost_price' => array_key_exists('cost_price', $vData)
+                        ? $vData['cost_price']
+                        : $product->cost_price,
                     'status' => $vData['status'] ?? 'active',
                     'is_default' => false,
                 ]);
                 $submittedVariantIds[] = $variant->id;
-                $variant->attributeValues()->sync($vData['attribute_value_ids']);
+                $variant->attributeValues()->sync($attributeValueIds);
             }
         }
 

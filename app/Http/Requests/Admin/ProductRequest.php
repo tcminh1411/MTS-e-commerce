@@ -10,7 +10,9 @@ class ProductRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $permission = $this->isMethod('POST') ? 'product.create' : 'product.update';
+
+        return $this->user()?->can($permission) ?? false;
     }
 
     public function rules(): array
@@ -27,10 +29,14 @@ class ProductRequest extends FormRequest
             'attribute_ids.*' => ['integer', 'distinct', 'exists:attributes,id'],
             'variation_attribute_ids' => ['nullable', 'array'],
             'variation_attribute_ids.*' => ['integer', 'distinct', 'exists:attributes,id'],
+            'variants' => ['nullable', 'array'],
+            'variants.*.price' => ['nullable', 'integer', 'min:0'],
+            'variants.*.sale_price' => ['nullable', 'integer', 'min:0'],
+            'variants.*.cost_price' => ['nullable', 'numeric', 'min:0'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'sale_price' => ['nullable', 'numeric', 'min:0', 'lte:price'],
+            'price' => ['required', 'integer', 'min:0'],
+            'sale_price' => ['nullable', 'integer', 'min:0', 'lte:price'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'weight_gram' => ['nullable', 'integer', 'min:0'],
             'length_cm' => ['nullable', 'numeric', 'min:0'],
