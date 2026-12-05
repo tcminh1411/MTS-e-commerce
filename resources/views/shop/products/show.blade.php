@@ -183,7 +183,7 @@ selectVariant(id) {
 
         <p class="text-sm text-gray-700 mb-5">{{ $product->short_description }}</p>
 
-        <div class="mb-5 flex flex-col gap-3 lg:flex-row">
+        <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end">
             <form method="POST" action="{{ route('cart.store') }}" class="flex w-full flex-col gap-2 lg:flex-1 lg:flex-row lg:flex-wrap">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}" />
@@ -257,17 +257,17 @@ selectVariant(id) {
             ->where('product_id', $product->id)
             ->exists();
             @endphp
-            <form method="POST" action="{{ route('wishlist.toggle', $product) }}" class="w-full lg:w-auto">
+            <form method="POST" action="{{ route('wishlist.toggle', $product) }}" class="flex w-full lg:w-10 lg:items-end">
                 @csrf
-                <x-shop.button type="submit" variant="secondary" size="lg"
+                <x-shop.button type="submit" variant="secondary" size="icon"
                     title="{{ $inWishlist ? 'Xoá khỏi yêu thích' : 'Thêm vào yêu thích' }}"
-                    class="w-full lg:w-auto {{ $inWishlist ? 'text-red-500 border-red-300 bg-red-50' : '' }}">
+                    class="h-10 w-full lg:w-10 {{ $inWishlist ? 'text-red-500 border-red-300 bg-red-50' : '' }}">
                     {{ $inWishlist ? '♥' : '♡' }}
                 </x-shop.button>
             </form>
             @else
             <x-shop.button href="{{ route('login') }}" variant="secondary" size="lg"
-                title="Đăng nhập để yêu thích">♡</x-shop.button>
+                title="Đăng nhập để yêu thích" class="h-10 w-full lg:w-10 p-0">♡</x-shop.button>
             @endauth
         </div>
 

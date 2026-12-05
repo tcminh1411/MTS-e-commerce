@@ -211,13 +211,20 @@
                 {{-- Ô nhập mã giảm giá --}}
                 <div class="mb-4">
                     <label for="coupon_code" class="block text-sm font-medium mb-1">Mã giảm giá (nếu có)</label>
-                    <input type="text" name="coupon_code" id="coupon_code" value="{{ old('coupon_code') }}"
-                        placeholder="VD: SALE10" maxlength="50" autocomplete="off"
-                        class="w-full border rounded px-3 py-2 uppercase focus:outline-none focus:ring focus:border-indigo-500" />
+                    <div class="flex gap-2">
+                        <input type="text" name="coupon_code" id="coupon_code" value="{{ old('coupon_code') }}"
+                            placeholder="VD: SALE10" maxlength="50" autocomplete="off"
+                            class="min-w-0 flex-1 border rounded px-3 py-2 uppercase focus:outline-none focus:ring focus:border-indigo-500" />
+                        <x-shop.button type="button" id="check-coupon-button" variant="secondary" size="md">
+                            Kiểm tra
+                        </x-shop.button>
+                    </div>
                     @error ('coupon_code')
                     <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
                     @enderror
-                    <p class="text-xs text-gray-500 mt-1">Mã sẽ được áp dụng khi bạn bấm "Đặt hàng".</p>
+                    <p id="coupon-result" class="text-xs text-gray-500 mt-1" aria-live="polite">
+                        Mã sẽ được áp dụng lại khi bạn bấm "Đặt hàng".
+                    </p>
                 </div>
 
                 <div class="space-y-2 text-sm">
@@ -228,6 +235,10 @@
                     <div class="flex justify-between">
                         <span>Phí vận chuyển</span>
                         <x-shop.price id="shipping-display" class="font-normal">0 ₫</x-shop.price>
+                    </div>
+                    <div id="discount-row" class="hidden flex justify-between text-red-600">
+                        <span>Giảm giá</span>
+                        <x-shop.price id="discount-display" tone="sale" class="font-normal">0 ₫</x-shop.price>
                     </div>
                     <hr />
                     <div class="flex justify-between text-lg font-bold">
@@ -261,6 +272,12 @@
         const rateItems = document.querySelectorAll('.rate-item');
         const shipDisplay = document.getElementById('shipping-display');
         const totalDisplay = document.getElementById('total-display');
+        const couponInput = document.getElementById('coupon_code');
+        const couponButton = document.getElementById('check-coupon-button');
+        const couponResult = document.getElementById('coupon-result');
+        const discountRow = document.getElementById('discount-row');
+        const discountDisplay = document.getElementById('discount-display');
+        let couponDiscount = 0;
 
         function formatVnd(n) {
             return n.toLocaleString('vi-VN') + ' ₫';
@@ -290,8 +307,64 @@
                 parseInt(checked.closest('.rate-item').dataset.fee, 10) :
                 0;
             shipDisplay.textContent = formatVnd(fee);
-            totalDisplay.textContent = formatVnd(subtotal + fee);
+            totalDisplay.textContent = formatVnd(Math.max(0, subtotal - couponDiscount + fee));
+            discountRow?.classList.toggle('hidden', couponDiscount <= 0);
+            if (discountDisplay) {
+                discountDisplay.textContent = formatVnd(-couponDiscount);
+            }
         }
+
+        couponInput?.addEventListener('input', () => {
+            couponDiscount = 0;
+            couponResult.textContent = 'Mã chưa được kiểm tra.';
+            couponResult.className = 'text-xs text-gray-500 mt-1';
+            updateTotals();
+        });
+
+        couponButton?.addEventListener('click', async () => {
+            const code = couponInput?.value.trim();
+            if (!code) {
+                couponDiscount = 0;
+                couponResult.textContent = 'Vui lòng nhập mã giảm giá.';
+                couponResult.className = 'text-xs text-red-600 mt-1';
+                updateTotals();
+                couponInput?.focus();
+                return;
+            }
+
+            couponButton.disabled = true;
+            couponButton.textContent = 'Đang kiểm tra...';
+            couponResult.textContent = 'Đang kiểm tra mã...';
+            couponResult.className = 'text-xs text-gray-500 mt-1';
+
+            try {
+                const response = await fetch(@json(route('checkout.check-coupon')), {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': @json(csrf_token()),
+                    },
+                    body: JSON.stringify({ coupon_code: code }),
+                });
+                const payload = await response.json();
+
+                couponDiscount = payload.ok ? parseInt(payload.discount, 10) || 0 : 0;
+                couponResult.textContent = payload.message;
+                couponResult.className = payload.ok
+                    ? 'text-xs text-green-600 mt-1'
+                    : 'text-xs text-red-600 mt-1';
+                updateTotals();
+            } catch (error) {
+                couponDiscount = 0;
+                couponResult.textContent = 'Không thể kiểm tra mã lúc này. Vui lòng thử lại.';
+                couponResult.className = 'text-xs text-red-600 mt-1';
+                updateTotals();
+            } finally {
+                couponButton.disabled = false;
+                couponButton.textContent = 'Kiểm tra';
+            }
+        });
 
         if (zoneSelect) {
             zoneSelect.addEventListener('change', () => {

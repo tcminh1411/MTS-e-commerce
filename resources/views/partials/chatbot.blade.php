@@ -145,6 +145,7 @@
     /* Tin nhắn */
     .mts-body {
         flex: 1;
+        min-height: 0;
         overflow-y: auto;
         padding: 16px;
         background: #f6f7f6;
@@ -299,6 +300,10 @@
     /* Ô nhập */
     .mts-foot {
         padding: 12px;
+        flex-shrink: 0;
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
         border-top: 1px solid #eef0ee;
         background: #fff;
     }
@@ -398,11 +403,26 @@
         }
         .mts-panel {
             position: fixed;
-            inset: 0;
+            left: 0;
+            right: 0;
+            top: var(--mts-vh-top, 0px);
+            bottom: auto;
             width: 100%;
-            height: 100dvh;
+            height: var(--mts-vh-height, 100dvh);
             max-height: none;
             border-radius: 0;
+            overflow: hidden;
+        }
+        .mts-foot {
+            padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+            min-height: 72px;
+        }
+        .mts-send {
+            width: 44px;
+            height: 44px;
+        }
+        .mts-inputwrap {
+            align-items: flex-end;
         }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -535,6 +555,7 @@
     <button
         class="mts-fab"
         @click="toggle()"
+        x-show="!open"
         :aria-label="open ? 'Đóng chat' : 'Mở chat'"
         :aria-expanded="open"
     >
@@ -570,6 +591,12 @@
             ],
 
             init() {
+                this.syncViewport();
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', () => this.syncViewport());
+                    window.visualViewport.addEventListener('scroll', () => this.syncViewport());
+                }
+
                 try {
                     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
                     if (Array.isArray(saved) && saved.length) {
@@ -580,11 +607,27 @@
                 if (!this.messages.length) this.push('assistant', WELCOME);
                 this.$watch('open', (v) => {
                     if (v) {
+                        document.body.style.overflow = 'hidden';
                         this.unread = 0;
-                        this.focusInput();
+                        this.syncViewport();
+                        if (!window.matchMedia('(pointer: coarse)').matches) {
+                            this.focusInput();
+                        }
                         this.scrollToBottom(true);
+                    } else {
+                        document.body.style.overflow = '';
                     }
                 });
+            },
+
+            syncViewport() {
+                if (!this.$el) return;
+
+                const viewport = window.visualViewport;
+                if (!viewport) return;
+
+                this.$el.style.setProperty('--mts-vh-top', `${viewport.offsetTop}px`);
+                this.$el.style.setProperty('--mts-vh-height', `${viewport.height}px`);
             },
 
             toggle() {
@@ -724,7 +767,9 @@
                 let s = String(text ?? '')
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;');
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
                 s = s
                     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
                     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
