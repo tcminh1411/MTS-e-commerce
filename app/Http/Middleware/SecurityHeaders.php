@@ -9,10 +9,6 @@ use Symfony\Component\HttpFoundation\Response;
 /** Áp dụng xử lý header bảo mật cho request. */
 class SecurityHeaders
 {
-    /**
-     * Thêm security headers vào mọi response.
-     * Không dùng CSP vì project có Chart.js CDN + picsum.photos + inline script init chart.
-     */
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
@@ -21,6 +17,22 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+
+        if ($request->isSecure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+
+        $csp = implode('; ', [
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net",
+            "style-src 'self' 'unsafe-inline' https://fonts.bunny.net",
+            "img-src 'self' data: https: blob:",
+            "font-src 'self' https://fonts.bunny.net",
+            "connect-src 'self' https://api.groq.com",
+            "base-uri 'self'",
+            "object-src 'none'",
+        ]);
+        $response->headers->set('Content-Security-Policy', $csp);
 
         return $response;
     }
