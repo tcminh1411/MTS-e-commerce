@@ -5,11 +5,11 @@
 @section ('page_title', 'Quản lý trang tĩnh')
 
 @section ('content')
-<div class="space-y-4">
+<div class="space-y-3 sm:space-y-6">
     {{-- Header + nút thêm --}}
-    <div class="flex items-center justify-between">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h2 class="text-2xl font-semibold text-gray-800">
+            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
                 Danh sách trang tĩnh
                 <span class="text-gray-500">({{ $pages->total() }})</span>
             </h2>
@@ -18,15 +18,15 @@
     </div>
 
     {{-- Filter --}}
-    <form method="GET" class="bg-white rounded-lg shadow p-4 flex flex-wrap items-end gap-3">
-        <div class="flex-1 min-w-[220px]">
-            <label class="block text-xs font-medium text-gray-600 mb-1">Tìm kiếm</label>
-            <input type="text" name="q" value="{{ request('q') }}" placeholder="Tiêu đề hoặc slug..."
-                class="w-full rounded border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
+    <form method="GET" class="bg-white rounded-lg sm:rounded-xl shadow p-3 sm:p-4 flex items-end gap-2 sm:gap-3 flex-col md:flex-row md:flex-wrap">
+        <div class="flex-1 md:min-w-[220px] w-full">
+            <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
+            <x-admin.input type="text" name="q" value="{{ request('q') }}" placeholder="Tiêu đề hoặc slug..."
+                class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
         </div>
         <div>
-            <label class="block text-xs font-medium text-gray-600 mb-1">Trạng thái</label>
-            <select name="status" class="rounded border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+            <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Trạng thái</x-admin.label>
+            <x-admin.select name="status" class="rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                 <option value="">Tất cả</option>
                 <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>
                     Đang hiển thị
@@ -34,23 +34,23 @@
                 <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>
                     Đang ẩn
                 </option>
-            </select>
+            </x-admin.select>
         </div>
-        <button type="submit" class="px-4 py-2 rounded bg-gray-800 text-white text-sm hover:bg-gray-900">
+        <button type="submit" class="px-4 py-2 rounded-lg sm:rounded-xl bg-gray-800 text-white hover:bg-gray-900 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
             Lọc
         </button>
         @if (request()->hasAny(['q', 'status']))
         <a href="{{ route('admin.pages.index') }}"
-            class="px-4 py-2 rounded border border-gray-300 text-sm text-gray-700 hover:bg-gray-50">
+            class="px-4 py-2 rounded-lg sm:rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm inline-flex min-h-10 w-full items-center justify-center sm:w-auto">
             Xoá lọc
         </a>
         @endif
     </form>
 
     {{-- Table --}}
-    <div class="bg-white rounded-lg shadow overflow-hidden">
-        <table class="min-w-full text-sm">
-            <thead class="bg-gray-50 text-gray-600 text-xs uppercase">
+    <div class="overflow-visible bg-transparent">
+        <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
+            <thead class="hidden md:table-header-group bg-gray-50 text-gray-600 uppercase text-xs sm:text-sm">
                 <tr>
                     <th class="px-4 py-3 text-left">ID</th>
                     <th class="px-4 py-3 text-left">Tiêu đề</th>
@@ -61,74 +61,72 @@
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-100">
+            <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 divide-gray-100 md:table-row-group">
                 @forelse ($pages as $page)
-                <tr class="hover:bg-gray-50">
-                    <td class="px-4 py-3 text-gray-500">
+                <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-500"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">ID</span>
                         #{{ $page->id }}
                     </td>
-                    <td class="px-4 py-3 font-medium text-gray-800">
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-medium text-gray-800"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tiêu đề</span>
                         {{ $page->title }}
                     </td>
-                    <td class="px-4 py-3 font-mono text-xs text-gray-600">
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-gray-600 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Slug</span>
                         /page/{{ $page->slug }}
                     </td>
-                    <td class="px-4 py-3 text-center">
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         @if ($page->is_active)
-                        <span class="inline-block px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs">
+                        <x-admin.badge class="bg-green-100 text-green-700">
                             Hiển thị
-                        </span>
+                        </x-admin.badge>
                         @else
-                        <span class="inline-block px-2 py-0.5 rounded-full bg-gray-200 text-gray-600 text-xs">
+                        <x-admin.badge class="bg-gray-200 text-gray-600">
                             Đang ẩn
-                        </span>
+                        </x-admin.badge>
                         @endif
                     </td>
-                    <td class="px-4 py-3 text-center">
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Footer</span>
                         @if ($page->show_in_footer)
-                        <span class="inline-block px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs">
+                        <x-admin.badge class="bg-indigo-100 text-indigo-700">
                             Footer #{{ $page->footer_sort }}
-                        </span>
+                        </x-admin.badge>
                         @else
-                        <span class="text-xs text-gray-300">-</span>
+                        <span class="text-gray-300 text-xs sm:text-sm">-</span>
                         @endif
                     </td>
-                    <td class="px-4 py-3 text-xs text-gray-500">
+                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-500 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Cập nhật</span>
                         {{ $page->updated_at->format('d/m/Y H:i') }}
                     </td>
-                    <td class="px-4 py-3 text-right">
+                    <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
                         <div class="inline-flex items-center gap-2">
-                            <a href="{{ route('page.show', $page) }}" target="_blank"
-                                class="text-xs text-gray-600 hover:underline">
-                                Xem
-                            </a>
-                            <x-admin.edit-link :href="route('admin.pages.edit', $page)" />
+                            <x-admin.action-button :href="route('page.show', $page)" target="_blank" label="Xem"
+                                icon="view" icon-only />
+                            <x-admin.edit-link :href="route('admin.pages.edit', $page)" icon-only />
                             <form method="POST" action="{{ route('admin.pages.destroy', $page) }}"
                                 onsubmit="return confirm('Xoá trang &quot;{{ $page->title }}&quot;?');" class="inline">
                                 @csrf
                                 @method ('DELETE')
-                                <x-admin.delete-button />
+                                <x-admin.delete-button icon-only />
                             </form>
                         </div>
-                    </td>
+                    </div></td>
                 </tr>
                 @empty
-                <tr>
-                    <td colspan="7" class="px-4 py-10 text-center text-gray-500 text-sm">
+                <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
+                    <td colspan="7" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-500 text-xs sm:text-sm">
                         Chưa có trang nào.
-                        <a href="{{ route('admin.pages.create') }}" class="text-indigo-600 hover:underline">
-                            Thêm trang đầu tiên
-                        </a>
+                        <div class="mt-2">
+                            <x-admin.create-button :href="route('admin.pages.create')" label="Thêm trang đầu tiên" />
+                        </div>
                     </td>
                 </tr>
                 @endforelse
             </tbody>
-        </table>
+        </x-admin.table>
     </div>
 
     {{-- Pagination --}}
     @if ($pages->hasPages())
-    <div>{{ $pages->links() }}</div>
+    <div><div class="max-w-full overflow-x-auto">{{ $pages->links() }}</div></div>
     @endif
 </div>
 @endsection

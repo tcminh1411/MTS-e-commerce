@@ -7,6 +7,7 @@ use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Order;
 use App\Models\User;
+use RuntimeException;
 
 /** Xử lý nghiệp vụ mã giảm giá dùng chung. */
 class CouponService
@@ -95,7 +96,27 @@ class CouponService
      */
     public function recordUsage(Coupon $coupon, Order $order, ?User $user = null): void
     {
-        $coupon->increment('used_count');
+        $lockedCoupon = Coupon::query()
+            ->whereKey($coupon->id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($lockedCoupon->usage_limit !== null && (int) $lockedCoupon->used_count >= (int) $lockedCoupon->usage_limit) {
+            throw new RuntimeException('Mã giảm giá đã hết lượt sử dụng.');
+        }
+
+        if ($user && $lockedCoupon->usage_limit_per_user !== null) {
+            $usedByUser = CouponUsage::query()
+                ->where('coupon_id', $lockedCoupon->id)
+                ->where('user_id', $user->id)
+                ->count();
+
+            if ($usedByUser >= (int) $lockedCoupon->usage_limit_per_user) {
+                throw new RuntimeException('Bạn đã sử dụng mã này quá số lần cho phép.');
+            }
+        }
+
+        $lockedCoupon->increment('used_count');
 
         CouponUsage::create([
             'coupon_id' => $coupon->id,

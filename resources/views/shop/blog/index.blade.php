@@ -6,31 +6,33 @@
 @section ('content')
     <div class="space-y-6">
         {{-- Header --}}
-        <header class="border-b pb-4">
-            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Blog</h1>
-            <p class="text-sm text-gray-500 mt-1">Tin công nghệ, đánh giá sản phẩm và hướng dẫn sử dụng.</p>
-        </header>
+        <x-shop.section-title
+            title="Blog"
+            description="Tin công nghệ, đánh giá sản phẩm và hướng dẫn sử dụng."
+            level="h1"
+            class="border-b pb-4"
+        />
 
         {{-- Filter --}}
         <div class="flex flex-wrap items-center gap-3">
-            <a
+            <x-shop.button
                 href="{{ route('blog.index') }}"
-                class="px-3 py-1.5 rounded-full text-sm border
-                {{ !request('category') ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}"
+                variant="{{ !request('category') ? 'primary' : 'secondary' }}"
+                size="sm"
             >
                 Tất cả
-            </a>
+            </x-shop.button>
             @foreach ($categories as $cat)
-                <a
+                <x-shop.button
                     href="{{ route('blog.index', ['category' => $cat->slug]) }}"
-                    class="px-3 py-1.5 rounded-full text-sm border
-                    {{ request('category') === $cat->slug ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}"
+                    variant="{{ request('category') === $cat->slug ? 'primary' : 'secondary' }}"
+                    size="sm"
                 >
                     {{ $cat->name }}
-                </a>
+                </x-shop.button>
             @endforeach
 
-            <form method="GET" class="ml-auto flex items-center gap-2">
+            <form method="GET" class="ml-auto flex w-full min-w-0 items-center gap-2 sm:w-auto">
                 @if (request('category'))
                     <input
                         type="hidden"
@@ -43,30 +45,23 @@
                     name="q"
                     value="{{ request('q') }}"
                     placeholder="Tìm bài viết..."
-                    class="rounded border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                    class="min-w-0 flex-1 rounded border-gray-300 py-2 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:flex-none"
                 />
-                <button
-                    type="submit"
-                    class="px-3 py-1.5 rounded bg-gray-800 text-white text-sm hover:bg-gray-900"
-                >
+                <x-shop.button type="submit" size="sm">
                     Tìm
-                </button>
+                </x-shop.button>
             </form>
         </div>
 
         {{-- Grid --}}
         @if ($posts->isEmpty())
-            <div class="bg-white rounded-lg shadow p-12 text-center">
-                <p class="text-gray-500">Không có bài viết nào.</p>
+            <x-shop.empty-state title="Không có bài viết nào.">
                 @if (request()->hasAny(['category', 'q']))
-                    <a
-                        href="{{ route('blog.index') }}"
-                        class="text-indigo-600 hover:underline text-sm mt-2 inline-block"
-                    >
+                    <x-shop.button href="{{ route('blog.index') }}" variant="ghost" size="sm">
                         Xoá bộ lọc
-                    </a>
+                    </x-shop.button>
                 @endif
-            </div>
+            </x-shop.empty-state>
         @else
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 @foreach ($posts as $post)

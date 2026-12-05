@@ -10,7 +10,9 @@ class CategoryRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $permission = $this->isMethod('POST') ? 'category.create' : 'category.update';
+
+        return $this->user()?->can($permission) ?? false;
     }
 
     public function rules(): array

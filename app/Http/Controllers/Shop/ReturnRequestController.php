@@ -60,7 +60,7 @@ class ReturnRequestController extends Controller
 
         ReturnRequest::create([
             'order_id' => $order->id,
-            'user_id' => Auth::id(),
+            'user_id' => Auth::id() ?: $order->user_id,
             'reason' => $data['reason'],
             'status' => 'pending',
             'requested_at' => now(),

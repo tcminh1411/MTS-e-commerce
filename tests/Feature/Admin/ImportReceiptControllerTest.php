@@ -26,6 +26,35 @@ class ImportReceiptControllerTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
+    public function test_tax_rate_null_is_preserved_for_non_taxable_import_lines(): void
+    {
+        $creator = $this->userWithRole('staff');
+        $supplier = Supplier::create(['name' => 'Test supplier']);
+        $warehouse = Warehouse::create([
+            'name' => 'Test warehouse',
+            'code' => 'WH-TAX',
+            'is_active' => true,
+        ]);
+        $variant = $this->makeVariant();
+
+        $response = $this->actingAs($creator)->post(route('admin.import_receipts.store'), [
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'details' => [
+                [
+                    'product_variant_id' => $variant->id,
+                    'quantity' => 2,
+                    'unit_cost' => 1000,
+                    'tax_rate' => null,
+                ],
+            ],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $detail = ImportReceiptDetail::query()->firstOrFail();
+        $this->assertNull($detail->tax_rate);
+    }
+
     public function test_creating_receipt_notifies_admin_with_receipt_link(): void
     {
         $creator = $this->userWithRole('staff');
@@ -217,6 +246,43 @@ class ImportReceiptControllerTest extends TestCase
                         $warehouse->id => 7,
                         $otherWarehouse->id => 12,
                     ]);
+    }
+
+    public function test_draft_receipts_have_edit_actions_on_details_and_list_pages(): void
+    {
+        $warehouseUser = $this->userWithRole('warehouse');
+        $supplier = Supplier::create(['name' => 'Test supplier']);
+        $warehouse = Warehouse::create([
+            'name' => 'Test warehouse',
+            'code' => 'WH-TEST',
+            'is_active' => true,
+        ]);
+        $draftReceipt = ImportReceipt::create([
+            'code' => 'PN-2026-TEST-DRAFT',
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'status' => ImportReceipt::STATUS_DRAFT,
+            'created_by' => $warehouseUser->id,
+        ]);
+        $completedReceipt = ImportReceipt::create([
+            'code' => 'PN-2026-TEST-COMPLETED',
+            'supplier_id' => $supplier->id,
+            'warehouse_id' => $warehouse->id,
+            'status' => ImportReceipt::STATUS_COMPLETED,
+            'created_by' => $warehouseUser->id,
+        ]);
+
+        $this->actingAs($warehouseUser)
+            ->get(route('admin.import_receipts.show', $draftReceipt))
+            ->assertOk()
+            ->assertSee(route('admin.import_receipts.edit', $draftReceipt), false)
+            ->assertSee('inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-indigo-50 px-3 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50', false)
+            ->assertSee('Sửa', false);
+
+        $this->get(route('admin.import_receipts.index'))
+            ->assertOk()
+            ->assertSee(route('admin.import_receipts.edit', $draftReceipt), false)
+            ->assertDontSee(route('admin.import_receipts.edit', $completedReceipt), false);
     }
 
     private function userWithRole(string $role): User

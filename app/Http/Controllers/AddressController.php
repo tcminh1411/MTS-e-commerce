@@ -57,11 +57,18 @@ class AddressController extends Controller
     public function destroy(Address $address)
     {
         abort_if($address->user_id !== Auth::id(), 403);
-        $wasDefault = $address->is_default;
-        $address->delete();
-        if ($wasDefault) {
-            Address::where('user_id', Auth::id())->latest()->first()?->update(['is_default' => true]);
-        }
+
+        DB::transaction(function () use ($address): void {
+            $wasDefault = (bool) $address->is_default;
+            $address->delete();
+
+            if ($wasDefault) {
+                Address::where('user_id', Auth::id())
+                    ->latest('id')
+                    ->first()
+                    ?->update(['is_default' => true]);
+            }
+        });
 
         return back()->with('status', 'Đã xóa địa chỉ.');
     }

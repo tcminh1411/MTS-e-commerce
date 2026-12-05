@@ -19,8 +19,8 @@ class AIService
 
         $response = Http::timeout(30)->withHeaders([
             'Authorization' => 'Bearer '.$apiKey,
-        ])->post('https://api.groq.com/openai/v1/chat/completions', [
-            'model' => 'openai/gpt-oss-120b',
+        ])->post((string) config('services.groq.endpoint'), [
+            'model' => (string) config('services.groq.model'),
             'messages' => [['role' => 'user', 'content' => $prompt]],
             'max_tokens' => 500,
         ]);

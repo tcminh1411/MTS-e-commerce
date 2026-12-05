@@ -286,6 +286,18 @@ class InventoryService
                 ]);
             }
 
+            if (! in_array($type, ['in', 'out', 'adjust'], true)) {
+                throw ValidationException::withMessages([
+                    'type' => 'Loại điều chỉnh không hợp lệ.',
+                ]);
+            }
+
+            if ($quantity < 0) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'Số lượng điều chỉnh không thể âm.',
+                ]);
+            }
+
             $stockAfter = match ($type) {
                 'in' => $stockBefore + $quantity,
                 'out' => $stockBefore - $quantity,

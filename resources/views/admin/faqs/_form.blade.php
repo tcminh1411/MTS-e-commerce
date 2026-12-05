@@ -13,27 +13,26 @@
 
     {{-- Câu hỏi --}}
     <div>
-        <label class="block font-medium mb-1"
-            >Câu hỏi <span class="text-red-500">*</span></label
-        >
-        <input
+        <x-admin.label class="block font-medium mb-1"
+            >Câu hỏi <span class="text-red-500">*</span></x-admin.label>
+        <x-admin.input
             type="text"
             name="question"
             value="{{ old('question', $faq->question) }}"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="w-full border rounded-lg sm:rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             placeholder="VD: Làm sao để kiểm tra đơn hàng?"
         />
         @error ('question')
-            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+            <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
         @enderror
     </div>
 
     {{-- Danh mục --}}
     <div>
-        <label class="block font-medium mb-1">Danh mục</label>
-        <select
+        <x-admin.label class="block font-medium mb-1">Danh mục</x-admin.label>
+        <x-admin.select
             name="category"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="w-full border rounded-lg sm:rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
             <option value="">- Không chọn -</option>
             @foreach ($categories as $key => $label)
@@ -44,72 +43,71 @@
                     {{ $label }}
                 </option>
             @endforeach
-        </select>
+        </x-admin.select>
         @error ('category')
-            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+            <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
         @enderror
     </div>
 
     {{-- Câu trả lời --}}
     <div>
-        <label class="block font-medium mb-1"
-            >Câu trả lời <span class="text-red-500">*</span></label
-        >
+        <x-admin.label class="block font-medium mb-1"
+            >Câu trả lời <span class="text-red-500">*</span></x-admin.label>
         <textarea
             name="answer"
             rows="8"
-            class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="w-full border rounded-lg sm:rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
             placeholder="Nội dung trả lời..."
             >{{ old('answer', $faq->answer) }}</textarea
         >
         @error ('answer')
-            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+            <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
         @enderror
     </div>
 
     {{-- Sort + Active --}}
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4">
         <div>
-            <label class="block font-medium mb-1">Thứ tự hiển thị</label>
-            <input
+            <x-admin.label class="block font-medium mb-1">Thứ tự hiển thị</x-admin.label>
+            <x-admin.input
                 type="number"
                 name="sort_order"
                 min="0"
                 max="65535"
                 value="{{ old('sort_order', $faq->sort_order) }}"
-                class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
-            <p class="text-xs text-gray-500 mt-1">Số nhỏ hiển thị trước.</p>
+            <p class="text-gray-500 mt-1 text-xs sm:text-sm">Số nhỏ hiển thị trước.</p>
             @error ('sort_order')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
         <div class="flex items-center pt-7">
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-                <input type="hidden" name="is_active" value="0" />
-                <input
+            <x-admin.label class="inline-flex items-center gap-2 cursor-pointer">
+                <x-admin.input type="hidden" name="is_active" value="0" />
+                <x-admin.input
                     type="checkbox"
                     name="is_active"
                     value="1"
-                    @checked (old('is_active', $faq->is_active ?? true))
-                    class="rounded border-gray-300 text-indigo-600"
+                    :checked="old('is_active', $faq->is_active ?? true)"
+                    class="rounded-lg sm:rounded-xl border-gray-300 text-indigo-600"
                 />
-                <span class="text-sm">Hiển thị trên storefront</span>
-            </label>
+                <span class="text-xs sm:text-sm">Hiển thị trên storefront</span>
+            </x-admin.label>
         </div>
     </div>
 
     {{-- Actions --}}
-    <div class="flex gap-3 pt-3 border-t">
+    <div class="pt-3 border-t flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
         <button
             type="submit"
-            class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
+            class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg sm:rounded-xl font-medium min-h-10 w-full sm:w-auto"
         >
             {{ $isEdit ? 'Cập nhật' : 'Thêm FAQ' }}
         </button>
         <a
             href="{{ route('admin.faqs.index') }}"
-            class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg"
+            class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg sm:rounded-xl"
         >
             Hủy
         </a>

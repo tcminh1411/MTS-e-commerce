@@ -630,6 +630,70 @@ class CheckoutControllerTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
     }
 
+    public function test_checkout_coupon_check_returns_discount_and_renders_button(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::create([
+            'name' => 'Coupon check product',
+            'slug' => 'coupon-check-product',
+            'price' => 9000,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'COUPON-CHECK',
+            'name' => 'Default',
+            'is_default' => true,
+            'stock' => 5,
+            'status' => 'active',
+        ]);
+        $cart = Cart::create([
+            'user_id' => $user->id,
+            'currency' => 'VND',
+        ]);
+        $cart->items()->create([
+            'product_id' => $product->id,
+            'variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 9000,
+        ]);
+        Coupon::create([
+            'code' => 'SAVE500',
+            'name' => 'Save 500',
+            'type' => 'fixed',
+            'value' => 500,
+            'min_order_amount' => 0,
+            'used_count' => 0,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('checkout.check-coupon'), [
+                'coupon_code' => 'SAVE500',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'discount' => 500,
+                'coupon_code' => 'SAVE500',
+            ]);
+
+        $this->actingAs($user)
+            ->get(route('checkout.index'))
+            ->assertOk()
+            ->assertSee('id="check-coupon-button"', false);
+
+        $this->actingAs($user)
+            ->postJson(route('checkout.check-coupon'), [
+                'coupon_code' => 'INVALID',
+            ])
+            ->assertUnprocessable()
+            ->assertJson([
+                'ok' => false,
+                'discount' => 0,
+            ]);
+    }
+
     public function test_order_numbers_increment_sequentially_for_same_day(): void
     {
         $this->travelTo(now()->setDate(2026, 10, 30)->setTime(10, 0));

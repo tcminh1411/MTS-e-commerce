@@ -1,5 +1,3 @@
-@props (['label' => 'Xoá'])
+@props (['label' => 'Xoá', 'iconOnly' => false])
 
-<button type="submit" {{ $attributes->merge(['class' => 'text-red-600 hover:underline']) }}>
-    {{ $label }}
-</button>
+<x-admin.action-button type="submit" :label="$label" icon="delete" :icon-only="$iconOnly" {{ $attributes }} />

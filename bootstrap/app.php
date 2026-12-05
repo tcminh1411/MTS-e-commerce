@@ -17,9 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Trust mọi proxy — bắt buộc khi chạy sau Cloudflare Tunnel / reverse proxy.
-        // Laravel sẽ đọc header X-Forwarded-Proto để biết request gốc là HTTPS.
-        $middleware->trustProxies(at: '*');
+        $trustedProxies = env('TRUSTED_PROXIES');
+        if ($trustedProxies !== null && trim((string) $trustedProxies) !== '') {
+            $trustedProxies = trim((string) $trustedProxies);
+            $middleware->trustProxies(at: $trustedProxies === '*'
+                ? '*'
+                : array_map('trim', explode(',', $trustedProxies)));
+        }
 
         // Security headers toàn cục
         $middleware->append(SecurityHeaders::class);

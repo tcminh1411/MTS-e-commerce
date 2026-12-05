@@ -5,7 +5,7 @@
 
 @section ('content')
 <x-admin.form-page title="Thêm mã giảm giá" :back-url="route('admin.coupons.index')">
-    <div class="rounded-xl bg-white p-6 shadow-sm">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         <form method="POST" action="{{ route('admin.coupons.store') }}">
             @csrf
             @include ('admin.coupons._form', ['coupon' => $coupon])

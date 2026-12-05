@@ -30,7 +30,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
 @endphp
 
 @if ($errors->any())
-<div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm">
+<div class="mb-3 sm:mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg sm:rounded-xl text-xs sm:text-sm">
     <ul class="list-disc pl-5 space-y-1">
         @foreach ($errors->all() as $e)
         <li>{{ $e }}</li>
@@ -45,18 +45,18 @@ $bootDetails = collect($initialDetails ?? [])->values();
         headerDiscount: @js((int) old('discount_amount', $r->discount_amount ?? 0)),
         headerShipping: @js((int) old('shipping_fee', $r->shipping_fee ?? 0)),
         warehouseId: @js((string) old('warehouse_id', $r->warehouse_id ?? '')),
-    })" class="space-y-6">
+    })" class="space-y-3 sm:space-y-6">
     {{-- 1. Thông tin phiếu nhập --}}
-    <div class="bg-white rounded-xl shadow-sm p-5 space-y-4">
-        <h2 class="text-base font-semibold text-gray-800">Thông tin phiếu nhập</h2>
+    <div class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 space-y-3 sm:space-y-6">
+        <h2 class="font-semibold text-gray-800 text-base sm:text-xl">Thông tin phiếu nhập</h2>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4">
             <div>
-                <label class="block text-sm font-medium mb-1" for="supplier_id">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="supplier_id">
                     Nhà cung cấp <span class="text-red-500">*</span>
-                </label>
-                <select name="supplier_id" id="supplier_id" @disabled(! $isDraft)
-                    class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                </x-admin.label>
+                <x-admin.select name="supplier_id" id="supplier_id" :disabled="! $isDraft"
+                    class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                     required>
                     <option value="">Chọn nhà cung cấp</option>
                     @foreach ($suppliers as $s)
@@ -65,18 +65,18 @@ $bootDetails = collect($initialDetails ?? [])->values();
                         {{ $s->name }}
                     </option>
                     @endforeach
-                </select>
+                </x-admin.select>
                 @error('supplier_id')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
 
             <div>
-                <label class="block text-sm font-medium mb-1" for="warehouse_id">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="warehouse_id">
                     Kho nhập <span class="text-red-500">*</span>
-                </label>
-                <select name="warehouse_id" id="warehouse_id" x-model="warehouseId" @disabled(! $isDraft)
-                    class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                </x-admin.label>
+                <x-admin.select name="warehouse_id" id="warehouse_id" x-model="warehouseId" :disabled="! $isDraft"
+                    class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                     required>
                     <option value="">Chọn kho nhập</option>
                     @foreach ($warehouses as $w)
@@ -85,136 +85,132 @@ $bootDetails = collect($initialDetails ?? [])->values();
                         {{ $w->name }}
                     </option>
                     @endforeach
-                </select>
+                </x-admin.select>
                 @error('warehouse_id')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4"
-            style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem;">
-            <div style="min-width: 0;">
-                <label class="block text-sm font-medium mb-1" for="invoice_symbol">Ký hiệu hoá đơn</label>
-                <input type="text" name="invoice_symbol" id="invoice_symbol" @disabled(! $isDraft)
+        <div class="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-3">
+            <div class="min-w-0">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="invoice_symbol">Ký hiệu hoá đơn</x-admin.label>
+                <x-admin.input type="text" name="invoice_symbol" id="invoice_symbol" :disabled="! $isDraft"
                     value="{{ old('invoice_symbol', $r->invoice_symbol ?? '') }}" maxlength="20"
-                    class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
-                    style="width: 100%;" />
+                    class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 @error('invoice_symbol')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
 
-            <div style="min-width: 0;">
-                <label class="block text-sm font-medium mb-1" for="invoice_number">Số hoá đơn</label>
-                <input type="text" name="invoice_number" id="invoice_number" @disabled(! $isDraft)
+            <div class="min-w-0">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="invoice_number">Số hoá đơn</x-admin.label>
+                <x-admin.input type="text" name="invoice_number" id="invoice_number" :disabled="! $isDraft"
                     value="{{ old('invoice_number', $r->invoice_number ?? '') }}" maxlength="50"
-                    class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
-                    style="width: 100%;" />
+                    class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 @error('invoice_number')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
 
-            <div style="min-width: 0;">
-                <label class="block text-sm font-medium mb-1" for="invoice_date">Ngày hoá đơn</label>
-                <input type="date" name="invoice_date" id="invoice_date" @disabled(! $isDraft)
+            <div class="min-w-0">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="invoice_date">Ngày hoá đơn</x-admin.label>
+                <x-admin.input type="date" name="invoice_date" id="invoice_date" :disabled="! $isDraft"
                     value="{{ old('invoice_date', optional($r?->invoice_date)->format('Y-m-d')) }}"
-                    class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
-                    style="width: 100%;" />
+                    class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 @error('invoice_date')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
         </div>
 
         <div>
-            <label class="block text-sm font-medium mb-1" for="note">Ghi chú phiếu</label>
-            <input type="text" name="note" id="note" @disabled(! $isDraft) value="{{ old('note', $r->note ?? '') }}"
+            <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="note">Ghi chú phiếu</x-admin.label>
+            <x-admin.input type="text" name="note" id="note" :disabled="! $isDraft" value="{{ old('note', $r->note ?? '') }}"
                 maxlength="2000"
-                class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
+                class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
             @error('note')
-            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+            <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
     </div>
 
     {{-- 2. Chọn sản phẩm để thêm biến thể --}}
     @if ($isDraft)
-    <div class="bg-white rounded-xl shadow-sm p-5 space-y-4">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div class="flex-1 min-w-[240px]">
-                <label class="block text-sm font-medium mb-1" for="picker_product">
+    <div class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 space-y-3 sm:space-y-6">
+        <div class="flex items-end gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex-1 md:min-w-[240px] w-full">
+                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="picker_product">
                     Chọn sản phẩm để lấy biến thể
-                </label>
-                <select id="picker_product" x-model="selectedProductId" @change="onProductChange()"
-                    class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                </x-admin.label>
+                <x-admin.select id="picker_product" x-model="selectedProductId" @change="onProductChange()"
+                    class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                     <option value="">Chọn sản phẩm</option>
                     <template x-for="p in products" :key="p.id">
-                        <option :value="String(p.id)" x-text="p.name"></option>
+                        <option x-bind:value="String(p.id)" x-text="p.name"></option>
                     </template>
-                </select>
+                </x-admin.select>
             </div>
 
             <div class="flex items-center gap-2" x-show="currentVariants.length > 0">
                 <button type="button" @click="addSelectedVariants()"
-                    class="px-4 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-700">
+                    class="px-4 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                     + Thêm biến thể đã chọn
                 </button>
             </div>
         </div>
 
         <template x-if="selectedProductId && currentVariants.length === 0">
-            <p class="text-sm text-gray-500">Sản phẩm này chưa có biến thể nào.</p>
+            <p class="text-gray-500 text-xs sm:text-sm">Sản phẩm này chưa có biến thể nào.</p>
         </template>
 
-        <div class="overflow-x-auto border rounded-lg" x-show="currentVariants.length > 0">
-            <table class="w-full text-sm text-left">
-                <thead class="bg-gray-50 text-gray-600 border-b">
+        <div class="overflow-visible bg-transparent" x-show="currentVariants.length > 0">
+            <x-admin.table class="w-full text-left text-xs sm:text-sm">
+                <thead class="hidden md:table-header-group bg-gray-50 text-gray-600 border-b">
                     <tr>
-                        <th class="px-3 py-2 w-10"><input type="checkbox" @change="toggleAllVariants()"
-                                :checked="isAllVariantsSelected" class="rounded border-gray-300 text-indigo-600" /></th>
+                        <th class="px-3 py-2 w-10"><x-admin.input type="checkbox" @change="toggleAllVariants()"
+                                x-bind:checked="isAllVariantsSelected" class="rounded-lg sm:rounded-xl border-gray-300 text-indigo-600" /></th>
                         <th class="px-3 py-2">SKU</th>
                         <th class="px-3 py-2">Biến thể</th>
                         <th class="px-3 py-2 w-36 text-right">Tồn kho tại kho nhập</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y">
+                <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                     <template x-for="v in currentVariants" :key="v.id">
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-3 py-2">
-                                <input type="checkbox" x-model="draftMap[v.id].selected"
-                                    class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                        <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Chọn</span>
+                                <x-admin.input type="checkbox" x-model="draftMap[v.id].selected"
+                                    class="rounded-lg sm:rounded-xl border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                             </td>
-                            <td class="px-3 py-2 font-mono text-xs" x-text="v.sku"></td>
-                            <td class="px-3 py-2" x-text="v.name || 'Mặc định'"></td>
-                            <td class="px-3 py-2 text-right font-medium" x-text="stockOf(v.id)"></td>
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SKU</span><div x-text="v.sku"></div></td>
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Biến thể</span><div x-text="v.name || 'Mặc định'"></div></td>
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-medium"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tồn kho tại kho nhập</span><div x-text="stockOf(v.id)"></div></td>
                         </tr>
                     </template>
                 </tbody>
-            </table>
+            </x-admin.table>
         </div>
     </div>
     @endif
 
     {{-- 3. Danh sách dòng biến thể trong phiếu --}}
-    <div class="bg-white rounded-xl shadow-sm p-5 space-y-4">
-        <div class="flex items-center justify-between">
-            <h2 class="text-base font-semibold text-gray-800">
+    <div class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 space-y-3 sm:space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
                 Chi tiết hàng nhập (<span x-text="items.length"></span> dòng)
             </h2>
         </div>
 
         @error('details')
-        <p class="text-sm text-red-600">{{ $message }}</p>
+        <x-admin.error class="text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
         @enderror
         @error('details.*')
-        <p class="text-sm text-red-600">{{ $message }}</p>
+        <x-admin.error class="text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
         @enderror
 
-        <div class="overflow-x-auto border rounded-lg">
-            <table class="w-full text-sm text-left">
-                <thead class="bg-gray-50 text-gray-600 border-b">
+        <div class="overflow-visible bg-transparent">
+            <x-admin.table class="w-full text-left text-xs sm:text-sm">
+                <thead class="hidden md:table-header-group bg-gray-50 text-gray-600 border-b">
                     <tr>
                         <th class="px-3 py-2">Sản phẩm / Biến thể</th>
                         <th class="px-3 py-2">SKU</th>
@@ -228,101 +224,98 @@ $bootDetails = collect($initialDetails ?? [])->values();
                         @endif
                     </tr>
                 </thead>
-                <tbody class="divide-y">
+                <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                     <template x-for="(row, idx) in items" :key="row.product_variant_id">
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-3 py-2">
+                        <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm / Biến thể</span>
                                 <div class="font-medium text-gray-900" x-text="row.product_name"></div>
-                                <div class="text-xs text-gray-500" x-text="row.variant_name" x-show="row.variant_name">
+                                <div class="text-gray-500 text-xs sm:text-sm" x-text="row.variant_name" x-show="row.variant_name">
                                 </div>
-                                <input type="hidden" :name="`details[${idx}][product_variant_id]`"
-                                    :value="row.product_variant_id" />
+                                <x-admin.input type="hidden" x-bind:name="`details[${idx}][product_variant_id]`"
+                                    x-bind:value="row.product_variant_id" />
                             </td>
-                            <td class="px-3 py-2 font-mono text-xs" x-text="row.sku"></td>
-                            <td class="px-3 py-2">
-                                <input type="number" min="1" max="1000000" required @disabled(! $isDraft)
-                                    :name="`details[${idx}][quantity]`" x-model.number="row.quantity"
-                                    class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SKU</span><div x-text="row.sku"></div></td>
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SL *</span>
+                                <x-admin.input type="number" min="1" max="1000000" required :disabled="! $isDraft"
+                                    x-bind:name="`details[${idx}][quantity]`" x-model.number="row.quantity"
+                                    class="w-full border-gray-300 rounded-lg sm:rounded-xl text-right py-1 px-2 text-sm" />
                             </td>
-                            <td class="px-3 py-2">
-                                <input type="number" min="0" step="1" required @disabled(! $isDraft)
-                                    :name="`details[${idx}][unit_cost]`" x-model="row.unit_cost"
-                                    class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Đơn giá *</span>
+                                <x-admin.input type="number" min="0" step="1" required :disabled="! $isDraft"
+                                    x-bind:name="`details[${idx}][unit_cost]`" x-model="row.unit_cost"
+                                    class="w-full border-gray-300 rounded-lg sm:rounded-xl text-right py-1 px-2 text-sm" />
                             </td>
-                            <td class="px-3 py-2">
-                                <input type="number" min="0" step="1" @disabled(! $isDraft)
-                                    :name="`details[${idx}][discount_amount]`" x-model.number="row.discount_amount"
-                                    class="w-full border-gray-300 rounded-md text-sm text-right py-1 px-2" />
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giảm dòng</span>
+                                <x-admin.input type="number" min="0" step="1" :disabled="! $isDraft"
+                                    x-bind:name="`details[${idx}][discount_amount]`" x-model.number="row.discount_amount"
+                                    class="w-full border-gray-300 rounded-lg sm:rounded-xl text-right py-1 px-2 text-sm" />
                             </td>
-                            <td class="px-3 py-2">
-                                <select @disabled(! $isDraft) :name="`details[${idx}][tax_rate]`" x-model="row.tax_rate"
-                                    class="w-full border-gray-300 rounded-md text-sm py-1 px-2">
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">VAT</span>
+                                <x-admin.select :disabled="! $isDraft" x-bind:name="`details[${idx}][tax_rate]`" x-model="row.tax_rate"
+                                    class="w-full border-gray-300 rounded-lg sm:rounded-xl py-1 px-2 text-sm">
                                     <option value="">KCT</option>
                                     <option value="0">0%</option>
                                     <option value="5">5%</option>
                                     <option value="8">8%</option>
                                     <option value="10">10%</option>
-                                </select>
+                                </x-admin.select>
                             </td>
-                            <td class="px-3 py-2 text-right font-medium" x-text="formatMoney(lineTotal(row))"></td>
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-medium"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Thành tiền</span><div x-text="formatMoney(lineTotal(row))"></div></td>
                             @if ($isDraft)
-                            <td class="px-3 py-2 text-right">
-                                <button type="button" @click="removeItem(idx)"
-                                    class="text-red-600 hover:underline text-xs">
-                                    Xoá
-                                </button>
-                            </td>
+                            <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
+                                <x-admin.action-button type="button" @click="removeItem(idx)" label="Xoá" icon="delete" icon-only />
+                            </div></td>
                             @endif
                         </tr>
                     </template>
-                    <tr x-show="items.length === 0">
-                        <td colspan="{{ $isDraft ? 8 : 7 }}" class="px-4 py-6 text-center text-sm text-gray-500">
+                    <tr x-show="items.length === 0" class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
+                        <td colspan="{{ $isDraft ? 8 : 7 }}" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-500 text-xs sm:text-sm">
                             Chưa có biến thể nào trong phiếu. Hãy chọn sản phẩm ở phía trên để thêm.
                         </td>
                     </tr>
                 </tbody>
-            </table>
+            </x-admin.table>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4 pt-2">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4">
                 <div>
-                    <label class="block text-sm font-medium mb-1" for="discount_amount">Giảm giá phiếu (đ)</label>
-                    <input type="number" min="0" step="1" name="discount_amount" id="discount_amount" @disabled(!
-                        $isDraft) x-model.number="headerDiscount"
-                        class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="discount_amount">Giảm giá phiếu (đ)</x-admin.label>
+                    <x-admin.input type="number" min="0" step="1" name="discount_amount" id="discount_amount" :disabled="!
+                        $isDraft" x-model.number="headerDiscount"
+                        class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium mb-1" for="shipping_fee">Phí vận chuyển (đ)</label>
-                    <input type="number" min="0" step="1" name="shipping_fee" id="shipping_fee" @disabled(! $isDraft)
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="shipping_fee">Phí vận chuyển (đ)</x-admin.label>
+                    <x-admin.input type="number" min="0" step="1" name="shipping_fee" id="shipping_fee" :disabled="! $isDraft"
                         x-model.number="headerShipping"
-                        class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
+                        class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 </div>
             </div>
 
-            <div class="bg-gray-50 rounded-lg p-4 space-y-1.5 text-sm">
-                <div class="flex justify-between">
+            <div class="bg-gray-50 rounded-lg sm:rounded-xl p-3 sm:p-4 space-y-1.5 text-xs sm:text-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                     <span class="text-gray-600">Tạm tính:</span>
                     <span class="font-medium" x-text="formatMoney(subtotal())"></span>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                     <span class="text-gray-600">Giảm giá dòng:</span>
                     <span x-text="'-' + formatMoney(lineDiscountTotal())"></span>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                     <span class="text-gray-600">Giảm giá phiếu:</span>
                     <span x-text="'-' + formatMoney(Math.max(0, Number(headerDiscount) || 0))"></span>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                     <span class="text-gray-600">Phí vận chuyển:</span>
                     <span x-text="'+' + formatMoney(Math.max(0, Number(headerShipping) || 0))"></span>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                     <span class="text-gray-600">VAT ước tính:</span>
                     <span x-text="'+' + formatMoney(estimatedTax())"></span>
                 </div>
-                <div class="flex justify-between pt-2 border-t text-base font-semibold">
+                <div class="flex pt-2 border-t font-semibold text-xs sm:text-sm flex-col sm:flex-row sm:items-center sm:justify-between">
                     <span>Tổng ước tính:</span>
                     <span x-text="formatMoney(estimatedTotal())"></span>
                 </div>
@@ -332,12 +325,12 @@ $bootDetails = collect($initialDetails ?? [])->values();
 
     {{-- Chỉ 1 bộ nút hành động ở cuối form --}}
     @if ($isDraft)
-    <div class="flex items-center gap-3">
-        <button type="submit" class="px-4 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-700">
+    <div class="flex items-center gap-2 sm:gap-3">
+        <button type="submit" class="px-4 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
             Lưu phiếu nháp
         </button>
         <a href="{{ route('admin.import_receipts.index') }}"
-            class="px-4 py-2 rounded border bg-white text-sm hover:bg-gray-50">
+            class="px-4 py-2 rounded-lg sm:rounded-xl border bg-white hover:bg-gray-50 text-xs sm:text-sm inline-flex min-h-10 w-full items-center justify-center sm:w-auto">
             Huỷ
         </a>
     </div>

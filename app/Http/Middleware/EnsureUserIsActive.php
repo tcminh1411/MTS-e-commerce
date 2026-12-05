@@ -24,7 +24,10 @@ class EnsureUserIsActive
             $request->session()->regenerateToken();
 
             if ($request->expectsJson()) {
-                abort(403, 'Tài khoản đã bị khóa.');
+                return response()->json([
+                    'message' => 'Tài khoản của bạn đã bị khóa.',
+                    'redirect' => route('login'),
+                ], 403);
             }
 
             return redirect()->route('login')

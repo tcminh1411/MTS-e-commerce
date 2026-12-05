@@ -38,6 +38,7 @@ use App\Models\User;
 use App\Services\AIService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -130,9 +131,9 @@ Route::middleware('auth')->group(function () {
     // Hồ sơ cá nhân
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     // Địa chỉ giao hàng
-    Route::post('addresses', [AddressController::class, 'store'])->name('addresses.store');
-    Route::post('addresses/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.default');
-    Route::delete('addresses/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
+    Route::post('addresses', [AddressController::class, 'store'])->middleware('throttle:30,1')->name('addresses.store');
+    Route::post('addresses/{address}/default', [AddressController::class, 'setDefault'])->middleware('throttle:30,1')->name('addresses.default');
+    Route::delete('addresses/{address}', [AddressController::class, 'destroy'])->middleware('throttle:30,1')->name('addresses.destroy');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
@@ -172,6 +173,7 @@ Công khai, đặt hàng giới hạn 10 request/phút.
 Route::prefix('checkout')->name('checkout.')->group(function () {
     Route::get('/', [CheckoutController::class, 'index'])->name('index');
     Route::post('/buy-now', [CheckoutController::class, 'buyNow'])->middleware('throttle:10,1')->name('buy-now');
+    Route::post('/check-coupon', [CheckoutController::class, 'checkCoupon'])->middleware('throttle:30,1')->name('check-coupon');
     Route::post('/', [CheckoutController::class, 'place'])->middleware('throttle:10,1')->name('place');
     Route::get('/success/{order}', [CheckoutController::class, 'success'])->name('success');
 });
@@ -182,8 +184,10 @@ return: trình duyệt người dùng quay về.
 ipn: VNPay gọi server-to-server để xác nhận giao dịch.
 */
 
-Route::get('/vnpay/return', [VNPayController::class, 'return'])->name('vnpay.return');
-Route::get('/vnpay/ipn', [VNPayController::class, 'ipn'])->name('vnpay.ipn');
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/vnpay/return', [VNPayController::class, 'return'])->name('vnpay.return');
+    Route::get('/vnpay/ipn', [VNPayController::class, 'ipn'])->name('vnpay.ipn');
+});
 
 /*
 8. ĐƠN HÀNG CỦA KHÁCH
@@ -193,7 +197,7 @@ Tra cứu đơn hàng, tải hóa đơn, yêu cầu trả hàng và đánh giá 
 Route::prefix('orders')->name('orders.')->group(function () {
     Route::get('/', [App\Http\Controllers\Shop\OrderController::class, 'index'])->name('index');
     Route::get('/{order}', [App\Http\Controllers\Shop\OrderController::class, 'show'])->name('show');
-    Route::post('/{order}/cancel', [App\Http\Controllers\Shop\OrderController::class, 'cancel'])->name('cancel');
+    Route::post('/{order}/cancel', [App\Http\Controllers\Shop\OrderController::class, 'cancel'])->middleware('throttle:30,1')->name('cancel');
     Route::get('/{order}/invoice', [InvoiceController::class, 'download'])->name('invoice');
 
     // Yêu cầu trả hàng
@@ -249,7 +253,14 @@ Route::middleware(['auth'])
 
                 return response()->json(['ok' => true, 'description' => $description]);
             } catch (Throwable $e) {
-                return response()->json(['ok' => false, 'message' => $e->getMessage()], 500);
+                Log::error('AI Generate Description Failed', [
+                    'exception' => $e,
+                ]);
+
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Không thể tạo mô tả tự động lúc này. Vui lòng thử lại sau.',
+                ], 500);
             }
         })->middleware('permission:product.create')->name('products.generate-description');
 

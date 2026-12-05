@@ -31,6 +31,8 @@ return [
 
     'groq' => [
         'key' => env('GROQ_API_KEY'),
+        'endpoint' => env('GROQ_API_ENDPOINT', 'https://api.groq.com/openai/v1/chat/completions'),
+        'model' => env('GROQ_API_MODEL', 'openai/gpt-oss-120b'),
     ],
 
     'google' => [

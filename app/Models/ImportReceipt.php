@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class ImportReceipt extends Model
 {
@@ -97,16 +98,34 @@ class ImportReceipt extends Model
     public static function nextCode(): string
     {
         $prefix = 'PN-'.now()->format('Y').'-';
+        $sequenceDate = 'PN-'.now()->format('Y');
 
-        $latest = static::where('code', 'like', $prefix.'%')
-            ->orderByDesc('id')
-            ->value('code');
+        return DB::transaction(function () use ($prefix, $sequenceDate): string {
+            DB::table('order_number_sequences')->insertOrIgnore([
+                'sequence_date' => $sequenceDate,
+                'last_number' => 0,
+            ]);
 
-        $next = 1;
-        if ($latest && preg_match('/(\d+)$/', $latest, $m)) {
-            $next = (int) $m[1] + 1;
-        }
+            $sequence = DB::table('order_number_sequences')
+                ->where('sequence_date', $sequenceDate)
+                ->lockForUpdate()
+                ->first();
 
-        return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+            $latestCode = static::query()
+                ->where('code', 'like', $prefix.'%')
+                ->orderByDesc('code')
+                ->value('code');
+
+            $latestNumber = $latestCode
+                ? (int) preg_replace('/\D/', '', substr($latestCode, strlen($prefix)))
+                : 0;
+            $next = max((int) $sequence->last_number, $latestNumber) + 1;
+
+            DB::table('order_number_sequences')
+                ->where('sequence_date', $sequenceDate)
+                ->update(['last_number' => $next]);
+
+            return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        });
     }
 }

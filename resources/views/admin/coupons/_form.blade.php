@@ -15,171 +15,166 @@
     class="space-y-5"
     x-data="{ type: '{{ old('type', $coupon->type ?? 'percent') }}' }"
 >
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
         <div>
-            <label class="block font-medium mb-1"
-                >Mã giảm giá <span class="text-red-500">*</span></label
-            >
-            <input
+            <x-admin.label class="block font-medium mb-1"
+                >Mã giảm giá <span class="text-red-500">*</span></x-admin.label>
+            <x-admin.input
                 type="text"
                 name="code"
                 value="{{ old('code', $coupon->code) }}"
-                class="w-full border rounded-lg px-3 py-2 font-mono uppercase"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2 font-mono uppercase"
                 placeholder="VD: SALE10"
                 maxlength="50"
             />
             @error ('code')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
         <div class="md:col-span-2">
-            <label class="block font-medium mb-1"
-                >Tên hiển thị <span class="text-red-500">*</span></label
-            >
-            <input
+            <x-admin.label class="block font-medium mb-1"
+                >Tên hiển thị <span class="text-red-500">*</span></x-admin.label>
+            <x-admin.input
                 type="text"
                 name="name"
                 value="{{ old('name', $coupon->name) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
                 placeholder="VD: Giảm 10% đơn từ 100k"
             />
             @error ('name')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
     </div>
 
     <div>
-        <label class="block font-medium mb-1">Mô tả</label>
+        <x-admin.label class="block font-medium mb-1">Mô tả</x-admin.label>
         <textarea
             name="description"
             rows="2"
-            class="w-full border rounded-lg px-3 py-2"
+            class="w-full border rounded-lg sm:rounded-xl px-3 py-2 text-sm"
             placeholder="Ghi chú nội bộ"
             >{{ old('description', $coupon->description) }}</textarea
         >
         @error ('description')
-            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+            <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
         @enderror
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
         <div>
-            <label class="block font-medium mb-1"
-                >Loại giảm <span class="text-red-500">*</span></label
-            >
-            <select
+            <x-admin.label class="block font-medium mb-1"
+                >Loại giảm <span class="text-red-500">*</span></x-admin.label>
+            <x-admin.select
                 name="type"
                 x-model="type"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
             >
                 <option value="percent">Phần trăm (%)</option>
                 <option value="fixed">Số tiền cố định (₫)</option>
-            </select>
+            </x-admin.select>
             @error ('type')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
         <div>
-            <label class="block font-medium mb-1"
-                >Giá trị <span class="text-red-500">*</span></label
-            >
-            <input
+            <x-admin.label class="block font-medium mb-1"
+                >Giá trị <span class="text-red-500">*</span></x-admin.label>
+            <x-admin.input
                 type="number"
                 name="value"
                 min="1"
                 value="{{ old('value', $coupon->value) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
             />
             @error ('value')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
         <div x-show="type === 'percent'" x-transition>
-            <label class="block font-medium mb-1"
-                >Giảm tối đa <span class="text-red-500">*</span></label
-            >
-            <input
+            <x-admin.label class="block font-medium mb-1"
+                >Giảm tối đa <span class="text-red-500">*</span></x-admin.label>
+            <x-admin.input
                 type="number"
                 name="max_discount_amount"
                 min="0"
                 value="{{ old('max_discount_amount', $coupon->max_discount_amount) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
                 placeholder="VD: 100000"
             />
             @error ('max_discount_amount')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
         <div>
-            <label class="block font-medium mb-1">Đơn tối thiểu</label>
-            <input
+            <x-admin.label class="block font-medium mb-1">Đơn tối thiểu</x-admin.label>
+            <x-admin.input
                 type="number"
                 name="min_order_amount"
                 min="0"
                 value="{{ old('min_order_amount', $coupon->min_order_amount ?? 0) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
             />
             @error ('min_order_amount')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
         <div>
-            <label class="block font-medium mb-1">Tổng lượt dùng</label>
-            <input
+            <x-admin.label class="block font-medium mb-1">Tổng lượt dùng</x-admin.label>
+            <x-admin.input
                 type="number"
                 name="usage_limit"
                 min="1"
                 value="{{ old('usage_limit', $coupon->usage_limit) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
                 placeholder="Không giới hạn"
             />
             @error ('usage_limit')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
         <div>
-            <label class="block font-medium mb-1">Lượt / mỗi user</label>
-            <input
+            <x-admin.label class="block font-medium mb-1">Lượt / mỗi user</x-admin.label>
+            <x-admin.input
                 type="number"
                 name="usage_limit_per_user"
                 min="1"
                 value="{{ old('usage_limit_per_user', $coupon->usage_limit_per_user) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
                 placeholder="Không giới hạn"
             />
             @error ('usage_limit_per_user')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4">
         <div>
-            <label class="block font-medium mb-1">Bắt đầu</label>
-            <input
+            <x-admin.label class="block font-medium mb-1">Bắt đầu</x-admin.label>
+            <x-admin.input
                 type="datetime-local"
                 name="starts_at"
                 value="{{ old('starts_at', $coupon->starts_at?->format('Y-m-d\TH:i')) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
             />
             @error ('starts_at')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
         <div>
-            <label class="block font-medium mb-1">Kết thúc</label>
-            <input
+            <x-admin.label class="block font-medium mb-1">Kết thúc</x-admin.label>
+            <x-admin.input
                 type="datetime-local"
                 name="ends_at"
                 value="{{ old('ends_at', $coupon->ends_at?->format('Y-m-d\TH:i')) }}"
-                class="w-full border rounded-lg px-3 py-2"
+                class="w-full border rounded-lg sm:rounded-xl px-3 py-2"
             />
             @error ('ends_at')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
     </div>
@@ -188,18 +183,18 @@
         class="space-y-3 border-t pt-5"
         x-data="{ limitConditions: @js((bool) $limitConditions) }"
     >
-        <label class="inline-flex cursor-pointer items-center gap-2">
-            <input
+        <x-admin.label class="inline-flex cursor-pointer items-center gap-2">
+            <x-admin.input
                 type="checkbox"
                 name="limit_conditions"
                 value="1"
                 x-model="limitConditions"
-                @checked ($limitConditions)
-                class="rounded border-gray-300 text-indigo-600"
+                :checked="$limitConditions"
+                class="rounded-lg sm:rounded-xl border-gray-300 text-indigo-600"
             />
             <span class="font-medium">Giới hạn sản phẩm áp dụng</span>
-        </label>
-        <p class="text-sm text-gray-500">
+        </x-admin.label>
+        <p class="text-gray-500 text-xs sm:text-sm">
             Nếu không chọn điều kiện, mã áp dụng cho toàn bộ giỏ hàng. Khi giới hạn, sản phẩm khớp với ít nhất một điều kiện được chọn sẽ được giảm giá.
         </p>
 
@@ -207,15 +202,15 @@
             x-show="limitConditions"
             x-cloak
             x-transition
-            class="grid grid-cols-1 gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4 md:grid-cols-3"
+            class="grid grid-cols-1 gap-2 sm:gap-4 rounded-lg sm:rounded-xl border border-gray-200 bg-gray-50 p-3 sm:p-4 md:grid-cols-3"
         >
             <div>
-                <label class="mb-1 block text-sm font-medium">Danh mục</label>
-                <select
+                <x-admin.label class="mb-1 block font-medium text-xs sm:text-sm">Danh mục</x-admin.label>
+                <x-admin.select
                     name="condition_categories[]"
                     multiple
                     size="5"
-                    class="w-full rounded-lg border px-3 py-2 text-sm focus:ring-indigo-500"
+                    class="w-full rounded-lg sm:rounded-xl border px-3 py-2 focus:ring-indigo-500 text-sm"
                 >
                     @foreach ($categories as $category)
                         <option
@@ -225,23 +220,23 @@
                             {{ $category->name }}{{ $category->trashed() ? ' (đã xóa)' : '' }}
                         </option>
                     @endforeach
-                </select>
+                </x-admin.select>
                 @error ('condition_categories')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
                 @foreach ($errors->get('condition_categories.*') as $message)
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @endforeach
-                <p class="mt-1 text-xs text-gray-500">Giữ Ctrl/Cmd để chọn nhiều.</p>
+                <p class="mt-1 text-gray-500 text-xs sm:text-sm">Giữ Ctrl/Cmd để chọn nhiều.</p>
             </div>
 
             <div>
-                <label class="mb-1 block text-sm font-medium">Thương hiệu</label>
-                <select
+                <x-admin.label class="mb-1 block font-medium text-xs sm:text-sm">Thương hiệu</x-admin.label>
+                <x-admin.select
                     name="condition_brands[]"
                     multiple
                     size="5"
-                    class="w-full rounded-lg border px-3 py-2 text-sm focus:ring-indigo-500"
+                    class="w-full rounded-lg sm:rounded-xl border px-3 py-2 focus:ring-indigo-500 text-sm"
                 >
                     @foreach ($brands as $brand)
                         <option
@@ -251,23 +246,23 @@
                             {{ $brand->name }}
                         </option>
                     @endforeach
-                </select>
+                </x-admin.select>
                 @error ('condition_brands')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
                 @foreach ($errors->get('condition_brands.*') as $message)
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @endforeach
-                <p class="mt-1 text-xs text-gray-500">Giữ Ctrl/Cmd để chọn nhiều.</p>
+                <p class="mt-1 text-gray-500 text-xs sm:text-sm">Giữ Ctrl/Cmd để chọn nhiều.</p>
             </div>
 
             <div>
-                <label class="mb-1 block text-sm font-medium">Sản phẩm</label>
-                <select
+                <x-admin.label class="mb-1 block font-medium text-xs sm:text-sm">Sản phẩm</x-admin.label>
+                <x-admin.select
                     name="condition_products[]"
                     multiple
                     size="5"
-                    class="w-full rounded-lg border px-3 py-2 text-sm focus:ring-indigo-500"
+                    class="w-full rounded-lg sm:rounded-xl border px-3 py-2 focus:ring-indigo-500 text-sm"
                 >
                     @foreach ($products as $product)
                         <option
@@ -277,42 +272,42 @@
                             {{ $product->name }}{{ $product->trashed() ? ' (đã xóa)' : '' }}
                         </option>
                     @endforeach
-                </select>
+                </x-admin.select>
                 @error ('condition_products')
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
                 @foreach ($errors->get('condition_products.*') as $message)
-                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @endforeach
-                <p class="mt-1 text-xs text-gray-500">Hiển thị tối đa 200 sản phẩm, ngoài các sản phẩm đã chọn.</p>
+                <p class="mt-1 text-gray-500 text-xs sm:text-sm">Hiển thị tối đa 200 sản phẩm, ngoài các sản phẩm đã chọn.</p>
             </div>
         </div>
     </div>
 
     <div>
-        <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="hidden" name="is_active" value="0" />
-            <input
+        <x-admin.label class="inline-flex items-center gap-2 cursor-pointer">
+            <x-admin.input type="hidden" name="is_active" value="0" />
+            <x-admin.input
                 type="checkbox"
                 name="is_active"
                 value="1"
-                @checked (old('is_active', $coupon->is_active ?? true))
-                class="rounded border-gray-300 text-indigo-600"
+                :checked="old('is_active', $coupon->is_active ?? true)"
+                class="rounded-lg sm:rounded-xl border-gray-300 text-indigo-600"
             />
-            <span class="text-sm">Kích hoạt mã</span>
-        </label>
+            <span class="text-xs sm:text-sm">Kích hoạt mã</span>
+        </x-admin.label>
     </div>
 
-    <div class="flex gap-3 pt-3 border-t">
+    <div class="pt-3 border-t flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
         <button
             type="submit"
-            class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
+            class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg sm:rounded-xl font-medium min-h-10 w-full sm:w-auto"
         >
             {{ $isEdit ? 'Cập nhật' : 'Thêm mã giảm giá' }}
         </button>
         <a
             href="{{ route('admin.coupons.index') }}"
-            class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg"
+            class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg sm:rounded-xl"
         >
             Hủy
         </a>

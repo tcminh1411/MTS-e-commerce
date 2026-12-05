@@ -4,7 +4,7 @@
 
 @section('content')
 <x-admin.form-page title="Thêm phiếu nhập kho" :back-url="route('admin.import_receipts.index')" wide>
-    <div class="rounded-xl bg-white p-6 shadow-sm">
+    <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         <form method="POST" action="{{ route('admin.import_receipts.store') }}">
             @csrf
             @include('admin.import_receipts._form', ['receipt' => null])

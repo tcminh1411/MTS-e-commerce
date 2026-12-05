@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\FaqRequest;
 use App\Models\Faq;
 use Illuminate\Http\Request;
 
@@ -51,9 +52,9 @@ class FaqController extends Controller
         return view('admin.faqs.create', compact('faq'));
     }
 
-    public function store(Request $request)
+    public function store(FaqRequest $request)
     {
-        $data = $this->validateData($request);
+        $data = $request->normalized();
 
         Faq::create($data);
 
@@ -67,9 +68,9 @@ class FaqController extends Controller
         return view('admin.faqs.edit', compact('faq'));
     }
 
-    public function update(Request $request, Faq $faq)
+    public function update(FaqRequest $request, Faq $faq)
     {
-        $data = $this->validateData($request, $faq->id);
+        $data = $request->normalized();
 
         $faq->update($data);
 
@@ -83,31 +84,5 @@ class FaqController extends Controller
         $faq->delete();
 
         return back()->with('success', 'Đã xoá FAQ #'.$faq->id.'.');
-    }
-
-    /**
-     * Validate dùng chung cho store + update.
-     */
-    private function validateData(Request $request, ?int $ignoreId = null): array
-    {
-        $data = $request->validate([
-            'question' => ['required', 'string', 'max:255'],
-            'answer' => ['required', 'string', 'max:5000'],
-            'category' => ['nullable', 'string', 'in:'.implode(',', array_keys(Faq::categories()))],
-            'sort_order' => ['nullable', 'integer', 'min:0', 'max:65535'],
-            'is_active' => ['nullable', 'boolean'],
-        ], [
-            'question.required' => 'Vui lòng nhập câu hỏi.',
-            'question.max' => 'Câu hỏi tối đa 255 ký tự.',
-            'answer.required' => 'Vui lòng nhập câu trả lời.',
-            'answer.max' => 'Câu trả lời tối đa 5000 ký tự.',
-            'category.in' => 'Danh mục không hợp lệ.',
-            'sort_order.integer' => 'Thứ tự phải là số.',
-        ]);
-
-        $data['is_active'] = $request->boolean('is_active');
-        $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
-
-        return $data;
     }
 }

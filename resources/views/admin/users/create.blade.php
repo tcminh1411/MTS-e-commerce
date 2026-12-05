@@ -5,42 +5,42 @@
 
 @section ('content')
 <x-admin.form-page title="Thêm tài khoản quản trị" :back-url="route('admin.users.index', ['type' => 'admin'])">
-    <form method="POST" action="{{ route('admin.users.store') }}" class="space-y-4 rounded-xl bg-white p-5 shadow-sm">
+    <form method="POST" action="{{ route('admin.users.store') }}" class="space-y-3 sm:space-y-6 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         @csrf
 
         <div>
-            <label for="full_name" class="mb-1 block text-sm font-medium text-gray-700">Họ tên</label>
-            <input id="full_name" name="full_name" type="text" value="{{ old('full_name') }}" required maxlength="150"
-                class="w-full rounded border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+            <x-admin.label for="full_name" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">Họ tên</x-admin.label>
+            <x-admin.input id="full_name" name="full_name" type="text" value="{{ old('full_name') }}" required maxlength="150"
+                class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
             @error ('full_name')
-            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+            <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2">
+        <div class="grid gap-2 sm:gap-4 md:grid-cols-2">
             <div>
-                <label for="email" class="mb-1 block text-sm font-medium text-gray-700">Email</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" required maxlength="191"
+                <x-admin.label for="email" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">Email</x-admin.label>
+                <x-admin.input id="email" name="email" type="email" value="{{ old('email') }}" required maxlength="191"
                     autocomplete="email"
-                    class="w-full rounded border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                    class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 @error ('email')
-                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
             <div>
-                <label for="phone" class="mb-1 block text-sm font-medium text-gray-700">Điện thoại</label>
-                <input id="phone" name="phone" type="text" value="{{ old('phone') }}" maxlength="20"
-                    class="w-full rounded border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                <x-admin.label for="phone" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">Điện thoại</x-admin.label>
+                <x-admin.input id="phone" name="phone" type="text" value="{{ old('phone') }}" maxlength="20"
+                    class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 @error ('phone')
-                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
         </div>
 
         <div>
-            <label for="role" class="mb-1 block text-sm font-medium text-gray-700">Vai trò</label>
-            <select id="role" name="role" required
-                class="w-full rounded border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+            <x-admin.label for="role" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">Vai trò</x-admin.label>
+            <x-admin.select id="role" name="role" required
+                class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm">
                 @foreach ($roles as $role)
                 <option value="{{ $role->name }}" @selected(old('role', 'staff' )===$role->name)>
                     @if ($role->name === 'admin')
@@ -52,45 +52,45 @@
                     @endif
                 </option>
                 @endforeach
-            </select>
+            </x-admin.select>
             @error ('role')
-            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+            <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
             @if ($roles->contains('name', 'admin'))
-            <p class="mt-1 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <p class="mt-1 rounded-lg sm:rounded-xl bg-amber-50 px-3 py-2 text-amber-800 text-xs sm:text-sm">
                 Vai trò admin cấp toàn quyền trên hệ thống.
             </p>
             @endif
         </div>
 
         @if ($roles->isEmpty())
-        <p class="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p class="rounded-lg sm:rounded-xl bg-red-50 px-3 py-2 text-red-700 text-xs sm:text-sm">
             Chưa có vai trò quản trị. Hãy chạy seeder phân quyền trước khi tạo tài khoản.
         </p>
         @endif
 
-        <div class="grid gap-4 md:grid-cols-2">
+        <div class="grid gap-2 sm:gap-4 md:grid-cols-2">
             <div>
-                <label for="password" class="mb-1 block text-sm font-medium text-gray-700">Mật khẩu</label>
-                <input id="password" name="password" type="password" required autocomplete="new-password"
-                    class="w-full rounded border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                <x-admin.label for="password" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">Mật khẩu</x-admin.label>
+                <x-admin.input id="password" name="password" type="password" required autocomplete="new-password"
+                    class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 @error ('password')
-                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
             </div>
             <div>
-                <label for="password_confirmation" class="mb-1 block text-sm font-medium text-gray-700">
+                <x-admin.label for="password_confirmation" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">
                     Nhập lại mật khẩu
-                </label>
-                <input id="password_confirmation" name="password_confirmation" type="password" required
+                </x-admin.label>
+                <x-admin.input id="password_confirmation" name="password_confirmation" type="password" required
                     autocomplete="new-password"
-                    class="w-full rounded border-gray-300 text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                    class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
             </div>
         </div>
 
-        <div class="flex justify-end">
+        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <button type="submit" @disabled ($roles->isEmpty())
-                class="rounded bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700
+                class="rounded-lg sm:rounded-xl bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto
                 disabled:cursor-not-allowed disabled:opacity-50">
                 Thêm tài khoản
             </button>
