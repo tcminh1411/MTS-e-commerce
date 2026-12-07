@@ -211,6 +211,7 @@
                 {{-- Ô nhập mã giảm giá --}}
                 <div class="mb-4">
                     <label for="coupon_code" class="block text-sm font-medium mb-1">Mã giảm giá (nếu có)</label>
+                    @auth
                     <div class="flex gap-2">
                         <input type="text" name="coupon_code" id="coupon_code" value="{{ old('coupon_code') }}"
                             placeholder="VD: SALE10" maxlength="50" autocomplete="off"
@@ -219,6 +220,13 @@
                             Kiểm tra
                         </x-shop.button>
                     </div>
+                    @else
+                    <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                        Vui lòng <a class="font-medium underline" href="{{ route('login') }}">đăng nhập</a>
+                        để sử dụng mã giảm giá.
+                        <input type="hidden" name="coupon_code" value="">
+                    </div>
+                    @endauth
                     @error ('coupon_code')
                     <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
                     @enderror

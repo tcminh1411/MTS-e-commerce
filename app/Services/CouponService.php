@@ -29,6 +29,10 @@ class CouponService
      */
     public function apply(string $code, Cart $cart, ?User $user = null): array
     {
+        if (! $user) {
+            return $this->fail('Vui lòng đăng nhập để sử dụng mã giảm giá.');
+        }
+
         $coupon = $this->findByCode($code);
 
         if (! $coupon) {
@@ -96,6 +100,10 @@ class CouponService
      */
     public function recordUsage(Coupon $coupon, Order $order, ?User $user = null): void
     {
+        if (! $user) {
+            throw new RuntimeException('Vui lòng đăng nhập để sử dụng mã giảm giá.');
+        }
+
         $lockedCoupon = Coupon::query()
             ->whereKey($coupon->id)
             ->lockForUpdate()

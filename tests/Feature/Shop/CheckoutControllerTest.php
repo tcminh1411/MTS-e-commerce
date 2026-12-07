@@ -22,6 +22,79 @@ class CheckoutControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_guest_cannot_check_or_place_an_order_with_coupon(): void
+    {
+        $product = Product::create([
+            'name' => 'Guest coupon product',
+            'slug' => 'guest-coupon-product',
+            'price' => 100000,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'GUEST-COUPON-001',
+            'name' => 'Default',
+            'is_default' => true,
+            'stock' => 5,
+            'status' => 'active',
+        ]);
+        Coupon::create([
+            'code' => 'GUEST50',
+            'name' => 'Guest coupon',
+            'type' => 'fixed',
+            'value' => 50000,
+            'min_order_amount' => 0,
+            'used_count' => 0,
+            'is_active' => true,
+        ]);
+        $zone = ShippingZone::create([
+            'name' => 'Guest zone',
+            'code' => 'GUEST',
+            'is_active' => true,
+        ]);
+        $rate = ShippingRate::create([
+            'zone_id' => $zone->id,
+            'name' => 'Standard',
+            'fee' => 0,
+            'is_active' => true,
+        ]);
+
+        $this->post(route('checkout.buy-now'), [
+            'product_id' => $product->id,
+            'variant_id' => $variant->id,
+            'quantity' => 1,
+        ])->assertRedirect(route('checkout.index'));
+
+        $this->postJson(route('checkout.check-coupon'), [
+            'coupon_code' => 'GUEST50',
+        ])
+            ->assertUnprocessable()
+            ->assertJson([
+                'ok' => false,
+                'message' => 'Vui lòng đăng nhập để sử dụng mã giảm giá.',
+                'discount' => 0,
+            ]);
+
+        $this->post(route('checkout.place'), [
+            'recipient_name' => 'Guest customer',
+            'recipient_phone' => '0900000000',
+            'recipient_email' => 'guest@example.com',
+            'shipping_address' => 'Guest address',
+            'shipping_rate_id' => $rate->id,
+            'payment_method' => 'cod',
+            'coupon_code' => 'GUEST50',
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Vui lòng đăng nhập để sử dụng mã giảm giá.');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('coupon_usages', 0);
+        $this->assertDatabaseHas('coupons', [
+            'code' => 'GUEST50',
+            'used_count' => 0,
+        ]);
+    }
+
     public function test_successful_checkout_notifies_admins_about_the_new_order(): void
     {
         $this->seed(RolePermissionSeeder::class);

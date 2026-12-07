@@ -40,12 +40,23 @@ class CouponServiceTest extends TestCase
 
     public function test_apply_rejects_nonexistent_code(): void
     {
-        [$cart] = $this->makeCartWithItem(100000);
+        [$cart, , , $user] = $this->makeCartWithItem(100000);
 
-        $result = app(CouponService::class)->apply('MISSING', $cart);
+        $result = app(CouponService::class)->apply('MISSING', $cart, $user);
 
         $this->assertFalse($result['ok']);
         $this->assertSame(0, $result['discount']);
+    }
+
+    public function test_apply_rejects_guest_user(): void
+    {
+        $this->makeCoupon(code: 'GUEST');
+        [$cart] = $this->makeCartWithItem(100000);
+
+        $result = app(CouponService::class)->apply('GUEST', $cart);
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('Vui lòng đăng nhập để sử dụng mã giảm giá.', $result['message']);
     }
 
     public function test_apply_rejects_when_usage_limit_reached(): void
@@ -54,9 +65,9 @@ class CouponServiceTest extends TestCase
         // nên thông báo trả về là "không tồn tại hoặc đã hết hạn" — chấp nhận được
         // vì với người dùng, coupon hết lượt và coupon không tồn tại như nhau.
         $this->makeCoupon(code: 'HOT', overrides: ['usage_limit' => 1, 'used_count' => 1]);
-        [$cart] = $this->makeCartWithItem(200000);
+        [$cart, , , $user] = $this->makeCartWithItem(200000);
 
-        $result = app(CouponService::class)->apply('HOT', $cart);
+        $result = app(CouponService::class)->apply('HOT', $cart, $user);
 
         $this->assertFalse($result['ok']);
         $this->assertSame(0, $result['discount']);
@@ -87,9 +98,10 @@ class CouponServiceTest extends TestCase
     public function test_apply_rejects_empty_cart(): void
     {
         $this->makeCoupon(code: 'ANY');
-        $cart = Cart::create(['user_id' => User::factory()->create()->id, 'currency' => 'VND']);
+        $user = User::factory()->create();
+        $cart = Cart::create(['user_id' => $user->id, 'currency' => 'VND']);
 
-        $result = app(CouponService::class)->apply('ANY', $cart);
+        $result = app(CouponService::class)->apply('ANY', $cart, $user);
 
         $this->assertFalse($result['ok']);
     }
@@ -97,9 +109,9 @@ class CouponServiceTest extends TestCase
     public function test_apply_rejects_below_min_order_amount(): void
     {
         $this->makeCoupon(code: 'MIN500', overrides: ['min_order_amount' => 500000]);
-        [$cart] = $this->makeCartWithItem(100000);
+        [$cart, , , $user] = $this->makeCartWithItem(100000);
 
-        $result = app(CouponService::class)->apply('MIN500', $cart);
+        $result = app(CouponService::class)->apply('MIN500', $cart, $user);
 
         $this->assertFalse($result['ok']);
         $this->assertStringContainsString('tối thiểu', $result['message']);
@@ -113,9 +125,9 @@ class CouponServiceTest extends TestCase
             'max_discount_amount' => 50000,
             'min_order_amount' => 0,
         ]);
-        [$cart] = $this->makeCartWithItem(1000000);
+        [$cart, , , $user] = $this->makeCartWithItem(1000000);
 
-        $result = app(CouponService::class)->apply('P10', $cart);
+        $result = app(CouponService::class)->apply('P10', $cart, $user);
 
         $this->assertTrue($result['ok']);
         $this->assertSame(50000, $result['discount']);
@@ -129,9 +141,9 @@ class CouponServiceTest extends TestCase
             'max_discount_amount' => null,
             'min_order_amount' => 0,
         ]);
-        [$cart] = $this->makeCartWithItem(100000);
+        [$cart, , , $user] = $this->makeCartWithItem(100000);
 
-        $result = app(CouponService::class)->apply('FIX30K', $cart);
+        $result = app(CouponService::class)->apply('FIX30K', $cart, $user);
 
         $this->assertTrue($result['ok']);
         $this->assertSame(30000, $result['discount']);
@@ -144,9 +156,9 @@ class CouponServiceTest extends TestCase
             'value' => 500000,
             'min_order_amount' => 0,
         ]);
-        [$cart] = $this->makeCartWithItem(100000);
+        [$cart, , , $user] = $this->makeCartWithItem(100000);
 
-        $result = app(CouponService::class)->apply('BIG', $cart);
+        $result = app(CouponService::class)->apply('BIG', $cart, $user);
 
         $this->assertTrue($result['ok']);
         $this->assertSame(100000, $result['discount']);
