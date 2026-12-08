@@ -5,8 +5,6 @@
         <p class="text-sm text-muted mt-1">Chào mừng bạn quay lại Minh Thái Shop</p>
     </div>
 
-    <x-auth-session-status class="mb-4" :status="session('status')" />
-
     <form method="POST" action="{{ route('login') }}" class="space-y-4">
         @csrf
 

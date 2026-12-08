@@ -2,11 +2,11 @@
 <section>
     <header>
         <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Profile Information') }}
+            Thông tin hồ sơ
         </h2>
 
         <p class="mt-1 text-sm text-gray-600">
-            {{ __("Update your account's profile information and email address.") }}
+            Cập nhật thông tin cá nhân và địa chỉ email của bạn.
         </p>
     </header>
 
@@ -58,23 +58,32 @@
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>
                     <p class="text-sm mt-2 text-gray-800">
-                        {{ __('Your email address is unverified.') }}
+                        Địa chỉ email của bạn chưa được xác minh.
 
                         <button
                             form="send-verification"
                             class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                         >
-                            {{ __('Click here to re-send the verification email.') }}
+                            Nhấn vào đây để gửi lại email xác minh.
                         </button>
                     </p>
-
-                    @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 font-medium text-sm text-green-600">
-                            {{ __('A new verification link has been sent to your email address.') }}
-                        </p>
-                    @endif
                 </div>
             @endif
+        </div>
+
+        <div>
+            <x-input-label for="phone" value="Số điện thoại" />
+            <x-text-input
+                id="phone"
+                name="phone"
+                type="tel"
+                required
+                class="mt-1 block w-full"
+                :value="old('phone', $user->phone)"
+                autocomplete="tel"
+                maxlength="20"
+            />
+            <x-input-error class="mt-2" :messages="$errors->get('phone')" />
         </div>
 
         <div class="mt-4">
@@ -84,7 +93,7 @@
                 <div class="mt-2 mb-2 flex items-center gap-3">
                     <img
                         src="{{ $user->avatar_url_full }}"
-                        alt="avatar"
+                        alt="Ảnh đại diện"
                         class="w-16 h-16 rounded-full object-cover border"
                     />
                     <span class="text-xs text-gray-500">Ảnh hiện tại</span>
@@ -153,17 +162,7 @@
         </div>
 
         <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
-
-            @if (session('status') === 'profile-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => (show = false), 2000)"
-                    class="text-sm text-gray-600"
-                >{{ __('Saved.') }}</p>
-            @endif
+            <x-primary-button>Lưu thay đổi</x-primary-button>
         </div>
     </form>
 </section>

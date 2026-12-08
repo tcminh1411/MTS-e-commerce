@@ -46,6 +46,25 @@
         </div>
 
         <div>
+            <label for="phone" class="block text-sm font-medium mb-1"
+                >Số điện thoại</label
+            >
+            <input
+                id="phone"
+                name="phone"
+                type="tel"
+                value="{{ old('phone') }}"
+                required
+                autocomplete="tel"
+                maxlength="20"
+                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
+            />
+            @error ('phone')
+                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <div>
             <label for="password" class="block text-sm font-medium mb-1"
                 >Mật khẩu</label
             >

@@ -209,18 +209,14 @@
                                             <x-admin.badge class="bg-gray-100 text-gray-600">Tắt</x-admin.badge>
                                         @endif
                                     </td>
-                                    <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
-                                        <div
-                                            class="flex items-center gap-2 text-xs sm:text-sm"
-                                        >
-                                            <x-admin.edit-link :href="route('admin.coupons.edit', $c)" icon-only />
-                                            <span class="text-gray-300">|</span>
-                                            <a
-                                                href="{{ route('admin.coupons.usages', $c) }}"
-                                                class="text-gray-600 hover:underline"
-                                                >Lượt dùng</a
-                                            >
-                                            <span class="text-gray-300">|</span>
+                                    <td class="col-span-2 block min-w-0 break-words px-0 py-0 md:col-span-1 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span>
+                                        <div class="flex flex-wrap items-center justify-end gap-2 text-xs sm:text-sm">
+                                            <x-admin.edit-link :href="route('admin.coupons.edit', $c)" />
+                                            <x-admin.action-button
+                                                :href="route('admin.coupons.usages', $c)"
+                                                label="Lượt dùng"
+                                                icon="view"
+                                            />
                                             <form
                                                 method="POST"
                                                 action="{{ route('admin.coupons.destroy', $c) }}"
@@ -228,10 +224,10 @@
                                             >
                                                 @csrf
                                                 @method ('DELETE')
-                                                <x-admin.delete-button icon-only />
+                                                <x-admin.delete-button />
                                             </form>
                                         </div>
-                                    </div></td>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

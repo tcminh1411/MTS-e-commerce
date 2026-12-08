@@ -26,8 +26,8 @@
         border: 0;
         cursor: pointer;
         color: #fff;
-        background: linear-gradient(135deg, #8fb09c, #6a8b77);
-        box-shadow: 0 8px 24px rgba(106, 139, 119, 0.45);
+        background: linear-gradient(135deg, #c2410c, #9a3412);
+        box-shadow: 0 8px 24px rgba(194, 65, 12, 0.45);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -37,7 +37,7 @@
     }
     .mts-fab:hover {
         transform: translateY(-2px) scale(1.04);
-        box-shadow: 0 12px 28px rgba(106, 139, 119, 0.55);
+        box-shadow: 0 12px 28px rgba(194, 65, 12, 0.55);
     }
     .mts-fab svg {
         width: 26px;
@@ -51,7 +51,7 @@
         height: 20px;
         padding: 0 5px;
         border-radius: 10px;
-        background: #ef4444;
+        background: #b91c1c;
         color: #fff;
         font-size: 11px;
         font-weight: 700;
@@ -86,20 +86,22 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        background: linear-gradient(135deg, #7d9d8a, #5f806d);
+        background: linear-gradient(135deg, #171717, #262626);
     }
     .mts-avatar {
         width: 40px;
         height: 40px;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.2);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-        font-family: 'Fraunces', serif;
+        padding: 4px;
+        border-radius: 12px;
+        background: #fff;
         position: relative;
         flex-shrink: 0;
+    }
+    .mts-avatar img,
+    .mts-mini img {
+        display: block;
+        width: 100%;
+        height: 100%;
     }
     .mts-avatar::after {
         content: '';
@@ -109,8 +111,8 @@
         width: 11px;
         height: 11px;
         border-radius: 50%;
-        background: #4ade80;
-        border: 2px solid #6a8b77;
+        background: #facc15;
+        border: 2px solid #171717;
     }
     .mts-title {
         font-weight: 700;
@@ -145,9 +147,10 @@
     /* Tin nhắn */
     .mts-body {
         flex: 1;
+        min-height: 0;
         overflow-y: auto;
         padding: 16px;
-        background: #f6f7f6;
+        background: #fff7ed;
         display: flex;
         flex-direction: column;
         gap: 14px;
@@ -178,14 +181,10 @@
     .mts-mini {
         width: 28px;
         height: 28px;
-        border-radius: 50%;
-        background: #7d9d8a;
-        color: #fff;
-        font-size: 12px;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        padding: 3px;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
         flex-shrink: 0;
         align-self: flex-end;
     }
@@ -207,12 +206,12 @@
     }
     .mts-row.bot .mts-bubble {
         background: #fff;
-        color: #1f2937;
+        color: #171717;
         border-radius: 18px 18px 18px 5px;
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
     }
     .mts-row.user .mts-bubble {
-        background: linear-gradient(135deg, #7d9d8a, #688a76);
+        background: linear-gradient(135deg, #c2410c, #9a3412);
         color: #fff;
         border-radius: 18px 18px 5px 18px;
     }
@@ -261,8 +260,8 @@
     }
     .mts-chip {
         background: #fff;
-        border: 1px solid #d5e0d9;
-        color: #4b6b58;
+        border: 1px solid #fed7aa;
+        color: #9a3412;
         border-radius: 999px;
         padding: 7px 13px;
         font-size: 13px;
@@ -271,9 +270,9 @@
         transition: all 0.15s;
     }
     .mts-chip:hover {
-        background: #7d9d8a;
+        background: #c2410c;
         color: #fff;
-        border-color: #7d9d8a;
+        border-color: #c2410c;
     }
 
     /* Đang nhập */
@@ -299,14 +298,18 @@
     /* Ô nhập */
     .mts-foot {
         padding: 12px;
-        border-top: 1px solid #eef0ee;
+        flex-shrink: 0;
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        border-top: 1px solid #e5e5e5;
         background: #fff;
     }
     .mts-inputwrap {
         display: flex;
         align-items: flex-end;
         gap: 8px;
-        background: #f3f4f3;
+        background: #f5f5f5;
         border-radius: 22px;
         padding: 6px 6px 6px 16px;
         border: 1.5px solid transparent;
@@ -316,7 +319,7 @@
     }
     .mts-inputwrap:focus-within {
         background: #fff;
-        border-color: #7d9d8a;
+        border-color: #c2410c;
     }
     .mts-input {
         flex: 1;
@@ -329,14 +332,14 @@
         line-height: 1.45;
         max-height: 110px;
         padding: 7px 0;
-        color: #1f2937;
+        color: #171717;
     }
     .mts-send {
         width: 36px;
         height: 36px;
         border-radius: 50%;
         border: 0;
-        background: #7d9d8a;
+        background: #c2410c;
         color: #fff;
         cursor: pointer;
         flex-shrink: 0;
@@ -349,7 +352,7 @@
             opacity 0.15s;
     }
     .mts-send:hover:not(:disabled) {
-        background: #688a76;
+        background: #9a3412;
         transform: scale(1.06);
     }
     .mts-send:disabled {
@@ -398,11 +401,26 @@
         }
         .mts-panel {
             position: fixed;
-            inset: 0;
+            left: 0;
+            right: 0;
+            top: var(--mts-vh-top, 0px);
+            bottom: auto;
             width: 100%;
-            height: 100dvh;
+            height: var(--mts-vh-height, 100dvh);
             max-height: none;
             border-radius: 0;
+            overflow: hidden;
+        }
+        .mts-foot {
+            padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+            min-height: 72px;
+        }
+        .mts-send {
+            width: 44px;
+            height: 44px;
+        }
+        .mts-inputwrap {
+            align-items: flex-end;
         }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -435,7 +453,7 @@
         x-transition:leave-end="opacity-0 scale-95"
     >
         <header class="mts-head">
-            <div class="mts-avatar">M</div>
+            <div class="mts-avatar"><x-brand-logo /></div>
             <div style="flex: 1; min-width: 0">
                 <div class="mts-title">Trợ lý AI MTS</div>
                 <div class="mts-sub">Luôn sẵn sàng hỗ trợ bạn</div>
@@ -467,7 +485,7 @@
                         msg.error ? 'err' : '',
                     ]"
                 >
-                    <div class="mts-mini" x-show="msg.role !== 'user'">M</div>
+                    <div class="mts-mini" x-show="msg.role !== 'user'"><x-brand-logo /></div>
                     <div class="mts-col">
                         <div
                             class="mts-bubble"
@@ -499,7 +517,7 @@
             </div>
 
             <div class="mts-row bot" x-show="loading">
-                <div class="mts-mini">M</div>
+                <div class="mts-mini"><x-brand-logo /></div>
                 <div class="mts-bubble mts-typing" aria-label="Đang trả lời">
                     <i></i><i></i><i></i>
                 </div>
@@ -535,6 +553,7 @@
     <button
         class="mts-fab"
         @click="toggle()"
+        x-show="!open"
         :aria-label="open ? 'Đóng chat' : 'Mở chat'"
         :aria-expanded="open"
     >
@@ -570,6 +589,12 @@
             ],
 
             init() {
+                this.syncViewport();
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', () => this.syncViewport());
+                    window.visualViewport.addEventListener('scroll', () => this.syncViewport());
+                }
+
                 try {
                     const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
                     if (Array.isArray(saved) && saved.length) {
@@ -580,11 +605,27 @@
                 if (!this.messages.length) this.push('assistant', WELCOME);
                 this.$watch('open', (v) => {
                     if (v) {
+                        document.body.style.overflow = 'hidden';
                         this.unread = 0;
-                        this.focusInput();
+                        this.syncViewport();
+                        if (!window.matchMedia('(pointer: coarse)').matches) {
+                            this.focusInput();
+                        }
                         this.scrollToBottom(true);
+                    } else {
+                        document.body.style.overflow = '';
                     }
                 });
+            },
+
+            syncViewport() {
+                if (!this.$el) return;
+
+                const viewport = window.visualViewport;
+                if (!viewport) return;
+
+                this.$el.style.setProperty('--mts-vh-top', `${viewport.offsetTop}px`);
+                this.$el.style.setProperty('--mts-vh-height', `${viewport.height}px`);
             },
 
             toggle() {
@@ -724,7 +765,9 @@
                 let s = String(text ?? '')
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;');
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
                 s = s
                     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
                     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
