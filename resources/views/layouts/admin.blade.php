@@ -6,8 +6,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <link rel="icon" type="image/png"
-        href="{{ asset('storage/Favicon.png') }}?v={{ filemtime(storage_path('app/public/Favicon.png')) }}" />
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}" />
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}" />
     <title>
         @yield ('title', 'Admin')
         - MTS
@@ -18,7 +18,7 @@
 <body class="min-h-screen bg-gray-100 font-sans text-xs text-gray-900 antialiased sm:text-sm"
     x-data="{ mobileMenu: false }">
     <div class="flex min-h-screen">
-        <div class="fixed right-2 top-1 z-[60] lg:left-[calc(50%+8rem)] lg:right-auto lg:top-2 lg:-translate-x-1/2" x-data="{
+        <div class="fixed right-2 top-1 z-[60] lg:left-[calc(50%+2.5rem)] lg:right-auto lg:top-2 lg:-translate-x-1/2" x-data="{
                 open: false,
                 closeTimer: null,
                 show() {
@@ -87,16 +87,16 @@
             class="fixed inset-0 z-40 bg-black/50 lg:hidden" style="display: none"></div>
         {{-- SIDEBAR --}}
         <aside
-            class="fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-shrink-0 flex-col bg-gray-900 text-gray-100 transition-transform duration-300 lg:z-auto"
+            class="fixed inset-y-0 left-0 z-50 flex h-screen w-64 flex-shrink-0 flex-col border-r border-gray-200 bg-white text-gray-800 transition-transform duration-300 lg:w-20"
             :class="mobileMenu ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'">
-            <div class="h-12 flex items-center flex-shrink-0 px-5 border-b border-gray-800 justify-center">
-                <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-bold text-indigo-400">
-                    <img src="{{ asset('storage/Logo.png') }}" alt="" class="h-8 w-8 rounded object-cover" />
-                    <span class="text-base sm:text-xl">Admin</span>
+            <div class="flex h-14 flex-shrink-0 items-center justify-center border-b border-gray-200 px-5 lg:h-16 lg:px-2">
+                <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-bold text-indigo-600">
+                    <x-brand-logo class="h-9 w-9 lg:h-11 lg:w-11" />
+                    <span class="text-base sm:text-xl lg:hidden">Admin</span>
                 </a>
             </div>
 
-            <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs sm:text-sm">
+            <nav class="flex-1 space-y-1 overflow-y-auto p-3 text-xs sm:text-sm lg:overflow-visible lg:p-2">
                 @php
                 $items = [
                 ['admin.dashboard', 'Dashboard', 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0
@@ -146,45 +146,120 @@
 
 
 
-                @foreach ($items as [$route, $label, $icon, $perm])
-                @continue($perm && ! auth()->user()->can($perm))
                 @php
-                $active = request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route));
+                $icons = [
+                    'home' => 'm2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25',
+                    'cart' => 'M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z',
+                    'cube' => 'm21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9',
+                    'archive' => 'm20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z',
+                    'document' => 'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
+                    'users' => 'M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z',
+                    'logout' => 'M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9',
+                ];
 
-                if ($route === 'admin.orders.index' && request()->routeIs('admin.orders.returns.*')) {
-                $active = false;
-                }
+                // Nhóm chức năng chính hiển thị ở thanh icon; chức năng chi tiết hiện ra khi rê chuột.
+                $groups = [
+                    ['label' => 'Tổng quan', 'icon' => 'home', 'routes' => ['admin.dashboard']],
+                    ['label' => 'Bán hàng', 'icon' => 'cart', 'routes' => ['admin.orders.index', 'admin.orders.returns.index', 'admin.coupons.index', 'admin.reviews.index']],
+                    ['label' => 'Sản phẩm', 'icon' => 'cube', 'routes' => ['admin.products.index', 'admin.categories.index', 'admin.brands.index', 'admin.attributes.index']],
+                    ['label' => 'Kho hàng', 'icon' => 'archive', 'routes' => ['admin.warehouses.index', 'admin.suppliers.index', 'admin.inventories.index', 'admin.import_receipts.index']],
+                    ['label' => 'Nội dung', 'icon' => 'document', 'routes' => ['admin.banners.index', 'admin.pages.index', 'admin.posts.index', 'admin.post_categories.index', 'admin.faqs.index']],
+                    ['label' => 'Hệ thống', 'icon' => 'users', 'routes' => ['admin.users.index']],
+                ];
+
+                $itemsByRoute = collect($items)->keyBy(0);
+
+                $isActive = function (string $route): bool {
+                    if ($route === 'admin.orders.index' && request()->routeIs('admin.orders.returns.*')) {
+                        return false;
+                    }
+
+                    return request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route));
+                };
+
+                $railItem = 'flex items-center gap-3 rounded-lg px-3 py-2 transition lg:flex-col lg:gap-1 lg:px-1 lg:py-2.5 lg:text-center lg:text-[11px] lg:font-medium lg:leading-tight';
+                $railIdle = 'text-gray-700 hover:bg-orange-50 hover:text-indigo-700';
                 @endphp
-                <a href="{{ route($route) }}" @click="mobileMenu = false" class="flex items-center gap-3 px-3 py-2 rounded-lg transition
-                          {{ $active ? 'bg-indigo-600 text-white' : 'hover:bg-gray-800 text-gray-300' }}">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" />
-                    </svg>
-                    {{ $label }}
-                </a>
+
+                @foreach ($groups as $group)
+                @php
+                $children = collect($group['routes'])
+                    ->map(fn ($route) => $itemsByRoute[$route] ?? null)
+                    ->filter(fn ($item) => $item && (! $item[3] || auth()->user()->can($item[3])));
+                $groupActive = $children->contains(fn ($item) => $isActive($item[0]));
+                @endphp
+                @continue($children->isEmpty())
+
+                <div class="group relative">
+                    <a href="{{ route($children->first()[0]) }}" @click="mobileMenu = false"
+                        class="{{ $railItem }} {{ $groupActive ? 'bg-orange-100 text-indigo-700' : $railIdle }}">
+                        <svg class="h-5 w-5 shrink-0 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="1.8"
+                            viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $icons[$group['icon']] }}" />
+                        </svg>
+                        <span>{{ $group['label'] }}</span>
+                    </a>
+
+                    @if ($children->count() > 1)
+                    {{-- Màn hình nhỏ: liệt kê thẳng chức năng con ngay dưới nhóm --}}
+                    <div class="ml-8 mt-1 space-y-0.5 lg:hidden">
+                        @foreach ($children as [$route, $label, $icon, $perm])
+                        <a href="{{ route($route) }}" @click="mobileMenu = false"
+                            class="block rounded-lg px-3 py-1.5 {{ $isActive($route) ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-orange-50' }}">
+                            {{ $label }}
+                        </a>
+                        @endforeach
+                    </div>
+
+                    {{-- Màn hình lớn: bảng chức năng chi tiết hiện ra khi rê chuột vào nhóm --}}
+                    <div class="absolute left-full top-0 z-50 hidden pl-3 lg:group-focus-within:block lg:group-hover:block">
+                        <div class="w-64 rounded-xl border border-gray-200 bg-white p-2 shadow-xl">
+                            <div class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                {{ $group['label'] }}
+                            </div>
+                            @foreach ($children as [$route, $label, $icon, $perm])
+                            <a href="{{ route($route) }}"
+                                class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition {{ $isActive($route) ? 'bg-indigo-600 text-white' : 'text-gray-700 hover:bg-orange-50 hover:text-indigo-700' }}">
+                                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" />
+                                </svg>
+                                {{ $label }}
+                            </a>
+                            @endforeach
+                        </div>
+                    </div>
+                    @endif
+                </div>
                 @endforeach
             </nav>
 
-            <div class="p-3 border-t border-gray-800 text-xs flex-shrink-0">
-                <div class="mb-2 text-gray-400">
+            <div class="flex-shrink-0 space-y-1 border-t border-gray-200 p-3 text-xs lg:p-2">
+                <div class="mb-2 text-gray-500 lg:hidden">
                     {{ auth()->user()->full_name }} - {{ auth()->user()->getRoleNames()->implode(', ') }}
                 </div>
-                <div class="flex items-center justify-between gap-3">
-                    <a href="{{ route('home') }}" class="text-indigo-400 hover:underline">
-                        Về trang chủ
-                    </a>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button class="text-red-400 hover:underline">
-                            Đăng xuất
-                        </button>
-                    </form>
-                </div>
+                <a href="{{ route('home') }}" class="{{ $railItem }} {{ $railIdle }}">
+                    <svg class="h-5 w-5 shrink-0 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="1.8"
+                        viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="{{ $icons['home'] }}" />
+                    </svg>
+                    <span>Trang chủ</span>
+                </a>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="{{ $railItem }} w-full text-red-600 hover:bg-red-50">
+                        <svg class="h-5 w-5 shrink-0 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="1.8"
+                            viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $icons['logout'] }}" />
+                        </svg>
+                        <span>Đăng xuất</span>
+                    </button>
+                </form>
             </div>
         </aside>
 
         {{-- MAIN --}}
-        <div class="flex min-w-0 flex-1 flex-col lg:ml-64">
+        <div class="flex min-w-0 flex-1 flex-col lg:ml-20">
             <header
                 class="sticky top-0 z-40 flex h-12 items-center border-b border-gray-200 bg-white/95 px-3 backdrop-blur lg:hidden">
                 <button type="button" @click="mobileMenu = !mobileMenu" :aria-expanded="mobileMenu.toString()"
@@ -198,23 +273,11 @@
             </header>
 
             <main class="min-w-0 flex-1 overflow-x-hidden p-3 font-sans text-xs text-gray-900 sm:p-6 sm:text-sm">
-                @if (session('success'))
-                <div
-                    class="mb-3 rounded-lg bg-green-100 p-3 text-xs text-green-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
-                    {{ session('success') }}
-                </div>
-                @endif
-                @if (session('error'))
-                <div
-                    class="mb-3 rounded-lg bg-red-100 p-3 text-xs text-red-800 sm:mb-6 sm:rounded-xl sm:p-4 sm:text-sm">
-                    {{ session('error') }}
-                </div>
-                @endif
-
                 @yield ('content')
             </main>
         </div>
     </div>
+    @include ('partials.notifications')
 </body>
 
 </html>

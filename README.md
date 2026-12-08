@@ -152,10 +152,10 @@ Sau `migrate --seed` trong môi trường `local`, dữ liệu demo có thể ba
 
 | Tài khoản | Vai trò |
 | --- | --- |
-| `admin@example.com` | `admin` |
-| `staff@example.com` | `staff` |
-| `warehouse@example.com` | `warehouse` |
-| `customer1@demo.local` đến `customer30@demo.local` | `customer` |
+| `admin@gmail.com` | `admin` |
+| `staff@gmail.com` | `staff` |
+| `warehouse@gmail.com` | `warehouse` |
+| `customer1@gmail.com` đến `customer30@gmail.com` | `customer` |
 
 Mật khẩu mặc định của tài khoản demo là `password`.
 

@@ -6,8 +6,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <link rel="icon" type="image/png"
-        href="{{ asset('storage/Favicon.png') }}?v={{ filemtime(storage_path('app/public/Favicon.png')) }}" />
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}" />
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}" />
 
     @php
     $routeName = request()->route()?->getName();
@@ -35,8 +35,7 @@
     <div class="flex-1 flex flex-col justify-center items-center px-4 py-12">
         {{-- Logo --}}
         <a href="{{ route('home') }}" class="group mb-8 text-center">
-            <img src="{{ asset('storage/Logo.png') }}" alt="MTS - Minh Thái Shop"
-                class="mx-auto mb-3 h-24 w-24 rounded-xl object-cover transition group-hover:scale-105" />
+            <x-brand-logo class="mx-auto mb-3 h-20 w-20 transition group-hover:scale-105" />
             <p class="text-xs text-muted mt-1 tracking-widest uppercase">Thương mại điện tử B2C</p>
         </a>
 
@@ -61,6 +60,7 @@
     <footer class="py-4 text-center text-xs text-muted">
         © {{ date('Y') }} MTS - Đồ án tốt nghiệp
     </footer>
+    @include ('partials.notifications')
 </body>
 
 </html>

@@ -3,6 +3,434 @@
 @tailwind components;
 @tailwind utilities;
 
+/* @tailwindcss/forms mặc định dùng màu xanh cho viền focus và ô chọn; đổi sang cam của bảng màu. */
+@layer base {
+    /* Thanh cuộn mảnh, thumb cam trên nền kem để hợp bảng màu chung. */
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--primary) var(--bg-soft);
+    }
+
+    [type='text']:focus,
+    [type='email']:focus,
+    [type='url']:focus,
+    [type='password']:focus,
+    [type='number']:focus,
+    [type='date']:focus,
+    [type='datetime-local']:focus,
+    [type='month']:focus,
+    [type='search']:focus,
+    [type='tel']:focus,
+    [type='time']:focus,
+    [type='week']:focus,
+    [multiple]:focus,
+    textarea:focus,
+    select:focus {
+        --tw-ring-color: var(--primary);
+        border-color: var(--primary);
+    }
+
+    [type='checkbox'],
+    [type='radio'] {
+        color: var(--primary);
+    }
+
+    [type='checkbox']:focus,
+    [type='radio']:focus {
+        --tw-ring-color: var(--primary);
+    }
+}
+
+/* Bảng màu thông báo: trắng/đen làm nền, cam làm điểm nhấn, đỏ và vàng chỉ để báo hiệu. */
+:root {
+    --bg: #FFFFFF;
+    --bg-soft: #FFF7ED;
+    --text: #171717;
+    --primary: #C2410C;
+    --danger: #B91C1C;
+    --highlight: #FACC15;
+}
+
+.nt-success { --nt-accent: var(--primary); --nt-on-accent: #fff; }
+.nt-error { --nt-accent: var(--danger); --nt-on-accent: #fff; }
+.nt-warning { --nt-accent: var(--highlight); --nt-on-accent: var(--text); }
+.nt-info { --nt-accent: var(--text); --nt-on-accent: #fff; }
+
+.nt-invalid {
+    border-color: var(--danger) !important;
+    box-shadow: 0 0 0 2px rgb(185 28 28 / 0.25) !important;
+}
+
+/* Banner trang chủ chuyển động: nền cam chuyển sắc, hai quả cầu trôi nhẹ và một vệt sáng quét ngang. */
+.hero-motion {
+    background: linear-gradient(115deg, #9a3412, #c2410c, #ea580c, #c2410c, #9a3412);
+    background-size: 300% 300%;
+    animation: hero-gradient 12s ease-in-out infinite;
+}
+
+.hero-orb {
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+    filter: blur(2px);
+}
+
+.hero-orb--a {
+    top: -3rem;
+    right: 12%;
+    width: 11rem;
+    height: 11rem;
+    background: radial-gradient(circle at 30% 30%, rgb(250 204 21 / 0.55), rgb(250 204 21 / 0));
+    animation: hero-float-a 9s ease-in-out infinite;
+}
+
+.hero-orb--b {
+    bottom: -4rem;
+    left: 35%;
+    width: 14rem;
+    height: 14rem;
+    background: radial-gradient(circle at 60% 40%, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0));
+    animation: hero-float-b 11s ease-in-out infinite;
+}
+
+.hero-shine {
+    position: absolute;
+    inset: 0 auto 0 -40%;
+    width: 30%;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.18), transparent);
+    transform: skewX(-18deg);
+    animation: hero-shine 6s ease-in-out infinite;
+}
+
+.hero-cta svg {
+    animation: hero-nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes hero-gradient { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes hero-float-a { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-1.5rem, 1.25rem); } }
+@keyframes hero-float-b { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(2rem, -1rem); } }
+@keyframes hero-shine { 0%, 55% { left: -40%; } 100% { left: 140%; } }
+@keyframes hero-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-motion, .hero-orb, .hero-shine, .hero-cta svg {
+        animation: none;
+    }
+}
+
+/* Toast đếm giờ và thẻ xếp chồng */
+.nt-stack {
+    position: fixed;
+    top: calc(4.75rem + env(safe-area-inset-top));
+    right: 1rem;
+    z-index: 10000;
+    width: min(24rem, calc(100vw - 2rem));
+    height: 0;
+    pointer-events: none;
+}
+
+.nt-toast {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: calc(100 - var(--i, 0));
+    padding-bottom: 0.5rem;
+    pointer-events: auto;
+    transform-origin: top center;
+    translate: 0 calc(var(--i, 0) * 0.75rem);
+    scale: calc(1 - var(--i, 0) * 0.05);
+    opacity: max(0, calc(1 - var(--i, 0) * 0.35));
+    transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s;
+    animation: nt-toast-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.nt-toast.is-back {
+    height: var(--nt-front-h, auto);
+    padding-bottom: 0;
+    overflow: hidden;
+}
+
+.nt-toast.is-back .nt-card > * {
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.nt-stack:hover .nt-toast,
+.nt-stack:focus-within .nt-toast {
+    translate: 0 var(--y, 0);
+    scale: 1;
+    opacity: 1;
+}
+
+.nt-stack:hover .nt-toast.is-back,
+.nt-stack:focus-within .nt-toast.is-back {
+    height: auto;
+    padding-bottom: 0.5rem;
+    overflow: visible;
+}
+
+.nt-stack:hover .nt-toast.is-back .nt-card > *,
+.nt-stack:focus-within .nt-toast.is-back .nt-card > * {
+    opacity: 1;
+}
+
+.nt-stack .nt-toast.is-leaving {
+    translate: 2rem calc(var(--i, 0) * 0.75rem) !important;
+    opacity: 0 !important;
+    pointer-events: none;
+}
+
+.nt-card {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    overflow: hidden;
+    padding: 0.75rem 2.25rem 0.9rem 0.75rem;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid rgb(23 23 23 / 0.08);
+    border-left: 4px solid var(--nt-accent);
+    border-radius: 0.875rem;
+    box-shadow: 0 12px 32px rgb(23 23 23 / 0.16);
+}
+
+.nt-card__icon,
+.nt-pill__icon,
+.nt-dialog__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    border-radius: 9999px;
+    background: var(--nt-accent);
+    color: var(--nt-on-accent);
+}
+
+.nt-card__icon { width: 1.75rem; height: 1.75rem; }
+.nt-card__icon svg { width: 1rem; height: 1rem; }
+.nt-card__body { min-width: 0; flex: 1; padding-top: 0.125rem; font-size: 0.875rem; line-height: 1.35; }
+.nt-card__title { display: block; font-weight: 700; }
+.nt-card__message { margin: 0; overflow-wrap: anywhere; }
+.nt-card__title + .nt-card__message { margin-top: 0.125rem; color: #525252; }
+
+.nt-card__close {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.375rem;
+    color: #737373;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.nt-card__close:hover { background: var(--bg-soft); color: var(--text); }
+
+.nt-card__bar,
+.nt-snack__bar,
+.nt-dialog__bar {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 3px;
+    background: var(--nt-accent);
+    transform-origin: left;
+    animation: nt-countdown var(--nt-duration, 5s) linear forwards;
+}
+
+.is-paused .nt-card__bar,
+.nt-snack.is-paused .nt-snack__bar,
+.nt-dialog.is-paused .nt-dialog__bar {
+    animation-play-state: paused;
+}
+
+/* Viên thuốc nở rộng kiểu Dynamic Island */
+.nt-pill-layer {
+    position: fixed;
+    top: calc(0.75rem + env(safe-area-inset-top));
+    left: 50%;
+    z-index: 10000;
+    translate: -50% 0;
+    max-width: calc(100vw - 1.5rem);
+    pointer-events: none;
+}
+
+.nt-pill {
+    display: flex;
+    align-items: center;
+    max-width: min(calc(100vw - 1.5rem), 28rem);
+    padding: 0.375rem;
+    background: var(--text);
+    color: #fff;
+    border-radius: 9999px;
+    box-shadow: 0 12px 32px rgb(23 23 23 / 0.3);
+    pointer-events: auto;
+    cursor: pointer;
+    transform-origin: top center;
+    animation: nt-pill-in 0.5s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+    transition: opacity 0.25s, scale 0.25s;
+}
+
+.nt-pill.nt-info { --nt-accent: #fff; --nt-on-accent: var(--text); }
+.nt-pill.is-leaving { opacity: 0; scale: 0.8; }
+.nt-pill__icon { width: 1.75rem; height: 1.75rem; }
+.nt-pill__icon svg { width: 1rem; height: 1rem; }
+
+.nt-pill__text {
+    display: grid;
+    grid-template-columns: 0fr;
+    opacity: 0;
+    transition: grid-template-columns 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s;
+}
+
+.nt-pill.is-open .nt-pill__text { grid-template-columns: 1fr; opacity: 1; }
+.nt-pill__inner { min-width: 0; overflow: hidden; }
+.nt-pill__content { width: max-content; max-width: 22rem; padding: 0.125rem 0.875rem 0.125rem 0.625rem; font-size: 0.8125rem; line-height: 1.35; }
+.nt-pill__title { display: block; font-weight: 700; }
+.nt-pill__message { display: block; overflow-wrap: anywhere; color: rgb(255 255 255 / 0.8); }
+
+/* Snackbar hoàn tác */
+.nt-snack-layer {
+    position: fixed;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(28rem, calc(100vw - 2rem));
+    translate: -50% 0;
+    pointer-events: none;
+}
+
+.nt-snack {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    overflow: hidden;
+    padding: 0.75rem 0.75rem 0.875rem 1rem;
+    background: var(--text);
+    color: #fff;
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 32px rgb(23 23 23 / 0.3);
+    pointer-events: auto;
+    animation: nt-snack-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    transition: opacity 0.25s, translate 0.25s;
+    --nt-accent: var(--primary);
+}
+
+.nt-snack.is-leaving { opacity: 0; translate: 0 0.75rem; pointer-events: none; }
+.nt-snack__message { flex: 1; min-width: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+
+.nt-snack__undo {
+    flex: none;
+    padding: 0.375rem 0.75rem;
+    background: var(--highlight);
+    color: var(--text);
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nt-snack__undo:hover { filter: brightness(0.95); }
+.nt-snack__undo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Hộp xác nhận và dấu tích tự vẽ */
+.nt-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(23 23 23 / 0.55);
+    animation: nt-fade 0.2s both;
+}
+
+.nt-dialog {
+    position: relative;
+    width: min(100%, 24rem);
+    overflow: hidden;
+    padding: 1.5rem;
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 1.25rem;
+    box-shadow: 0 24px 60px rgb(23 23 23 / 0.35);
+    text-align: center;
+    animation: nt-pop 0.3s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+}
+
+.nt-dialog__icon { width: 3rem; height: 3rem; margin: 0 auto 0.75rem; }
+.nt-dialog__icon svg { width: 1.5rem; height: 1.5rem; }
+.nt-dialog__title { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.nt-dialog__message { margin: 0.5rem 0 0; color: #525252; font-size: 0.9rem; overflow-wrap: anywhere; }
+.nt-dialog__actions { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
+
+.nt-btn {
+    flex: 1;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s, background-color 0.15s;
+}
+
+.nt-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.nt-btn--ghost { background: var(--bg); border-color: #d4d4d4; color: var(--text); }
+.nt-btn--ghost:hover { background: var(--bg-soft); }
+.nt-btn--primary { background: var(--primary); color: #fff; }
+.nt-btn--danger { background: var(--danger); color: #fff; }
+.nt-btn--primary:hover,
+.nt-btn--danger:hover { filter: brightness(1.1); }
+
+.nt-tick { width: 5rem; height: 5rem; margin: 0 auto 1rem; }
+.nt-tick svg { display: block; width: 100%; height: 100%; }
+
+.nt-tick__circle,
+.nt-tick__check {
+    fill: none;
+    stroke: var(--primary);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+}
+
+.nt-tick__circle {
+    fill: var(--bg-soft);
+    transform: rotate(-90deg);
+    transform-origin: 26px 26px;
+    animation: nt-draw 0.6s ease-out 0.1s forwards;
+}
+
+.nt-tick__check { animation: nt-draw 0.4s ease-out 0.65s forwards; }
+
+@keyframes nt-toast-in { from { opacity: 0; transform: translateY(-0.75rem) scale(0.96); } }
+@keyframes nt-countdown { to { transform: scaleX(0); } }
+@keyframes nt-pill-in { from { opacity: 0; transform: translateY(-1rem) scale(0.5); } }
+@keyframes nt-snack-in { from { opacity: 0; transform: translateY(1rem); } }
+@keyframes nt-fade { from { opacity: 0; } }
+@keyframes nt-pop { from { opacity: 0; transform: scale(0.9) translateY(0.5rem); } }
+@keyframes nt-draw { to { stroke-dashoffset: 0; } }
+
+@media (max-width: 640px) {
+    .nt-stack { right: 0.75rem; left: 0.75rem; width: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nt-toast, .nt-pill, .nt-snack, .nt-overlay, .nt-dialog, .nt-pill__text {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
 @layer utilities {
     .admin-scrollbar,
     .admin-scrollbar * {
@@ -16,7 +444,7 @@
     .admin-scrollbar *:hover,
     .admin-scrollbar *:focus-within,
     .admin-scrollbar *:active {
-        scrollbar-color: #4f46e5 transparent;
+        scrollbar-color: #c2410c transparent;
     }
 
     .admin-scrollbar::-webkit-scrollbar,
@@ -44,6 +472,6 @@
     .admin-scrollbar *:hover::-webkit-scrollbar-thumb,
     .admin-scrollbar *:focus-within::-webkit-scrollbar-thumb,
     .admin-scrollbar *:active::-webkit-scrollbar-thumb {
-        background-color: #4f46e5;
+        background-color: #c2410c;
     }
 }

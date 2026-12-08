@@ -5,8 +5,6 @@
         <p class="text-sm text-muted mt-1">Nhập email đã đăng ký - chúng tôi sẽ gửi link đặt lại mật khẩu.</p>
     </div>
 
-    <x-auth-session-status class="mb-4" :status="session('status')" />
-
     <form
         method="POST"
         action="{{ route('password.email') }}"

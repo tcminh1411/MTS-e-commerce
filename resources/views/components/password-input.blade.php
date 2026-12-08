@@ -7,6 +7,7 @@
     />
     <button
         type="button"
+        tabindex="-1"
         @click="visible = !visible"
         :aria-label="visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
         :aria-pressed="visible.toString()"

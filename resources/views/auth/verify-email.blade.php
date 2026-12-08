@@ -5,12 +5,6 @@
         <p class="text-sm text-muted mt-2">Cảm ơn bạn đã đăng ký! Vui lòng kiểm tra hộp thư và bấm vào link xác minh mà chúng tôi vừa gửi.</p>
     </div>
 
-    @if (session('status') == 'verification-link-sent')
-        <div class="mb-4 p-3 rounded-lg bg-green-50 text-green-800 text-sm">
-            Link xác minh mới đã được gửi tới email bạn đã đăng ký.
-        </div>
-    @endif
-
     <div class="space-y-3">
         <form method="POST" action="{{ route('verification.send') }}">
             @csrf

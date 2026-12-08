@@ -6,8 +6,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <link rel="icon" type="image/png"
-        href="{{ asset('storage/Favicon.png') }}?v={{ filemtime(storage_path('app/public/Favicon.png')) }}" />
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}" />
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}" />
     <title>@yield ('title', config('app.name', 'MTS'))</title>
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link
@@ -43,20 +43,20 @@
 
     <header x-data="{ mobileMenuOpen: false }"
         x-on:keydown.escape.window="mobileMenuOpen = false"
-        class="sticky top-0 z-40 bg-white shadow-sm">
+        class="sticky top-0 z-40 border-b-2 border-indigo-600 bg-white text-ink shadow-sm">
         <div class="mx-auto max-w-7xl px-3 sm:px-4">
             <div class="flex h-16 min-w-0 items-center gap-2 sm:gap-4">
                 <a href="{{ route('home') }}"
                     class="flex shrink-0 items-center gap-2 text-2xl font-bold tracking-tight text-ink">
-                    <img src="{{ asset('storage/Logo.png') }}" alt="" class="h-10 w-10 rounded-md object-cover" />
+                    <x-brand-logo class="h-10 w-10" />
                 </a>
 
                 <form action="{{ route('products.index') }}" method="GET"
                     class="relative min-w-0 flex-1 xl:max-w-lg">
                     <input name="q" value="{{ request('q') }}" placeholder="Tìm sản phẩm..."
-                        class="h-10 w-full min-w-0 rounded-lg border py-2 pl-3 pr-12 text-sm" />
+                        class="h-10 w-full min-w-0 rounded-lg border-gray-300 bg-white py-2 pl-3 pr-12 text-sm text-ink" />
                     <x-shop.button type="submit" variant="ghost" size="icon"
-                        class="absolute right-1 top-1/2 -translate-y-1/2 text-gray-400"
+                        class="absolute right-1 top-1/2 -translate-y-1/2 !text-gray-500 hover:!bg-transparent hover:!text-indigo-600"
                         aria-label="Tìm kiếm">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -93,7 +93,7 @@
                 <a href="{{ route('blog.index') }}" class="hover:text-indigo-600">Blog</a>
 
                 @auth
-                @if (\Illuminate\Support\Facades\Auth::user()->hasAnyRole(['admin', 'staff']))
+                @if (\Illuminate\Support\Facades\Auth::user()->hasAnyRole(['admin', 'staff', 'sales', 'catalog']))
                 <x-shop.button href="{{ route('dashboard') }}" variant="secondary" size="sm"
                     class="border-transparent bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
                     Quản trị
@@ -183,7 +183,7 @@
                         <a href="{{ route('profile.edit') }}" class="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-gray-50">
                             {{ \Illuminate\Support\Facades\Auth::user()->full_name ?? \Illuminate\Support\Facades\Auth::user()->email }}
                         </a>
-                        @if (\Illuminate\Support\Facades\Auth::user()->hasAnyRole(['admin', 'staff']))
+                        @if (\Illuminate\Support\Facades\Auth::user()->hasAnyRole(['admin', 'staff', 'sales', 'catalog']))
                             <a href="{{ route('dashboard') }}" class="flex min-h-10 items-center rounded-lg px-3 text-sm text-indigo-700 hover:bg-indigo-50">Quản trị</a>
                         @endif
                         <form method="POST" action="{{ route('logout') }}" class="sm:ml-auto">
@@ -206,39 +206,29 @@
     </header>
 
     <main class="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
-        @if (session('success'))
-        <div class="mb-4 p-3 rounded bg-green-100 text-green-800 text-sm">
-            {{ session('success') }}
-        </div>
-        @endif
-        @if (session('error'))
-        <div class="mb-4 p-3 rounded bg-red-100 text-red-800 text-sm">
-            {{ session('error') }}
-        </div>
-        @endif
-
         @yield ('content')
     </main>
 
-    <footer class="bg-white border-t mt-12">
+    <footer class="bg-neutral-800 text-white mt-12">
         @if ($footerPages->isNotEmpty())
-        <div class="max-w-7xl mx-auto px-4 pt-6 pb-3 text-sm text-gray-500" style="
+        <div class="max-w-7xl mx-auto px-4 pt-6 pb-3 text-sm text-gray-300" style="
                     display: flex;
                     justify-content: center;
                     gap: 24px;
                     flex-wrap: wrap;
                 ">
             @foreach ($footerPages as $fp)
-            <a href="{{ route('page.show', $fp) }}" class="hover:text-indigo-600">{{ $fp->title }}</a>
+            <a href="{{ route('page.show', $fp) }}" class="hover:text-orange-400">{{ $fp->title }}</a>
             @endforeach
         </div>
         @endif
-        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-6 text-sm text-gray-500 sm:flex-row sm:justify-between sm:px-4">
+        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-6 text-sm text-gray-400 sm:flex-row sm:justify-between sm:px-4">
             <span>© {{ date('Y') }} MTS - Đồ án tốt nghiệp</span>
             <span>Laravel {{ app()->version() }}</span>
         </div>
     </footer>
     @include ('partials.chatbot')
+    @include ('partials.notifications')
 </body>
 
 </html>

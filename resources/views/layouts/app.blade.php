@@ -33,6 +33,7 @@
         <!-- Page Content -->
         <main>{{ $slot }}</main>
     </div>
+    @include ('partials.notifications')
 </body>
 
 </html>
