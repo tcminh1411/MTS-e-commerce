@@ -22,6 +22,8 @@ class CheckoutControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const PROVINCE = 'TP. Hồ Chí Minh';
+
     public function test_guest_cannot_check_or_place_an_order_with_coupon(): void
     {
         $product = Product::create([
@@ -50,6 +52,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Guest zone',
             'code' => 'GUEST',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -79,6 +82,7 @@ class CheckoutControllerTest extends TestCase
             'recipient_name' => 'Guest customer',
             'recipient_phone' => '0900000000',
             'recipient_email' => 'guest@example.com',
+            'province' => self::PROVINCE,
             'shipping_address' => 'Guest address',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -95,7 +99,7 @@ class CheckoutControllerTest extends TestCase
         ]);
     }
 
-    public function test_successful_checkout_notifies_admins_about_the_new_order(): void
+    public function test_successful_checkout_does_not_save_an_address_and_notifies_admins(): void
     {
         $this->seed(RolePermissionSeeder::class);
         $admin = User::factory()->create();
@@ -127,6 +131,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Checkout zone',
             'code' => 'CHECKOUT',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -142,6 +147,7 @@ class CheckoutControllerTest extends TestCase
                 'recipient_name' => 'Test customer',
                 'recipient_phone' => '0900000000',
                 'shipping_address' => 'Test address',
+                'province' => self::PROVINCE,
                 'shipping_rate_id' => $rate->id,
                 'payment_method' => 'cod',
             ])
@@ -153,6 +159,7 @@ class CheckoutControllerTest extends TestCase
             'id' => $order->id,
             'user_id' => $user->id,
         ]);
+        $this->assertDatabaseCount('addresses', 0);
         Notification::assertSentTo(
             $admin,
             AdminActivityNotification::class,
@@ -161,6 +168,77 @@ class CheckoutControllerTest extends TestCase
                 && $notification->url === route('admin.orders.show', $order)
                 && $notification->actor === $user->full_name,
         );
+    }
+
+    public function test_authenticated_checkout_uses_a_saved_address_without_an_address_textarea(): void
+    {
+        $user = User::factory()->create();
+        $address = $user->addresses()->create([
+            'recipient_name' => $user->full_name,
+            'recipient_phone' => '0900000000',
+            'address_line' => '12 Test Street',
+            'ward' => 'Ward 1',
+            'district' => 'District 1',
+            'province' => self::PROVINCE,
+            'is_default' => true,
+        ]);
+        $product = Product::create([
+            'name' => 'Checkout address product',
+            'slug' => 'checkout-address-product',
+            'price' => 1000,
+            'status' => 'active',
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'CHECKOUT-ADDRESS-001',
+            'name' => 'Default',
+            'is_default' => true,
+            'stock' => 5,
+            'status' => 'active',
+        ]);
+        $cart = Cart::create([
+            'user_id' => $user->id,
+            'currency' => 'VND',
+        ]);
+        $cart->items()->create([
+            'product_id' => $product->id,
+            'variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 1000,
+        ]);
+        $zone = ShippingZone::create([
+            'name' => 'Checkout address zone',
+            'code' => 'CHECKOUT-ADDRESS',
+            'provinces' => [self::PROVINCE],
+            'is_active' => true,
+        ]);
+        $rate = ShippingRate::create([
+            'zone_id' => $zone->id,
+            'name' => 'Standard',
+            'fee' => 0,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('checkout.index'));
+
+        $response
+            ->assertOk()
+            ->assertSee('name="shipping_address"', false)
+            ->assertSee('value="'.$address->full_address.'"', false)
+            ->assertSee('name="recipient_phone"', false)
+            ->assertDontSee('<textarea id="shipping-address"', false)
+            ->assertDontSee('data-phone=', false);
+
+        $this->post(route('checkout.place'), [
+            'recipient_name' => $user->full_name,
+            'recipient_phone' => $user->phone,
+            'shipping_address' => $address->full_address,
+            'province' => self::PROVINCE,
+            'shipping_rate_id' => $rate->id,
+            'payment_method' => 'cod',
+        ])->assertRedirect();
+
+        $this->assertDatabaseCount('addresses', 1);
     }
 
     public function test_buy_now_checks_out_session_item_and_preserves_cart(): void
@@ -208,6 +286,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Buy now zone',
             'code' => 'BUY-NOW',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -244,6 +323,7 @@ class CheckoutControllerTest extends TestCase
         $this->post(route('checkout.place'), [
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'Test address',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -262,6 +342,7 @@ class CheckoutControllerTest extends TestCase
         $this->post(route('checkout.place'), [
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'Test address',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -315,6 +396,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Simple product zone',
             'code' => 'SIMPLE-PRODUCT',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -333,6 +415,7 @@ class CheckoutControllerTest extends TestCase
         $this->post(route('checkout.place'), [
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'Test address',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -489,6 +572,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Buy now stock zone',
             'code' => 'BUY-NOW-STOCK',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -509,6 +593,7 @@ class CheckoutControllerTest extends TestCase
         $this->post(route('checkout.place'), [
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'Test address',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -629,6 +714,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Test zone',
             'code' => 'TEST',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -642,6 +728,7 @@ class CheckoutControllerTest extends TestCase
             ->post(route('checkout.place'), [
                 'recipient_name' => 'Test customer',
                 'recipient_phone' => '0900000000',
+                'province' => self::PROVINCE,
                 'shipping_address' => 'Test address',
                 'shipping_rate_id' => $rate->id,
                 'payment_method' => 'cod',
@@ -680,6 +767,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Test zone',
             'code' => 'NO-VARIANT',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -693,6 +781,7 @@ class CheckoutControllerTest extends TestCase
             ->post(route('checkout.place'), [
                 'recipient_name' => 'Test customer',
                 'recipient_phone' => '0900000000',
+                'province' => self::PROVINCE,
                 'shipping_address' => 'Test address',
                 'shipping_rate_id' => $rate->id,
                 'payment_method' => 'cod',
@@ -793,6 +882,7 @@ class CheckoutControllerTest extends TestCase
         $zone = ShippingZone::create([
             'name' => 'Sequence zone',
             'code' => 'SEQUENCE',
+            'provinces' => [self::PROVINCE],
             'is_active' => true,
         ]);
         $rate = ShippingRate::create([
@@ -815,6 +905,7 @@ class CheckoutControllerTest extends TestCase
                 ->post(route('checkout.place'), [
                     'recipient_name' => 'Test customer',
                     'recipient_phone' => '0900000000',
+                    'province' => self::PROVINCE,
                     'shipping_address' => 'Test address',
                     'shipping_rate_id' => $rate->id,
                     'payment_method' => 'cod',
@@ -833,5 +924,22 @@ class CheckoutControllerTest extends TestCase
             'sequence_date' => '20261030',
             'last_number' => 2,
         ]);
+    }
+
+    public function test_checkout_requires_a_province(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('checkout.place'), [
+                'recipient_name' => 'Test customer',
+                'recipient_phone' => '0900000000',
+                'shipping_address' => 'Test address',
+                'shipping_rate_id' => 1,
+                'payment_method' => 'cod',
+            ])
+            ->assertSessionHasErrors('province');
+
+        $this->assertDatabaseCount('orders', 0);
     }
 }

@@ -40,4 +40,11 @@ class ShippingZone extends Model
     {
         return $query->where('is_active', true)->orderBy('sort_order');
     }
+
+    /** Khu vực đang active phụ trách tỉnh/thành đã cho (khu vực được suy ra từ tỉnh, không do khách chọn). */
+    public static function forProvince(string $province): ?self
+    {
+        return static::query()->active()->get()
+            ->first(fn (self $zone) => in_array($province, $zone->provinces ?? [], true));
+    }
 }

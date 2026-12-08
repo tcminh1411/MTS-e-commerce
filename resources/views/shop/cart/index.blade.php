@@ -137,7 +137,8 @@
 
                     {{-- Xóa sản phẩm --}}
                     <td class="absolute right-2 top-2 md:static md:table-cell md:px-2 md:py-3">
-                        <form method="POST" action="{{ route('cart.destroy', $item) }}" class="flex justify-end">
+                        <form method="POST" action="{{ route('cart.destroy', $item) }}" class="flex justify-end"
+                            data-undo="Đã xóa sản phẩm khỏi giỏ hàng.">
 
                             @csrf
                             @method('DELETE')
@@ -146,8 +147,7 @@
                                 aria-label="Xóa sản phẩm khỏi giỏ"
                                 class="!h-8 !w-8 !min-h-0 !p-0 text-red-500 hover:bg-red-50">
 
-                                ✕
-
+                                <x-icon name="x-mark" class="h-4 w-4" />
                             </x-shop.button>
                         </form>
                     </td>
@@ -168,7 +168,8 @@
 
             </a>
 
-            <form method="POST" action="{{ route('cart.clear') }}">
+            <form method="POST" action="{{ route('cart.clear') }}" data-confirm="Bạn có chắc muốn xóa toàn bộ sản phẩm trong giỏ hàng?"
+                data-confirm-title="Xóa giỏ hàng" data-confirm-ok="Xóa tất cả" data-confirm-tone="danger">
                 @csrf
                 @method('DELETE')
 
