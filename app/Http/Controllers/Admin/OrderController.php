@@ -26,6 +26,12 @@ class OrderController extends Controller
         'cancelled' => 'Đã hủy',
     ];
 
+    private const NEXT_STATUSES = [
+        'pending' => 'confirmed',
+        'confirmed' => 'shipping',
+        'shipping' => 'completed',
+    ];
+
     /** Các trạng thái thanh toán hợp lệ */
     public const PAYMENT_STATUSES = [
         'unpaid' => 'Chưa thanh toán',
@@ -92,12 +98,24 @@ class OrderController extends Controller
                 ->unique()
                 ->values(),
             'statuses' => self::STATUSES,
+            'availableStatuses' => $this->availableStatuses($order->status),
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'warehouses' => Warehouse::query()
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'code']),
         ]);
+    }
+
+    private function availableStatuses(string $currentStatus): array
+    {
+        $nextStatus = self::NEXT_STATUSES[$currentStatus] ?? null;
+
+        return array_filter(
+            self::STATUSES,
+            fn (string $key): bool => in_array($key, [$currentStatus, $nextStatus, 'cancelled'], true),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     /* ==================== UPDATE STATUS ==================== */
@@ -134,9 +152,11 @@ class OrderController extends Controller
                 return false;
             }
 
-            if ($data['to_status'] === 'completed' && $from !== 'shipping') {
+            $nextStatus = self::NEXT_STATUSES[$from] ?? null;
+
+            if ($data['to_status'] !== 'cancelled' && $data['to_status'] !== $nextStatus) {
                 throw ValidationException::withMessages([
-                    'to_status' => 'Chỉ có thể hoàn thành đơn sau khi đã chuyển sang đang giao và trừ tồn kho.',
+                    'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Đơn hàng có thể được hủy ở bất kỳ bước nào.',
                 ]);
             }
 
@@ -197,6 +217,10 @@ class OrderController extends Controller
 
         if ($data['payment_status'] === $order->payment_status) {
             return back()->with('error', 'Trạng thái thanh toán mới trùng với trạng thái hiện tại.');
+        }
+
+        if ($data['payment_status'] === 'refunded' && $order->payment_status === 'unpaid') {
+            return back()->with('error', 'Không thể hoàn tiền cho đơn chưa thanh toán.');
         }
 
         DB::transaction(function () use ($order, $data) {

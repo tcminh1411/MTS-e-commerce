@@ -104,7 +104,13 @@ class ProductController extends Controller
             ->firstOrFail();
 
         $variantOptions = $product->variants->map(function ($variant) use ($product) {
-            $image = $variant->images->first()?->url ?? $variant->image_url;
+            $colorValue = $variant->attributeValues
+                ->first(fn ($value) => $value->attribute->type === 'color');
+            $image = $colorValue
+                ? $product->images->firstWhere('attribute_value_id', $colorValue->id)?->url
+                : null;
+            $image ??= $variant->images->first()?->url
+                ?? $variant->image_url;
             if ($image && ! Str::startsWith($image, ['http://', 'https://'])) {
                 $image = asset('storage/'.$image);
             }
@@ -114,6 +120,7 @@ class ProductController extends Controller
                 'options' => $variant->attributeValues->map(fn ($value) => [
                     'groupId' => (int) $value->attribute_id,
                     'groupName' => $value->attribute->name,
+                    'groupType' => $value->attribute->type,
                     'valueId' => (int) $value->id,
                     'label' => $value->value,
                 ])->values()->all(),
@@ -133,6 +140,10 @@ class ProductController extends Controller
                 'isDefault' => $variant->is_default,
             ];
         })->values();
+        $colorImages = $product->images
+            ->whereNotNull('attribute_value_id')
+            ->mapWithKeys(fn ($image) => [$image->attribute_value_id => $image->url])
+            ->all();
 
         $selectedVariant = $variantOptions->count() === 1 && $variantOptions->first()['stock'] > 0
             ? $variantOptions->first()
@@ -166,6 +177,7 @@ class ProductController extends Controller
             'selectedVariantId',
             'hasVariants',
             'initialImage',
+            'colorImages',
             'selectedVariant',
         ));
     }

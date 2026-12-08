@@ -20,7 +20,7 @@ class InventoryController extends Controller
         $warehouses = Warehouse::orderBy('id')->get();
 
         $inventories = Inventory::query()
-            ->with(['warehouse', 'variant.product', 'variant.attributeValues'])
+            ->with(['warehouse', 'variant.product.images', 'variant.attributeValues'])
             ->whereHas('variant.product')
             ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->when($keyword !== '', function ($q) use ($keyword) {

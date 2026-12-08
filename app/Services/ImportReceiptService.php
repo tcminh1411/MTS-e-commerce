@@ -337,13 +337,13 @@ class ImportReceiptService
             'warehouse_id' => $receipt->warehouse_id,
             'product_variant_id' => $detail->product_variant_id,
             'type' => 'out',
-            'quantity' => (int) $detail->quantity,
+            'quantity' => -(int) $detail->quantity,
             'stock_before' => $stockBefore,
             'stock_after' => $stockAfter,
             'reference_type' => 'import_receipt',
             'reference_id' => $receipt->id,
             'note' => "Đảo kho do hủy phiếu {$receipt->code}",
-            'created_by' => $user->id,
+            'created_by_user_id' => $user->id,
         ]);
     }
 }

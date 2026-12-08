@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Mail\StockAvailableMail;
 use App\Models\Inventory;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\StockAlert;
 use App\Models\User;
@@ -59,6 +60,27 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.inventories.index'))
             ->assertOk();
+    }
+
+    public function test_index_displays_product_image_for_inventory(): void
+    {
+        $admin = $this->admin();
+        [, $variant] = $this->setupInventory(qty: 5);
+        $imagePath = 'products/inventory-product.jpg';
+
+        ProductImage::create([
+            'product_id' => $variant->product_id,
+            'url' => $imagePath,
+            'alt' => 'Product image',
+            'is_primary' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.inventories.index'))
+            ->assertOk()
+            ->assertSee('Hình ảnh')
+            ->assertSee(asset('storage/'.$imagePath), false)
+            ->assertSee('alt="P"', false);
     }
 
     public function test_inventory_quantity_input_is_enabled_for_selected_variants(): void

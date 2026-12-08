@@ -498,7 +498,7 @@ class InventoryService
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
             'note' => $note.' — '.$quantity.' × '.number_format($unitCost, 0, ',', '.').'đ',
-            'created_by' => $userId,
+            'created_by_user_id' => $userId,
         ]);
     }
 }

@@ -66,6 +66,12 @@ class ReviewControllerTest extends TestCase
         $this->assertSame('5.00', $product->fresh()->rating_avg);
 
         $this->actingAs($user)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertDontSee('Đơn hàng đã hoàn thành. Chia sẻ cảm nhận của bạn về sản phẩm nhé.')
+            ->assertDontSee('Đánh giá sản phẩm');
+
+        $this->actingAs($user)
             ->get(route('products.show', $product->slug))
             ->assertOk()
             ->assertSee('Sản phẩm tốt.');

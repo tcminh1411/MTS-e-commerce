@@ -246,6 +246,21 @@ class ReturnRequestControllerTest extends TestCase
             ->assertSessionHas('error');
     }
 
+    public function test_mark_refunded_rejects_unpaid_order(): void
+    {
+        $admin = $this->admin();
+        $return = $this->makeReturnRequest('approved');
+        $return->order->update(['payment_status' => 'unpaid']);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.returns.markRefunded', $return))
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Không thể hoàn tiền cho đơn chưa thanh toán.');
+
+        $this->assertSame('approved', $return->fresh()->status);
+        $this->assertSame('unpaid', $return->order->fresh()->payment_status);
+    }
+
     private function admin(): User
     {
         $u = User::factory()->create();

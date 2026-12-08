@@ -20,6 +20,8 @@ class OrderServiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const PROVINCE = 'TP. Hồ Chí Minh';
+
     public function test_place_order_creates_order_items_and_history(): void
     {
         $user = User::factory()->create();
@@ -33,6 +35,7 @@ class OrderServiceTest extends TestCase
             'recipient_name' => 'Khách',
             'recipient_phone' => '0900000000',
             'recipient_email' => 'k@example.com',
+            'province' => self::PROVINCE,
             'shipping_address' => 'HN',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -75,6 +78,7 @@ class OrderServiceTest extends TestCase
         $order = app(OrderService::class)->placeOrder([
             'recipient_name' => 'Khách',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'HN',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -100,6 +104,7 @@ class OrderServiceTest extends TestCase
         app(OrderService::class)->placeOrder([
             'recipient_name' => 'Khách',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'HN',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -120,6 +125,7 @@ class OrderServiceTest extends TestCase
         app(OrderService::class)->placeOrder([
             'recipient_name' => 'Khách',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'HN',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -142,6 +148,7 @@ class OrderServiceTest extends TestCase
             'recipient_phone' => '0900000000',
             'shipping_address' => 'HN',
             'shipping_rate_id' => $rate->id,
+            'province' => self::PROVINCE,
             'payment_method' => 'cod',
             'coupon_code' => 'NOT_EXIST',
         ]);
@@ -167,6 +174,7 @@ class OrderServiceTest extends TestCase
             'recipient_name' => 'Khách',
             'recipient_phone' => '0900000000',
             'recipient_email' => 'guest@example.com',
+            'province' => self::PROVINCE,
             'shipping_address' => 'HN',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -188,6 +196,7 @@ class OrderServiceTest extends TestCase
         $order = app(OrderService::class)->placeOrder([
             'recipient_name' => 'Khách',
             'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
             'shipping_address' => 'HN',
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
@@ -197,6 +206,39 @@ class OrderServiceTest extends TestCase
             '/^ORD-\d{8}-\d{4}$/',
             $order->order_number
         );
+    }
+
+    public function test_place_order_throws_when_rate_belongs_to_another_province_zone(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $product = $this->makeProduct(price: 100000);
+        $variant = $this->makeVariant($product, price: 100000);
+        $this->seedCart($user, $product, $variant, qty: 1);
+        $northZone = ShippingZone::create([
+            'name' => 'Miền Bắc',
+            'code' => 'NORTH',
+            'provinces' => ['Hà Nội'],
+            'is_active' => true,
+        ]);
+        $northRate = ShippingRate::create([
+            'zone_id' => $northZone->id,
+            'name' => 'Standard',
+            'fee' => 30000,
+            'is_active' => true,
+        ]);
+        $this->makeShippingRate(fee: 25000);
+
+        $this->expectException(RuntimeException::class);
+
+        app(OrderService::class)->placeOrder([
+            'recipient_name' => 'Khách',
+            'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
+            'shipping_address' => 'HN',
+            'shipping_rate_id' => $northRate->id,
+            'payment_method' => 'cod',
+        ]);
     }
 
     private function makeProduct(int $price = 100000): Product
@@ -240,7 +282,7 @@ class OrderServiceTest extends TestCase
     {
         $zone = ShippingZone::firstOrCreate(
             ['code' => 'TEST'],
-            ['name' => 'Test', 'is_active' => true]
+            ['name' => 'Test', 'is_active' => true, 'provinces' => [self::PROVINCE]]
         );
 
         return ShippingRate::create([

@@ -21,7 +21,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 class UserController extends Controller
 {
-    private const ADMIN_ACCOUNT_ROLES = ['admin', 'staff', 'warehouse'];
+    private const ADMIN_ACCOUNT_ROLES = ['admin', 'staff', 'warehouse', 'sales', 'catalog'];
 
     public function index(Request $request): View
     {
