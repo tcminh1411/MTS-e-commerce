@@ -75,6 +75,8 @@ class RolePermissionSeeder extends Seeder
         $admin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         $staff = Role::firstOrCreate(['name' => 'staff', 'guard_name' => 'web']);
         $warehouse = Role::firstOrCreate(['name' => 'warehouse', 'guard_name' => 'web']);
+        $sales = Role::firstOrCreate(['name' => 'sales', 'guard_name' => 'web']);
+        $catalog = Role::firstOrCreate(['name' => 'catalog', 'guard_name' => 'web']);
         $customer = Role::firstOrCreate(['name' => 'customer', 'guard_name' => 'web']);
 
         // Admin: tất cả
@@ -112,6 +114,38 @@ class RolePermissionSeeder extends Seeder
             'import-receipt.update',
             'inventory.view',
             'inventory.adjust',
+        ]);
+
+        // Bốn cụm vai trò của menu quản trị: Quản trị (admin), Bán hàng (sales),
+        // Sản phẩm & nội dung (catalog), Kho vận (warehouse).
+
+        // Sales: xử lý đơn, đổi trả/hoàn tiền, mã giảm giá và đánh giá; không đụng tới sản phẩm hay kho.
+        $sales->syncPermissions([
+            'order.view',
+            'order.update',
+            'order.cancel',
+            'order.refund',
+            'coupon.view',
+            'coupon.create',
+            'coupon.update',
+            'review.manage',
+        ]);
+
+        // Catalog: danh mục hàng hóa và nội dung hiển thị (banner, trang, bài viết, FAQ); không có quyền xóa.
+        $catalog->syncPermissions([
+            'product.view',
+            'product.create',
+            'product.update',
+            'category.view',
+            'category.create',
+            'category.update',
+            'brand.view',
+            'brand.create',
+            'brand.update',
+            'attribute.view',
+            'attribute.create',
+            'attribute.update',
+            'content.manage',
         ]);
 
         $customer->syncPermissions([]);

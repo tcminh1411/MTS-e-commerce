@@ -40,7 +40,7 @@ class PersonalDataSeederTest extends TestCase
         $this->seedDeps();
         $this->seed(DemoPersonalDataSeeder::class);
 
-        $tcminh = User::where('email', 'tcminh@example.com')->first();
+        $tcminh = User::where('email', 'tcminh@gmail.com')->first();
         $this->assertNotNull($tcminh);
         $this->assertTrue($tcminh->hasRole('customer'));
         $this->assertSame('Thái Cao Minh', $tcminh->full_name);
@@ -55,7 +55,7 @@ class PersonalDataSeederTest extends TestCase
         $this->seedDeps();
         $this->seed(DemoPersonalDataSeeder::class);
 
-        $admin = User::where('email', 'admin@example.com')->first();
+        $admin = User::where('email', 'admin@gmail.com')->first();
         $this->assertGreaterThanOrEqual(5, Order::where('user_id', $admin->id)->count());
         $this->assertGreaterThanOrEqual(5, Wishlist::where('user_id', $admin->id)->count());
     }
@@ -65,7 +65,7 @@ class PersonalDataSeederTest extends TestCase
         $this->seedDeps();
         $this->seed(DemoPersonalDataSeeder::class);
 
-        $tcminh = User::where('email', 'tcminh@example.com')->first();
+        $tcminh = User::where('email', 'tcminh@gmail.com')->first();
         $ordersBefore = Order::where('user_id', $tcminh->id)->count();
         $wishlistBefore = Wishlist::where('user_id', $tcminh->id)->count();
         $reviewsBefore = Review::where('user_id', $tcminh->id)->count();
@@ -82,7 +82,7 @@ class PersonalDataSeederTest extends TestCase
         $this->seedDeps();
 
         $custom = User::create([
-            'email' => 'tcminh@example.com',
+            'email' => 'tcminh@gmail.com',
             'full_name' => 'Đã Đổi Tên',
             'password' => Hash::make('mật khẩu'),
             'status' => 'active',
