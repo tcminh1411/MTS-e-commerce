@@ -98,6 +98,10 @@
                         admin - toàn quyền
                         @elseif ($role->name === 'staff')
                         staff - quyền nhân viên
+                        @elseif ($role->name === 'sales')
+                        sales - bán hàng / CSKH
+                        @elseif ($role->name === 'catalog')
+                        catalog - sản phẩm &amp; nội dung
                         @else
                         warehouse - quyền kho
                         @endif

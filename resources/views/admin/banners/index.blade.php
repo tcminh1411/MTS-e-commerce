@@ -11,7 +11,7 @@
             Danh sách banner
             <span class="text-gray-500">({{ $banners->total() }})</span>
         </h2>
-        <x-admin.create-button :href="route('admin.banners.create')" label="+ Thêm banner" />
+        <x-admin.create-button :href="route('admin.banners.create')" label="Thêm banner" />
     </div>
 
     <form method="GET" action="{{ route('admin.banners.index') }}"
@@ -71,9 +71,9 @@
                     <tr>
                         <th class="px-3 py-2 w-16">#</th>
                         <th class="px-3 py-2 w-44">Ảnh</th>
-                        <th class="px-3 py-2 w-64" r>Tiêu đề / Link</th>
-                        <th class="px-3 py-2 w-32 text-center">Vị trí</th>
-                        <th class="px-3 py-2 w-12 text-center">Sort</th>
+                        <th class="px-3 py-2 w-64"><x-admin.sort-button label="Tiêu đề / Link" :column="2" /></th>
+                        <th class="px-3 py-2 w-32 text-center"><x-admin.sort-button label="Vị trí" :column="3" /></th>
+                        <th class="px-3 py-2 w-12 text-center"><x-admin.sort-button label="Sort" :column="4" /></th>
                         <th class="px-3 py-2 w-24 text-center">
                             Hiển thị
                         </th>
@@ -112,7 +112,7 @@
                         <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hiển thị</span>
                             @if ($b->is_active)
                             <x-admin.badge
-                                class="bg-green-100 text-green-800">Hiện</x-admin.badge>
+                                class="bg-orange-100 text-orange-800">Hiện</x-admin.badge>
                             @else
                             <x-admin.badge class="bg-gray-100 text-gray-700">Ẩn</x-admin.badge>
                             @endif
@@ -121,7 +121,7 @@
                             <div class="flex items-center gap-2">
                                 <x-admin.edit-link :href="route('admin.banners.edit', $b)" icon-only />
                                 <form method="POST" action="{{ route('admin.banners.destroy', $b) }}"
-                                    onsubmit="return confirm('Xoá banner #{{ $b->id }}?');">
+                                    data-confirm="Xoá banner #{{ $b->id }}?" data-confirm-tone="danger" data-confirm-ok="Xoá">
                                     @csrf
                                     @method ('DELETE')
                                     <x-admin.delete-button icon-only />

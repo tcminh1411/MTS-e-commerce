@@ -9,7 +9,7 @@
             Danh sách nhà cung cấp
             <span class="text-gray-500">({{ $suppliers->total() }})</span>
         </h2>
-        <x-admin.create-button :href="route('admin.suppliers.create')" label="+ Thêm nhà cung cấp" />
+        <x-admin.create-button :href="route('admin.suppliers.create')" label="Thêm nhà cung cấp" />
     </div>
 
     <form method="GET" action="{{ route('admin.suppliers.index') }}"
@@ -40,11 +40,11 @@
         <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
             <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                 <tr>
-                    <th class="px-4 py-3 text-left">Tên nhà cung cấp</th>
-                    <th class="px-4 py-3 text-left">MST</th>
-                    <th class="px-4 py-3 text-left">Liên hệ</th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên nhà cung cấp" :column="0" /></th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="MST" :column="1" /></th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Liên hệ" :column="2" /></th>
                     <th class="px-4 py-3 text-left">Địa chỉ</th>
-                    <th class="px-4 py-3 text-left">Trạng thái</th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>
@@ -73,7 +73,7 @@
                     </td>
                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         @if ($supplier->is_active)
-                        <x-admin.badge class="bg-green-100 text-green-700">Hoạt động</x-admin.badge>
+                        <x-admin.badge class="bg-orange-100 text-orange-800">Hoạt động</x-admin.badge>
                         @else
                         <x-admin.badge class="bg-gray-200 text-gray-700">Ngừng hoạt động</x-admin.badge>
                         @endif
@@ -81,7 +81,7 @@
                     <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
                         <x-admin.edit-link :href="route('admin.suppliers.edit', $supplier)" icon-only />
                         <form method="POST" action="{{ route('admin.suppliers.destroy', $supplier) }}" class="inline"
-                            onsubmit="return confirm('Bạn có chắc muốn xoá nhà cung cấp này?');">
+                            data-confirm="Bạn có chắc muốn xoá nhà cung cấp này?" data-confirm-tone="danger" data-confirm-ok="Xoá">
                             @csrf
                             @method ('DELETE')
                             <x-admin.delete-button icon-only />

@@ -98,11 +98,11 @@
                         >
                             <tr>
                                 <th class="px-3 py-2">#</th>
-                                <th class="px-3 py-2">Sản phẩm</th>
-                                <th class="px-3 py-2">Người viết</th>
-                                <th class="px-3 py-2">Sao</th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Sản phẩm" :column="1" /></th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Người viết" :column="2" /></th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Sao" :column="3" /></th>
                                 <th class="px-3 py-2">Nội dung</th>
-                                <th class="px-3 py-2">Hiển thị</th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Hiển thị" :column="5" /></th>
                                 <th class="px-3 py-2">Hành động</th>
                             </tr>
                         </thead>
@@ -114,7 +114,7 @@
                                     ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">#</span>
                                         {{ $rv->id }}
                                     </td>
-                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
+                                    <td data-sort-value="{{ $rv->product?->name ?? '(đã xoá)' }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
                                         <div class="font-medium text-gray-900">
                                             {{ $rv->product?->name ?? '(đã xoá)' }}
                                         </div>
@@ -137,7 +137,7 @@
                                     <td
                                         class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-yellow-500 md:whitespace-nowrap"
                                     ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sao</span>
-                                        {{ $rv->stars }}
+                                        <x-rating-stars :rating="$rv->rating" class="align-middle" />
                                         <span class="text-gray-500 text-xs sm:text-sm"
                                             >({{ $rv->rating }}/5)</span
                                         >
@@ -147,7 +147,7 @@
                                     </td>
                                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hiển thị</span>
                                         <span
-                                            class="inline-block rounded-lg sm:rounded-xl px-2 py-0.5 font-medium {{ $rv->is_visible ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm"
+                                            class="inline-block rounded-lg sm:rounded-xl px-2 py-0.5 font-medium {{ $rv->is_visible ? 'bg-orange-100 text-orange-800' : 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm"
                                         >
                                             {{ $rv->is_visible ? 'Đang hiển thị' : 'Đã ẩn' }}
                                         </span>

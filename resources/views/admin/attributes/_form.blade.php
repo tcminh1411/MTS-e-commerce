@@ -131,9 +131,10 @@
         <button
             type="button"
             id="add-attribute-value"
-            class="rounded-lg sm:rounded-xl border px-3 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm min-h-10 w-full sm:w-auto"
+            class="inline-flex items-center justify-center gap-1.5 rounded-lg sm:rounded-xl border px-3 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm min-h-10 w-full sm:w-auto"
         >
-            + Thêm giá trị
+            <x-icon name="plus" />
+            Thêm giá trị
         </button>
     </section>
 

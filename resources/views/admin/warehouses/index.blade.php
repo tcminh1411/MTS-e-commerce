@@ -10,7 +10,7 @@
             Danh sách kho hàng
             <span class="text-gray-500">({{ $warehouses->total() }})</span>
         </h2>
-        <x-admin.create-button :href="route('admin.warehouses.create')" label="+ Thêm kho" />
+        <x-admin.create-button :href="route('admin.warehouses.create')" label="Thêm kho" />
     </div>
 
     <form method="GET" action="{{ route('admin.warehouses.index') }}"
@@ -34,11 +34,11 @@
             <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                 <tr>
                     <th class="px-4 py-3 text-left">Mã</th>
-                    <th class="px-4 py-3 text-left">Tên kho</th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên kho" :column="1" /></th>
                     <th class="px-4 py-3 text-left">Điện thoại</th>
                     <th class="px-4 py-3 text-left">Địa chỉ</th>
-                    <th class="px-4 py-3 text-center">Số SP</th>
-                    <th class="px-4 py-3 text-center">Trạng thái</th>
+                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Số SP" :column="4" /></th>
+                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="5" /></th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>
@@ -62,14 +62,14 @@
                     </td>
                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         <span
-                            class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $w->is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm">
+                            class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $w->is_active ? 'bg-orange-100 text-orange-800' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm">
                             {{ $w->is_active ? 'Hoạt động' : 'Tạm dừng' }}
                         </span>
                     </td>
                     <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
                         <x-admin.edit-link :href="route('admin.warehouses.edit', $w)" icon-only />
                         <form method="POST" action="{{ route('admin.warehouses.destroy', $w) }}"
-                            class="inline-block ml-3" onsubmit="return confirm('Xoá kho này?');">
+                            class="inline-block ml-3" data-confirm="Xoá kho này?" data-confirm-tone="danger" data-confirm-ok="Xoá">
                             @csrf
                             @method ('DELETE')
                             <x-admin.delete-button icon-only />

@@ -54,11 +54,11 @@
             <thead class="hidden md:table-header-group bg-gray-50 border-b text-gray-600 text-left">
                 <tr>
                     <th class="px-4 py-3">#</th>
-                    <th class="px-4 py-3">Mã đơn</th>
+                    <th class="px-4 py-3"><x-admin.sort-button label="Mã đơn" :column="1" /></th>
                     <th class="px-4 py-3">Khách hàng</th>
-                    <th class="px-4 py-3 text-right">Tổng đơn</th>
-                    <th class="px-4 py-3">Trạng thái</th>
-                    <th class="px-4 py-3">Ngày yêu cầu</th>
+                    <th class="px-4 py-3 text-right"><x-admin.sort-button label="Tổng đơn" :column="3" /></th>
+                    <th class="px-4 py-3"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
+                    <th class="px-4 py-3"><x-admin.sort-button label="Ngày yêu cầu" :column="5" /></th>
                     <th class="px-4 py-3">Hành động</th>
                 </tr>
             </thead>
@@ -66,10 +66,10 @@
                 @forelse ($returns as $r)
                 @php
                 $st = [
-                'pending' => 'bg-yellow-100 text-yellow-800',
-                'approved' => 'bg-blue-100 text-blue-800',
-                'rejected' => 'bg-red-100 text-red-800',
-                'refunded' => 'bg-green-100 text-green-800',
+                'pending' => 'bg-yellow-300 text-ink',
+                'approved' => 'bg-orange-100 text-orange-800',
+                'rejected' => 'bg-red-600 text-white',
+                'refunded' => 'bg-neutral-800 text-white',
                 ][$r->status] ?? 'bg-gray-100 text-gray-700';
                 @endphp
                 <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">

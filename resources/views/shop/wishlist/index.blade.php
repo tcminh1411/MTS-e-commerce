@@ -5,14 +5,6 @@
 @section ('content')
     <x-shop.section-title title="Sản phẩm yêu thích" level="h1" class="mb-6" />
 
-    @if (session('info'))
-        <div
-            class="mb-4 px-4 py-3 rounded-lg bg-indigo-50 text-indigo-800 text-sm"
-        >
-            {{ session('info') }}
-        </div>
-    @endif
-
     @if ($items->isEmpty())
         <x-shop.empty-state>
             <p>Bạn chưa có sản phẩm yêu thích nào.</p>
@@ -36,7 +28,7 @@
                             @csrf
                             <x-shop.button type="submit" variant="secondary" size="icon"
                                 title="Xoá khỏi yêu thích" class="text-red-500 hover:bg-red-50">
-                                ✕
+                                <x-icon name="x-mark" class="h-4 w-4" />
                             </x-shop.button>
                         </form>
                     </div>

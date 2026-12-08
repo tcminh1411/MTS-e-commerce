@@ -11,7 +11,7 @@
                 Danh sách bài viết blog
                 <span class="text-gray-500">({{ $posts->total() }})</span>
             </h2>
-            <x-admin.create-button :href="route('admin.posts.create')" label="+ Thêm bài viết" />
+            <x-admin.create-button :href="route('admin.posts.create')" label="Thêm bài viết" />
         </div>
 
         <form
@@ -87,11 +87,11 @@
                     <tr>
                         <th class="px-4 py-3 text-left">ID</th>
                         <th class="px-4 py-3 text-left">Thumbnail</th>
-                        <th class="px-4 py-3 text-left">Tiêu đề</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tiêu đề" :column="2" /></th>
                         <th class="px-4 py-3 text-left">Danh mục</th>
-                        <th class="px-4 py-3 text-center">Trạng thái</th>
-                        <th class="px-4 py-3 text-center">Views</th>
-                        <th class="px-4 py-3 text-left">Ngày đăng</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Views" :column="5" /></th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Ngày đăng" :column="6" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -129,10 +129,10 @@
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Danh mục</span>
                                 {{ $post->category->name ?? '-' }}
                             </td>
-                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
+                            <td data-sort-value="{{ $post->status }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                                 @if ($post->status === \App\Models\Post::STATUS_PUBLISHED)
                                     <x-admin.badge
-                                        class="bg-green-100 text-green-700"
+                                        class="bg-orange-100 text-orange-800"
                                     >
                                         Đã đăng
                                     </x-admin.badge>
@@ -144,12 +144,12 @@
                                     </x-admin.badge>
                                 @endif
                             </td>
-                            <td
+                            <td data-sort-value="{{ $post->view_count }}"
                                 class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-600 text-xs sm:text-sm"
                             ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Views</span>
                                 {{ number_format($post->view_count) }}
                             </td>
-                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-500 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Ngày đăng</span>
+                            <td data-sort-value="{{ $post->published_at?->format('Y-m-d H:i:s') ?? '' }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-500 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Ngày đăng</span>
                                 {{ $post->published_at?->format('d/m/Y H:i') ?? '-' }}
                             </td>
                             <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
@@ -162,7 +162,9 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.posts.destroy', $post) }}"
-                                        onsubmit="return confirm('Xoá bài viết &quot;{{ $post->title }}&quot;?');"
+                                        data-confirm="Xoá bài viết &quot;{{ $post->title }}&quot;?"
+                                        data-confirm-tone="danger"
+                                        data-confirm-ok="Xoá"
                                         class="inline"
                                     >
                                         @csrf

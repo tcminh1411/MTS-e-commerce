@@ -10,10 +10,10 @@
 
         @php
         $statusColors = [
-        'pending' => 'bg-yellow-100 text-yellow-800',
-        'approved' => 'bg-blue-100 text-blue-800',
-        'rejected' => 'bg-red-100 text-red-800',
-        'refunded' => 'bg-green-100 text-green-800',
+        'pending' => 'bg-yellow-300 text-ink',
+        'approved' => 'bg-orange-100 text-orange-800',
+        'rejected' => 'bg-red-600 text-white',
+        'refunded' => 'bg-neutral-800 text-white',
         ];
         $st = $statusColors[$return->status] ?? 'bg-gray-100 text-gray-700';
         @endphp
@@ -135,8 +135,8 @@
                 @if ($return->status === 'pending')
                 {{-- APPROVE --}}
                 <div class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4">
-                    <h2 class="font-semibold mb-3 text-green-700">
-                        ✔ Chấp nhận
+                    <h2 class="mb-3 flex items-center gap-1.5 font-semibold text-green-700">
+                        <x-icon name="check" class="h-5 w-5" /> Chấp nhận
                     </h2>
                     <form method="POST" action="{{ route('admin.orders.returns.approve', $return) }}" class="space-y-3">
                         @csrf
@@ -215,17 +215,26 @@
                     <h2 class="font-semibold mb-3 text-blue-700">
                         Đánh dấu đã hoàn tiền
                     </h2>
-                    <p class="text-gray-500 mb-3 text-xs sm:text-sm">Sau khi chuyển khoản / hoàn tiền mặt cho khách, bấm nút dưới
-                        để đánh
-                        dấu đơn đã hoàn.</p>
-                    <form method="POST" action="{{ route('admin.orders.returns.markRefunded', $return) }}">
-                        @csrf
-                        @method ('PATCH')
-                        <button type="submit"
-                            class="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg sm:rounded-xl text-xs sm:text-sm min-h-10 sm:w-auto">
+                    @if ($return->order->payment_status === 'paid')
+                        <p class="text-gray-500 mb-3 text-xs sm:text-sm">Sau khi chuyển khoản / hoàn tiền mặt cho khách, bấm nút dưới
+                            để đánh dấu đơn đã hoàn.</p>
+                        <form method="POST" action="{{ route('admin.orders.returns.markRefunded', $return) }}">
+                            @csrf
+                            @method ('PATCH')
+                            <button type="submit"
+                                class="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg sm:rounded-xl text-xs sm:text-sm min-h-10 sm:w-auto">
+                                Đã hoàn tiền
+                            </button>
+                        </form>
+                    @else
+                        <p class="text-red-600 mb-3 text-xs sm:text-sm">
+                            Không thể hoàn tiền vì đơn hàng chưa thanh toán.
+                        </p>
+                        <button type="button" disabled
+                            class="w-full px-4 py-2 bg-gray-300 text-gray-500 rounded-lg sm:rounded-xl text-xs sm:text-sm min-h-10 sm:w-auto cursor-not-allowed">
                             Đã hoàn tiền
                         </button>
-                    </form>
+                    @endif
                 </div>
                 @endif
             </div>

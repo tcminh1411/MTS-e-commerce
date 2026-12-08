@@ -17,21 +17,20 @@
                 · Ghi nhận: {{ $order->placed_at->format('d/m/Y H:i') }}
                 @endif
             </p>
-            <x-admin.back-button :href="route('admin.orders.index')" />
         </div>
         <div class="flex items-center gap-2 sm:gap-3">
             @php
             $statusColors = [
-            'pending' => 'bg-yellow-100 text-yellow-800',
-            'confirmed' => 'bg-blue-100 text-blue-800',
-            'shipping' => 'bg-indigo-100 text-indigo-800',
-            'completed' => 'bg-green-100 text-green-800',
-            'cancelled' => 'bg-red-100 text-red-800',
+            'pending' => 'bg-yellow-300 text-ink',
+            'confirmed' => 'bg-orange-100 text-orange-800',
+            'shipping' => 'bg-orange-400 text-ink',
+            'completed' => 'bg-neutral-800 text-white',
+            'cancelled' => 'bg-red-600 text-white',
             ];
             $payColors = [
-            'unpaid' => 'bg-gray-100 text-gray-700',
-            'paid' => 'bg-green-100 text-green-800',
-            'refunded' => 'bg-orange-100 text-orange-800',
+            'unpaid' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300',
+            'paid' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600',
+            'refunded' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500',
             ];
             @endphp
             <a href="{{ route('admin.orders.invoice', $order) }}" target="_blank"
@@ -44,6 +43,7 @@
             <x-admin.badge class="{{ $payColors[$order->payment_status] ?? 'bg-gray-100 text-gray-700' }}">
                 {{ $paymentStatuses[$order->payment_status] ?? $order->payment_status }}
             </x-admin.badge>
+            <x-admin.back-button :href="route('admin.orders.index')" />
         </div>
     </div>
 </div>
@@ -52,7 +52,8 @@
     {{-- ==================== CỘT TRÁI (2/3) ==================== --}}
     <div class="lg:col-span-2 space-y-3 sm:space-y-6">
         @if ($itemsMissingVariant->isNotEmpty())
-        <div class="rounded-lg sm:rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4 text-amber-900 text-xs sm:text-sm">
+        <div
+            class="rounded-lg sm:rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4 text-amber-900 text-xs sm:text-sm">
             <p class="font-semibold">
                 Không thể giao đơn vì sản phẩm chưa được liên kết với biến thể hợp lệ để quản lý tồn kho:
             </p>
@@ -136,8 +137,10 @@
                 </thead>
                 <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                     @foreach ($order->items as $item)
-                    <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
+                    <tr
+                        class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
+                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span
+                                class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
                             <div class="font-medium">
                                 {{ $item->product_name }}
                             </div>
@@ -147,59 +150,85 @@
                             </div>
                             @endif
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-gray-500 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SKU</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-gray-500 text-xs sm:text-sm">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SKU</span>
                             {{ $item->sku ?? '-' }}
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Đơn giá</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Đơn giá</span>
                             {{ number_format($item->unit_price, 0, ',', '.') }} ₫
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SL</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SL</span>
                             {{ $item->quantity }}
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-medium"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Thành tiền</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-medium">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Thành tiền</span>
                             {{ number_format($item->line_total, 0, ',', '.') }} ₫
                         </td>
                     </tr>
                     @endforeach
                 </tbody>
-                <tfoot class="block space-y-3 p-1 md:space-y-0 md:p-0 bg-gray-50 md:table-footer-group text-xs sm:text-sm">
-                    <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                        <td colspan="4" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-gray-600">
+                <tfoot
+                    class="block space-y-3 p-1 md:space-y-0 md:p-0 bg-gray-50 md:table-footer-group text-xs sm:text-sm">
+                    <tr
+                        class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
+                        <td colspan="4"
+                            class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-gray-600">
                             Tạm tính:
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tạm tính</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tạm tính</span>
                             {{ number_format($order->subtotal, 0, ',', '.') }} ₫
                         </td>
                     </tr>
                     @if ($order->discount_amount > 0)
-                    <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                        <td colspan="4" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-red-600">
+                    <tr
+                        class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
+                        <td colspan="4"
+                            class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-red-600">
                             Giảm giá
                             @if ($order->coupon_code) ({{ $order->coupon_code }}) @endif
                             :
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-red-600"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giảm giá</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-red-600">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giảm giá</span>
                             -{{ number_format($order->discount_amount, 0, ',', '.') }} ₫
                         </td>
                     </tr>
                     @endif
-                    <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                        <td colspan="4" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-gray-600">
+                    <tr
+                        class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
+                        <td colspan="4"
+                            class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right text-gray-600">
                             Phí vận chuyển
                             @if ($order->shipping_rate_name)
                             <span class="text-xs sm:text-sm">({{ $order->shipping_rate_name }})</span>
                             @endif
                             :
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Phí vận chuyển ( )</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Phí vận chuyển (
+                                )</span>
                             {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫
                         </td>
                     </tr>
-                    <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 md:border-t">
-                        <td colspan="4" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-semibold">
+                    <tr
+                        class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 md:border-t">
+                        <td colspan="4"
+                            class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-semibold">
                             Tổng cộng:
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-bold text-indigo-700 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tổng cộng</span>
+                        <td
+                            class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-bold text-indigo-700 text-xs sm:text-sm">
+                            <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tổng cộng</span>
                             {{ number_format($order->total, 0, ',', '.') }} ₫
                         </td>
                     </tr>
@@ -250,10 +279,10 @@
                 @method ('PATCH')
 
                 <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Trạng thái mới</x-admin.label>
-                <x-admin.select name="to_status" x-model="toStatus" class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm">
-                    @foreach ($statuses as $key => $label)
+                <x-admin.select name="to_status" x-model="toStatus"
+                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm">
+                    @foreach ($availableStatuses as $key => $label)
                     <option value="{{ $key }}" @selected ($order->status === $key)
-                        @disabled ($key === 'completed' && ! in_array($order->status, ['shipping', 'completed'], true))
                         >
                         {{ $label }}
                         @if ($order->status === $key) (hiện tại)@endif
@@ -263,14 +292,14 @@
                 @error ('to_status')
                 <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
-                @if ($order->status !== 'shipping')
                 <p class="mb-3 text-gray-500 text-xs sm:text-sm">
-                    Chỉ hoàn thành đơn sau khi chuyển sang đang giao và trừ tồn kho.
+                    Trạng thái đơn hàng phải đi theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Có thể
+                    hủy đơn ở bất kỳ bước nào.
                 </p>
-                @endif
 
                 <div x-show="toStatus === 'shipping'" x-cloak class="mb-3" style="display: none">
-                    <x-admin.label for="warehouse-id" class="block font-medium mb-1 text-xs sm:text-sm">Kho xuất hàng</x-admin.label>
+                    <x-admin.label for="warehouse-id" class="block font-medium mb-1 text-xs sm:text-sm">Kho xuất hàng
+                    </x-admin.label>
                     <x-admin.select id="warehouse-id" name="warehouse_id"
                         x-bind:required="toStatus === 'shipping' && @js($order->status !== 'shipping')"
                         class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm">
@@ -294,7 +323,8 @@
                 </div>
 
                 <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Ghi chú (tuỳ chọn)</x-admin.label>
-                <textarea name="note" rows="3" maxlength="500" class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm"
+                <textarea name="note" rows="3" maxlength="500"
+                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm"
                     placeholder="VD: Đã gọi xác nhận với khách...">{{ old('note') }}</textarea>
                 @error ('note')
                 <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
@@ -316,9 +346,11 @@
                 @method ('PATCH')
 
                 <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Trạng thái thanh toán</x-admin.label>
-                <x-admin.select name="payment_status" class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm">
+                <x-admin.select name="payment_status"
+                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm">
                     @foreach ($paymentStatuses as $key => $label)
-                    <option value="{{ $key }}" @selected ($order->payment_status === $key)
+                    <option value="{{ $key }}" @disabled ($key==='refunded' && $order->payment_status === 'unpaid')
+                        @selected ($order->payment_status === $key)
                         >
                         {{ $label }}
                         @if ($order->payment_status === $key)
@@ -332,7 +364,8 @@
                 @enderror
 
                 <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Ghi chú (tuỳ chọn)</x-admin.label>
-                <textarea name="note" rows="2" maxlength="500" class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm"
+                <textarea name="note" rows="2" maxlength="500"
+                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm"
                     placeholder="VD: Đã nhận tiền COD từ shipper...">{{ old('note') }}</textarea>
                 @error ('note')
                 <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
@@ -383,7 +416,8 @@
                             @endif
                         </div>
                         @if ($h->note)
-                        <div class="mt-1 {{ $isPayment ? 'text-green-700' : 'italic text-gray-600' }} text-xs sm:text-sm">
+                        <div
+                            class="mt-1 {{ $isPayment ? 'text-green-700' : 'italic text-gray-600' }} text-xs sm:text-sm">
                             {{ $isPayment ? substr($h->note, 10) : $h->note }}
                         </div>
                         @endif

@@ -1,14 +1,31 @@
 {{-- Mẫu giao diện form sản phẩm trong trang quản trị. --}}
 @php
 // Tính toán sẵn dữ liệu ở PHP để JS không bị lỗi cú pháp và trình soạn thảo không báo đỏ
-$initialSelectedAttributes = array_map('intval', array_keys($assignedAttributeSettings ?? []));
-
+$initialSelectedAttributes = array_map(
+    'intval',
+    (array) old('attribute_ids', array_keys($assignedAttributeSettings ?? []))
+);
 $attributeMapData = [];
+$colorAttributeMapData = [];
+$colorImageOptions = [];
 foreach ($attributes as $attr) {
-$attributeMapData[$attr->id] = $attr->values->map(function ($val) {
-return ['id' => (int) $val->id, 'value' => $val->value];
-})->toArray();
+    $attributeMapData[$attr->id] = $attr->values->map(function ($value) {
+        return ['id' => (int) $value->id, 'value' => $value->value];
+    })->toArray();
+
+    if ($attr->type === 'color') {
+        $colorAttributeMapData[$attr->id] = $attributeMapData[$attr->id];
+
+        foreach ($attr->values as $value) {
+            $colorImageOptions[] = ['id' => (int) $value->id, 'label' => $value->value];
+        }
+    }
 }
+$defaultPrimaryImage = $product->images->firstWhere('is_primary', true) ?? $product->images->first();
+$selectedPrimaryImage = old(
+    'primary_image',
+    $defaultPrimaryImage ? 'existing:'.$defaultPrimaryImage->id : ''
+);
 @endphp
 
 @if ($errors->any())
@@ -24,7 +41,11 @@ return ['id' => (int) $val->id, 'value' => $val->value];
 {{-- Bọc toàn bộ bằng Alpine để share data giữa các cột và bảng biến thể --}}
 <div data-selected-attributes='@json($initialSelectedAttributes)'
     data-existing-variants='@json($existingVariants ?? [])' data-attribute-map='@json($attributeMapData)'
-    x-data="variantMatrix($el.dataset)" x-init="init()">
+    data-color-attribute-map='@json($colorAttributeMapData)'
+    x-data="variantMatrix($el.dataset)" x-init="init()"
+    @submit="validateImageColorMappings($event)"
+    @change="handleImageColorChange($event)"
+    @image-preview-updated="syncImageColorSelections()">
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
         {{-- CỘT TRÁI: THÔNG TIN CHÍNH --}}
@@ -60,7 +81,7 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                     let name = document.querySelector('input[name=name]').value;
                     let catSelect = document.querySelector('select[name=category_id]');
                     let category = catSelect.options[catSelect.selectedIndex]?.text || 'Sản phẩm';
-                    if(!name) { alert('Vui lòng nhập tên sản phẩm trước!'); return; }
+                    if(!name) { window.notify.warning('Vui lòng nhập tên sản phẩm trước!'); return; }
                     this.aiLoading = true;
                     fetch('{{ route('admin.products.generate-description') }}', {
                         method: 'POST',
@@ -69,19 +90,22 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                     })
                     .then(res => res.json())
                     .then(data => {
-                        if(data.ok) { document.querySelector('textarea[name=description]').value = data.description; } 
-                        else { alert('Lỗi: ' + data.message); }
+                        if(data.ok) {
+                            document.querySelector('textarea[name=description]').value = data.description;
+                            window.notify.success('Đã tạo mô tả sản phẩm bằng AI.');
+                        }
+                        else { window.notify.error('Lỗi: ' + data.message); }
                         this.aiLoading = false;
                     })
-                    .catch(err => { alert('Lỗi mạng!'); this.aiLoading = false; });
+                    .catch(err => { window.notify.error('Lỗi mạng!'); this.aiLoading = false; });
                 }
             }">
                 <div class="flex mb-1 flex-col sm:flex-row sm:items-center sm:justify-between">
                     <x-admin.label class="block font-medium text-xs sm:text-sm">Mô tả chi tiết</x-admin.label>
                     <button type="button" @click="genDescription()" :disabled="aiLoading"
                         class="px-3 py-1 bg-indigo-100 text-indigo-700 font-semibold rounded-lg sm:rounded-xl hover:bg-indigo-200 transition disabled:opacity-50 flex items-center gap-1 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
-                        <span x-show="!aiLoading">✨ Viết bằng AI</span>
-                        <span x-show="aiLoading">Đang viết... ⏳</span>
+                        <span x-show="!aiLoading" class="inline-flex items-center gap-1"><x-icon name="sparkles" /> Viết bằng AI</span>
+                        <span x-show="aiLoading">Đang viết...</span>
                     </button>
                 </div>
                 <textarea name="description" rows="6"
@@ -132,6 +156,7 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                         value="{{ old('height_cm', $product->height_cm) }}" class="w-full border rounded-lg sm:rounded-xl px-3 py-2" />
                 </div>
             </div>
+
         </div>
 
         {{-- CỘT PHẢI: THUỘC TÍNH VÀ CÀI ĐẶT --}}
@@ -171,7 +196,8 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                 <div class="rounded-lg sm:rounded-xl border border-gray-200 p-3 bg-white">
                     <x-admin.label class="flex items-center gap-2 font-medium cursor-pointer text-xs sm:text-sm">
                         <x-admin.input type="checkbox" name="attribute_ids[]" value="{{ $attribute->id }}"
-                            x-model.number="selectedAttributes" @change="generateVariants()" />
+                            x-model.number="selectedAttributes"
+                            @change="generateVariants()" />
                         <span>{{ $attribute->name }}</span>
                     </x-admin.label>
 
@@ -209,31 +235,138 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                 />
                 <span class="text-xs sm:text-sm">Sản phẩm nổi bật</span>
             </x-admin.label>
+        </div>
+    </div>
 
-            <div>
-                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Ảnh (tối đa 8)</x-admin.label>
-                <x-admin.input type="file" name="images[]" multiple accept="image/*" class="w-full text-sm" />
+    <div class="mt-6 space-y-5">
+        <div>
+            <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Ảnh (tối đa 8)</x-admin.label>
+            <x-admin.input
+                type="file"
+                name="images[]"
+                multiple
+                accept="image/*"
+                data-image-preview-target="#product-image-preview"
+                data-image-preview-template="#product-image-preview-template"
+                class="w-full text-sm"
+            />
+            <div id="product-image-preview" class="mt-2 hidden" aria-live="polite">
+                <div data-image-preview-grid class="grid grid-cols-1 gap-2 lg:grid-cols-2"></div>
             </div>
-
-            @if ($product->exists && $product->images->count())
-            <div>
-                <div class="font-medium mb-2 text-xs sm:text-sm">Ảnh hiện có (tick để xoá)</div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    @foreach ($product->images as $img)
-                    <x-admin.label class="relative border rounded-lg sm:rounded-xl overflow-hidden cursor-pointer group">
-                        <img src="{{ $img->url }}" class="h-20 w-20 object-cover sm:h-32 sm:w-32" />
-                        <x-admin.input type="checkbox" name="remove_images[]" value="{{ $img->id }}"
-                            class="absolute top-1 left-1" />
-                        @if ($img->is_primary)
-                        <x-admin.badge
-                            class="absolute bottom-1 right-1 bg-indigo-600 text-white text-[10px]">Chính</x-admin.badge>
-                        @endif
-                    </x-admin.label>
+            <p x-show="imageColorError" x-text="imageColorError" x-cloak
+                class="mt-1 text-xs text-red-600" role="alert"></p>
+            @error ('images')
+                <x-admin.error class="mt-1 text-xs text-red-600">{{ $message }}</x-admin.error>
+            @enderror
+            @error ('new_image_attribute_value_ids')
+                <x-admin.error class="mt-1 text-xs text-red-600">{{ $message }}</x-admin.error>
+            @enderror
+            @error ('existing_image_attribute_value_ids')
+                <x-admin.error class="mt-1 text-xs text-red-600">{{ $message }}</x-admin.error>
+            @enderror
+            @error ('primary_image')
+                <x-admin.error class="mt-1 text-xs text-red-600">{{ $message }}</x-admin.error>
+            @enderror
+            @foreach ($errors->getMessages() as $field => $messages)
+                @if (str_starts_with($field, 'images.') || str_starts_with($field, 'new_image_attribute_value_ids.') || str_starts_with($field, 'existing_image_attribute_value_ids.'))
+                    @foreach ($messages as $message)
+                        <x-admin.error class="mt-1 text-xs text-red-600">{{ $message }}</x-admin.error>
                     @endforeach
+                @endif
+            @endforeach
+        </div>
+
+        <template id="product-image-preview-template">
+            <div class="flex items-start gap-3 rounded-lg border bg-white p-2">
+                <img data-image-preview-image alt=""
+                    class="h-20 w-20 shrink-0 rounded-lg border object-cover" />
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-start justify-between gap-2">
+                        <p data-image-preview-filename class="truncate text-sm font-medium"></p>
+                        <button type="button" data-image-preview-remove
+                            class="shrink-0 rounded-lg bg-red-600 px-2 py-1 text-xs font-medium text-white hover:bg-red-700">
+                            Gỡ ảnh
+                        </button>
+                    </div>
+                    <label class="mt-2 block text-xs font-medium text-gray-700">
+                    Màu áp dụng
+                    <select data-image-color-value
+                            class="mt-1 w-full rounded-lg border-gray-300 text-sm">
+                            <option value="">Ảnh dùng chung</option>
+                        @foreach ($colorImageOptions as $colorImageOption)
+                            <option value="{{ $colorImageOption['id'] }}">{{ $colorImageOption['label'] }}</option>
+                        @endforeach
+                        </select>
+                    </label>
+                    <label class="mt-2 inline-flex items-center gap-2 text-xs font-medium text-gray-700">
+                    <input type="radio" name="primary_image" value="" data-image-primary
+                        class="border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                    <span>Chọn làm ảnh chính</span>
+                    </label>
                 </div>
             </div>
-            @endif
+        </template>
+
+        @if ($product->exists && $product->images->count())
+        <div>
+            <div class="mb-2">
+                <div class="font-medium text-xs sm:text-sm">Ảnh hiện có</div>
+                <p class="mt-1 text-xs text-gray-500">Ảnh được xóa khi lưu sản phẩm.</p>
+            </div>
+            <div class="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                @foreach ($product->images as $img)
+                <div x-data="{ markedForRemoval: false }"
+                    @click="if ($event.target.matches('[data-remove-existing-image]')) { $nextTick(() => syncPrimaryImageSelection()) }"
+                    :class="{ 'opacity-60 border-red-300 bg-red-50': markedForRemoval }"
+                    class="relative flex items-start gap-3 overflow-hidden rounded-lg border p-2 sm:rounded-xl">
+                    <img src="{{ $img->url }}" alt="{{ $img->alt ?: $product->name }}"
+                        class="h-20 w-20 shrink-0 rounded-lg border object-cover sm:h-24 sm:w-24" />
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-start justify-between gap-2">
+                            <label for="existing-image-color-values-{{ $img->id }}"
+                                class="block text-xs font-medium text-gray-700">
+                                Màu áp dụng
+                            </label>
+                            <button type="button" data-remove-existing-image
+                                @click="markedForRemoval = !markedForRemoval"
+                                :aria-pressed="markedForRemoval"
+                                class="shrink-0 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50">
+                                <span x-text="markedForRemoval ? 'Hoàn tác' : 'Xóa ảnh'">Xóa ảnh</span>
+                            </button>
+                        </div>
+                        @php($selectedImageColorId = old(
+                            "existing_image_attribute_value_ids.{$img->id}",
+                            $img->attribute_value_id ?? ''
+                        ))
+                        <select id="existing-image-color-values-{{ $img->id }}"
+                            name="existing_image_attribute_value_ids[{{ $img->id }}]"
+                            data-image-color-value
+                            x-bind:disabled="markedForRemoval"
+                            class="mt-1 w-full rounded-lg border-gray-300 text-sm">
+                            <option value="">Ảnh dùng chung</option>
+                            @foreach ($colorImageOptions as $colorImageOption)
+                                <option value="{{ $colorImageOption['id'] }}"
+                                    @selected((string) $selectedImageColorId === (string) $colorImageOption['id'])>
+                                    {{ $colorImageOption['label'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <label class="mt-2 inline-flex items-center gap-2 text-xs font-medium text-gray-700">
+                            <input type="radio" name="primary_image" value="existing:{{ $img->id }}"
+                                data-image-primary
+                                @checked($selectedPrimaryImage === 'existing:'.$img->id)
+                                x-bind:disabled="markedForRemoval"
+                                class="border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                            <span>Chọn làm ảnh chính</span>
+                        </label>
+                        <x-admin.input type="hidden" name="remove_images[]" value="{{ $img->id }}"
+                            x-bind:disabled="!markedForRemoval" />
+                    </div>
+                </div>
+                @endforeach
+            </div>
         </div>
+        @endif
     </div>
 
     {{-- BẢNG MA TRẬN BIẾN THỂ --}}
@@ -241,8 +374,8 @@ return ['id' => (int) $val->id, 'value' => $val->value];
         <div class="flex mb-3 flex-col sm:flex-row sm:items-center sm:justify-between">
             <h4 class="font-bold text-gray-800 text-base sm:text-xl">Danh sách biến thể được tạo</h4>
             <button type="button" @click="syncParentValues()"
-                class="px-3 py-1.5 bg-yellow-100 text-yellow-800 font-semibold rounded-lg sm:rounded-xl border border-yellow-300 hover:bg-yellow-200 transition text-xs sm:text-sm min-h-10 w-full sm:w-auto">
-                ⚡ Áp dụng chỉ số phía trên cho tất cả
+                class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-yellow-100 text-yellow-800 font-semibold rounded-lg sm:rounded-xl border border-yellow-300 hover:bg-yellow-200 transition text-xs sm:text-sm min-h-10 w-full sm:w-auto">
+                <x-icon name="bolt" /> Áp dụng chỉ số phía trên cho tất cả
             </button>
         </div>
         <div class="overflow-visible bg-transparent">
@@ -321,9 +454,11 @@ return ['id' => (int) $val->id, 'value' => $val->value];
         Alpine.data('variantMatrix', (dataset) => ({
             selectedAttributes: JSON.parse(dataset.selectedAttributes),
             selectedValues: [],
+            imageColorError: '',
             variants: [],
             existingVariants: JSON.parse(dataset.existingVariants),
             attributeMap: JSON.parse(dataset.attributeMap),
+            colorAttributeMap: JSON.parse(dataset.colorAttributeMap),
 
             init() {
                 if (this.existingVariants.length > 0) {
@@ -334,6 +469,99 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                         });
                     });
                     this.variants = JSON.parse(JSON.stringify(this.existingVariants));
+                }
+                this.syncImageColorSelections();
+                this.syncPrimaryImageSelection();
+            },
+
+            colorImageOptions() {
+                return this.selectedAttributes.flatMap(attributeId => {
+                    const values = this.colorAttributeMap[attributeId];
+
+                    if (!values) {
+                        return [];
+                    }
+
+                    return values
+                        .filter(value => this.selectedValues.includes(Number(value.id)))
+                        .map(value => ({
+                            id: String(value.id),
+                            label: value.value,
+                        }));
+                });
+            },
+
+            syncImageColorSelections() {
+                this.imageColorError = '';
+                const selects = Array.from(this.$root.querySelectorAll('[data-image-color-value]'))
+                    .filter(select => !select.disabled);
+                const selectedValues = selects
+                    .map(select => String(select.value))
+                    .filter(value => value !== '');
+                const options = this.colorImageOptions();
+
+                selects.forEach(select => {
+                    const selectedValue = String(select.value);
+                    const valuesUsedByOtherImages = new Set(
+                        selectedValues.filter(value => value !== selectedValue)
+                    );
+                    select.replaceChildren(new Option('Ảnh dùng chung', ''));
+
+                    options.forEach(({ id, label }) => {
+                        if (!valuesUsedByOtherImages.has(id) || id === selectedValue) {
+                            select.add(new Option(label, id));
+                        }
+                    });
+
+                    select.value = options.some(option => option.id === selectedValue)
+                        ? selectedValue
+                        : '';
+                });
+            },
+
+            handleImageColorChange(event) {
+                if (event.target.matches('[data-image-color-value]')) {
+                    this.imageColorError = '';
+                    this.syncImageColorSelections();
+                }
+            },
+
+            validateImageColorMappings(event) {
+                this.imageColorError = '';
+                const allowedValues = new Set(this.colorImageOptions().map(option => option.id));
+                const usedValues = new Set();
+
+                for (const select of this.$root.querySelectorAll('[data-image-color-value]')) {
+                    if (select.disabled || select.value === '') {
+                        continue;
+                    }
+
+                    if (!allowedValues.has(String(select.value))) {
+                        this.imageColorError = 'Chỉ chọn màu đang được dùng trong biến thể.';
+                        event.preventDefault();
+                        return;
+                    }
+
+                    if (usedValues.has(String(select.value))) {
+                        this.imageColorError = 'Mỗi màu chỉ được liên kết với một ảnh.';
+                        event.preventDefault();
+                        return;
+                    }
+
+                    usedValues.add(String(select.value));
+                }
+            },
+
+            syncPrimaryImageSelection() {
+                const availablePrimaryInputs = Array.from(
+                    this.$root.querySelectorAll('input[name="primary_image"]:not(:disabled)')
+                );
+
+                if (!availablePrimaryInputs.some(input => input.checked) && availablePrimaryInputs.length > 0) {
+                    const existingImage = availablePrimaryInputs.find(input =>
+                        input.value.startsWith('existing:')
+                    );
+                    (existingImage || availablePrimaryInputs[0]).checked = true;
                 }
             },
 
@@ -362,13 +590,21 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                 let selectedVals = this.selectedValues.map(Number);
 
                 selectedAttrs.forEach(attrId => {
-                    let vals = this.attributeMap[attrId].filter(v => selectedVals.includes(v
+                    let vals = (this.attributeMap[attrId] ?? []).filter(v => selectedVals.includes(v
                         .id));
                     if (vals.length > 0) valueGroups.push(vals);
                 });
 
-                let combinations = valueGroups.length > 0 ? valueGroups.reduce((a, b) => a.flatMap(d =>
-                    b.map(e => [d, e].flat()))) : [];
+                let combinations = valueGroups.reduce(
+                    (combinations, group) => combinations.flatMap(combo =>
+                        group.map(value => [...combo, value])
+                    ),
+                    [[]]
+                );
+
+                if (valueGroups.length === 0) {
+                    combinations = [];
+                }
 
                 let newVariants = [];
                 let defaultPrice = this.getParentVal('input[name=price]') || 0;
@@ -404,6 +640,7 @@ return ['id' => (int) $val->id, 'value' => $val->value];
                     }
                 });
                 this.variants = newVariants;
+                this.syncImageColorSelections();
             }
         }));
     });

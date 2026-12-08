@@ -16,31 +16,34 @@
 
         @php
     $statusLabels = [
-    'pending' => ['label' => 'Chờ xử lý', 'class' => 'bg-yellow-100 text-yellow-800'],
-    'confirmed' => ['label' => 'Đã xác nhận', 'class' => 'bg-indigo-100 text-indigo-800'],
-    'shipping' => ['label' => 'Đang giao', 'class' => 'bg-indigo-100 text-indigo-800'],
-    'completed' => ['label' => 'Hoàn thành', 'class' => 'bg-green-100 text-green-800'],
-    'cancelled' => ['label' => 'Đã hủy', 'class' => 'bg-red-100 text-red-800'],
+    'pending' => ['label' => 'Chờ xử lý', 'class' => 'bg-yellow-300 text-ink'],
+    'confirmed' => ['label' => 'Đã xác nhận', 'class' => 'bg-orange-100 text-orange-800'],
+    'shipping' => ['label' => 'Đang giao', 'class' => 'bg-orange-400 text-ink'],
+    'completed' => ['label' => 'Hoàn thành', 'class' => 'bg-neutral-800 text-white'],
+    'cancelled' => ['label' => 'Đã hủy', 'class' => 'bg-red-600 text-white'],
     ];
     $paymentLabels = [
-    'unpaid' => ['label' => 'Chưa thanh toán', 'class' => 'bg-gray-100 text-gray-800'],
-    'paid' => ['label' => 'Đã thanh toán', 'class' => 'bg-green-100 text-green-800'],
-    'refunded' => ['label' => 'Đã hoàn tiền', 'class' => 'bg-yellow-100 text-yellow-800'],
+    'unpaid' => ['label' => 'Chưa thanh toán', 'class' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300'],
+    'paid' => ['label' => 'Đã thanh toán', 'class' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600'],
+    'refunded' => ['label' => 'Đã hoàn tiền', 'class' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500'],
     ];
     $st = $statusLabels[$order->status] ?? ['label' => $order->status, 'class' => 'bg-gray-100 text-gray-800'];
     $pm = $paymentLabels[$order->payment_status] ?? ['label' => $order->payment_status, 'class' => 'bg-gray-100
     text-gray-800'];
+    $existingReviews = $order->reviews->keyBy('product_id');
+    $needsReview = $order->status === 'completed'
+        && $order->items->contains(fn ($item) => $item->product_id && ! $existingReviews->has($item->product_id));
     @endphp
 
         {{-- Header --}}
         <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <div class="text-sm text-gray-500">Mã đơn hàng</div>
+                    <div class="text-base text-gray-500">Mã đơn hàng</div>
                     <div class="text-xl font-mono font-bold">
                         {{ $order->order_number }}
                     </div>
-                    <div class="text-sm text-gray-500 mt-1">
+                    <div class="text-base text-gray-500 mt-1">
                         Đặt lúc: {{ $order->placed_at?->format('d/m/Y H:i') }}
                     </div>
                 </div>
@@ -51,15 +54,30 @@
                     <x-shop.badge class="{{ $pm['class'] }}">
                         {{ $pm['label'] }}
                     </x-shop.badge>
+                    @if ($canConfirmReceipt)
+                        <form
+                            method="POST"
+                            action="{{ route('orders.confirm-received', $order) }}"
+                            data-confirm="Bạn xác nhận đã nhận được hàng?"
+                            data-confirm-title="Xác nhận nhận hàng"
+                            data-confirm-ok="Đã nhận hàng"
+                        >
+                            @csrf
+                            @method('PATCH')
+                            <x-shop.button type="submit" variant="primary" size="sm"
+                                class="bg-green-600 hover:bg-green-700">
+                                Xác nhận đã nhận hàng
+                            </x-shop.button>
+                        </form>
+                    @endif
                     @if ($canCancel)
                         <form
                             method="POST"
                             action="{{ route('orders.cancel', $order) }}"
-                            onsubmit="
-                                return confirm(
-                                    'Bạn có chắc muốn hủy đơn hàng này?',
-                                );
-                            "
+                            data-confirm="Bạn có chắc muốn hủy đơn hàng này?"
+                            data-confirm-title="Hủy đơn hàng"
+                            data-confirm-ok="Hủy đơn"
+                            data-confirm-tone="danger"
                         >
                             @csrf
                             <x-shop.button type="submit" variant="secondary" size="sm"
@@ -72,7 +90,7 @@
             </div>
         </div>
 
-        @if ($order->status === 'completed')
+        @if ($needsReview)
             <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50 p-4">
                 <p class="text-sm text-indigo-900">
                     Đơn hàng đã hoàn thành. Chia sẻ cảm nhận của bạn về sản phẩm nhé.
@@ -87,7 +105,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div class="rounded-xl bg-white p-4 shadow sm:p-6">
                 <x-shop.section-title title="Người nhận" class="mb-3" />
-                <dl class="space-y-2 text-sm">
+                <dl class="space-y-2 text-base">
                     <div>
                         <span class="text-gray-500">Họ tên:</span>
                         <span
@@ -123,7 +141,7 @@
 
             <div class="rounded-xl bg-white p-4 shadow sm:p-6">
                 <x-shop.section-title title="Thanh toán & Vận chuyển" class="mb-3" />
-                <dl class="space-y-2 text-sm">
+                <dl class="space-y-2 text-base">
                     <div>
                         <span class="text-gray-500">Phương thức:</span>
                         <span class="font-medium">
@@ -164,7 +182,7 @@
                     Bạn có thể đánh giá sản phẩm sau khi đơn hàng hoàn thành.
                 </p>
             @endif
-            <table class="w-full text-sm">
+            <table class="w-full text-base">
                 <thead class="hidden md:table-header-group">
                     <tr class="text-left border-b">
                         <th class="pb-2">Sản phẩm</th>
@@ -174,9 +192,6 @@
                     </tr>
                 </thead>
                 <tbody class="block md:table-row-group">
-                    @php
-                    $existingReviews = $order->reviews->keyBy('product_id');
-                @endphp
                     @foreach ($order->items as $item)
                         <tr class="grid grid-cols-2 gap-x-3 gap-y-2 border-b py-3 last:border-0 md:table-row md:py-0">
                             <td class="col-span-2 block py-0 md:table-cell md:py-2">
@@ -184,12 +199,12 @@
                                     {{ $item->product_name }}
                                 </div>
                                 @if ($item->variant_name)
-                                    <div class="text-gray-500 text-xs">
+                                    <div class="text-gray-500 text-sm">
                                         {{ $item->variant_name }}
                                     </div>
                                 @endif
                                 @if ($item->sku)
-                                    <div class="text-gray-400 text-xs">
+                                    <div class="text-gray-400 text-sm">
                                         SKU: {{ $item->sku }}
                                     </div>
                                 @endif
@@ -200,7 +215,7 @@
                                             <div
                                                 class="text-yellow-500 text-xs mt-1"
                                             >
-                                                {{ $rev->stars }}
+                                                <x-rating-stars :rating="$rev->rating" size="h-3.5 w-3.5" class="align-middle" />
                                                 <span class="text-gray-500"
                                                     >(đã đánh giá)</span
                                                 >
@@ -217,7 +232,7 @@
                                             href="{{ route('orders.reviews.create', ['order' => $order, 'product_id' => $item->product_id]) }}"
                                             variant="ghost" size="sm"
                                             class="mt-2 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">
-                                            ⭐ Viết đánh giá
+                                            <x-icon name="star" /> Viết đánh giá
                                         </x-shop.button>
                                     @endif
                                 @endif
@@ -237,7 +252,7 @@
                         </tr>
                     @endforeach
                 </tbody>
-                <tfoot class="block text-sm md:table-footer-group">
+                <tfoot class="block text-base md:table-footer-group">
                     <tr class="grid grid-cols-2 gap-3 md:table-row">
                         <td colspan="3" class="col-span-1 block pt-3 text-left text-gray-600 md:col-span-3 md:table-cell md:text-right">
                             Tạm tính:
@@ -264,7 +279,7 @@
                             <x-shop.price class="font-normal">{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
-                    <tr class="grid grid-cols-2 gap-3 text-sm font-bold md:table-row">
+                    <tr class="grid grid-cols-2 gap-3 text-base font-bold md:table-row">
                         <td colspan="3" class="col-span-1 block pt-2 text-left md:col-span-3 md:table-cell md:text-right">Tổng cộng:</td>
                         <td class="block pt-2 text-left text-indigo-700 md:table-cell md:text-right">
                             <x-shop.price tone="brand">{{ number_format($order->total, 0, ',', '.') }} ₫</x-shop.price>
@@ -329,16 +344,16 @@
         @if ($order->returnRequest)
             @php
     $rLabels = [
-    'pending' => ['Chờ xử lý', 'bg-yellow-100 text-yellow-800'],
-    'approved' => ['Đã chấp nhận', 'bg-indigo-100 text-indigo-800'],
-    'rejected' => ['Đã từ chối', 'bg-red-100 text-red-800'],
-    'refunded' => ['Đã hoàn tiền', 'bg-green-100 text-green-800'],
+    'pending' => ['Chờ xử lý', 'bg-yellow-300 text-ink'],
+    'approved' => ['Đã chấp nhận', 'bg-orange-100 text-orange-800'],
+    'rejected' => ['Đã từ chối', 'bg-red-600 text-white'],
+    'refunded' => ['Đã hoàn tiền', 'bg-neutral-800 text-white'],
     ];
     $rInfo = $rLabels[$order->returnRequest->status] ?? [$order->returnRequest->status, 'bg-gray-100 text-gray-800'];
     @endphp
             <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
                 <x-shop.section-title title="Yêu cầu trả hàng" class="mb-3" />
-                <div class="text-sm space-y-2">
+                <div class="text-base space-y-2">
                     <div>
                         <span class="text-gray-500">Trạng thái:</span>
                         <x-shop.badge class="{{ $rInfo[1] }}">

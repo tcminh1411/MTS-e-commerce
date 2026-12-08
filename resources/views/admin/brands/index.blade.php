@@ -9,7 +9,7 @@
                 Danh sách thương hiệu
                 <span class="text-gray-500">({{ $brands->total() }})</span>
             </h2>
-            <x-admin.create-button :href="route('admin.brands.create')" label="+ Thêm thương hiệu" />
+            <x-admin.create-button :href="route('admin.brands.create')" label="Thêm thương hiệu" />
         </div>
 
         <form
@@ -52,10 +52,10 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                     <tr>
                         <th class="px-4 py-3 text-left">Logo</th>
-                        <th class="px-4 py-3 text-left">Tên</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên" :column="1" /></th>
                         <th class="px-4 py-3 text-left">Slug</th>
-                        <th class="px-4 py-3 text-center">Sản phẩm</th>
-                        <th class="px-4 py-3 text-center">Trạng thái</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Sản phẩm" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -89,7 +89,7 @@
                             </td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                                 <span
-                                    class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $b->is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm"
+                                    class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $b->is_active ? 'bg-orange-100 text-orange-800' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm"
                                 >
                                     {{ $b->is_active ? 'Hoạt động' : 'Ẩn' }}
                                 </span>
@@ -102,9 +102,9 @@
                                     method="POST"
                                     action="{{ route('admin.brands.destroy', $b) }}"
                                     class="inline"
-                                    onsubmit="
-                                        return confirm('Xoá thương hiệu này?');
-                                    "
+                                    data-confirm="Xoá thương hiệu này?"
+                                    data-confirm-tone="danger"
+                                    data-confirm-ok="Xoá"
                                 >
                                     @csrf
                                     @method ('DELETE')

@@ -4,11 +4,6 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        @if (session('error'))
-            <div class="rounded-lg sm:rounded-xl bg-red-100 p-3 text-red-800 text-xs sm:text-sm">
-                {{ session('error') }}
-            </div>
-        @endif
         @if ($errors->any())
             <div class="rounded-lg sm:rounded-xl bg-red-100 p-3 text-red-800 text-xs sm:text-sm">
                 <ul class="list-inside list-disc">
@@ -24,7 +19,7 @@
                 Danh sách thuộc tính
                 <span class="text-gray-500">({{ $attributes->total() }})</span>
             </h2>
-            <x-admin.create-button :href="route('admin.attributes.create')" label="+ Thêm thuộc tính" />
+            <x-admin.create-button :href="route('admin.attributes.create')" label="Thêm thuộc tính" />
         </div>
 
         <form
@@ -66,11 +61,11 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                     <tr>
                         <th class="px-4 py-3 text-left">#</th>
-                        <th class="px-4 py-3 text-left">Tên</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên" :column="1" /></th>
                         <th class="px-4 py-3 text-left">Slug</th>
-                        <th class="px-4 py-3 text-center">Kiểu</th>
-                        <th class="px-4 py-3 text-center">Giá trị</th>
-                        <th class="px-4 py-3 text-center">Sản phẩm</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Kiểu" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Giá trị" :column="4" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Sản phẩm" :column="5" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -91,7 +86,9 @@
                                     method="POST"
                                     action="{{ route('admin.attributes.destroy', $attribute) }}"
                                     class="inline"
-                                    onsubmit="return confirm('Xoá thuộc tính này?')"
+                                    data-confirm="Xoá thuộc tính này?"
+                                    data-confirm-tone="danger"
+                                    data-confirm-ok="Xoá"
                                 >
                                     @csrf
                                     @method ('DELETE')

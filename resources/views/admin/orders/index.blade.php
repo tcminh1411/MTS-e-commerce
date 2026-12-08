@@ -68,7 +68,7 @@
 
         @if (array_filter($filters ?? []))
         <div class="mt-2 text-xs sm:text-sm">
-            <a href="{{ route('admin.orders.index') }}" class="text-indigo-600 hover:underline">✕ Xoá bộ lọc</a>
+            <a href="{{ route('admin.orders.index') }}" class="inline-flex items-center gap-1 text-indigo-600 hover:underline"><x-icon name="x-mark" /> Xoá bộ lọc</a>
         </div>
         @endif
     </div>
@@ -79,12 +79,12 @@
             <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                     <tr>
-                        <th class="px-4 py-3 text-left">Mã đơn</th>
-                        <th class="px-4 py-3 text-left">Khách hàng</th>
-                        <th class="px-4 py-3 text-right">Tổng tiền</th>
-                        <th class="px-4 py-3 text-center">Trạng thái</th>
-                        <th class="px-4 py-3 text-center">Thanh toán</th>
-                        <th class="px-4 py-3 text-center">Ngày tạo</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Mã đơn" :column="0" /></th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Khách hàng" :column="1" /></th>
+                        <th class="px-4 py-3 text-right"><x-admin.sort-button label="Tổng tiền" :column="2" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Thanh toán" :column="4" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Ngày tạo" :column="5" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -94,7 +94,7 @@
                         <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono font-medium text-indigo-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Mã đơn</span>
                             {{ $o->order_number }}
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Khách hàng</span>
+                        <td data-sort-value="{{ $o->recipient_name }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Khách hàng</span>
                             <div class="font-medium">
                                 {{ $o->recipient_name }}
                             </div>
@@ -111,41 +111,41 @@
                             </div>
                             @endif
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-medium"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tổng tiền</span>
+                        <td data-sort-value="{{ $o->total }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right font-medium"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tổng tiền</span>
                             {{ number_format($o->total, 0, ',', '.') }} ₫
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
+                        <td data-sort-value="{{ $o->status }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                             @php
                             $statusColors = [
-                            'pending' => 'bg-yellow-100 text-yellow-800',
-                            'confirmed' => 'bg-blue-100 text-blue-800',
-                            'shipping' => 'bg-indigo-100 text-indigo-800',
-                            'completed' => 'bg-green-100 text-green-800',
-                            'cancelled' => 'bg-red-100 text-red-800',
+                            'pending' => 'bg-yellow-300 text-ink',
+                            'confirmed' => 'bg-orange-100 text-orange-800',
+                            'shipping' => 'bg-orange-400 text-ink',
+                            'completed' => 'bg-neutral-800 text-white',
+                            'cancelled' => 'bg-red-600 text-white',
                             ];
                             @endphp
                             <span
-                                class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $statusColors[$o->status] ?? 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm">
+                                class="inline-block w-32 px-2 py-0.5 text-center rounded-lg sm:rounded-xl {{ $statusColors[$o->status] ?? 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm">
                                 {{ $statuses[$o->status] ?? $o->status }}
                             </span>
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Thanh toán</span>
+                        <td data-sort-value="{{ $o->payment_status }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Thanh toán</span>
                             @php
                             $payColors = [
-                            'unpaid' => 'bg-gray-100 text-gray-700',
-                            'paid' => 'bg-green-100 text-green-800',
-                            'refunded' => 'bg-orange-100 text-orange-800',
+                            'unpaid' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300',
+                            'paid' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600',
+                            'refunded' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500',
                             ];
                             @endphp
                             <span
-                                class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $payColors[$o->payment_status] ?? 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm">
+                                class="inline-block w-32 px-2 py-0.5 text-center rounded-lg sm:rounded-xl {{ $payColors[$o->payment_status] ?? 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm">
                                 {{ $paymentStatuses[$o->payment_status] ?? $o->payment_status }}
                             </span>
                             <div class="text-gray-500 mt-1 uppercase text-xs sm:text-sm">
                                 {{ $o->payment_method }}
                             </div>
                         </td>
-                        <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-500 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Ngày tạo</span>
+                        <td data-sort-value="{{ $o->created_at?->format('Y-m-d H:i:s') }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-500 text-xs sm:text-sm"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Ngày tạo</span>
                             {{ $o->created_at->format('d/m/Y H:i') }}
                         </td>
                         <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">

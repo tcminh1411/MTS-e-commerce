@@ -61,7 +61,7 @@
                     </template>
                 </x-admin.select>
                 <button type="button" x-show="selectedProductId" @click="addToCart()"
-                    class="px-4 py-2 bg-gray-800 text-white rounded-lg sm:rounded-xl hover:bg-gray-900 whitespace-nowrap text-xs sm:text-sm min-h-10 w-full sm:w-auto">+ Thêm
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-gray-800 text-white rounded-lg sm:rounded-xl hover:bg-gray-900 whitespace-nowrap text-xs sm:text-sm min-h-10 w-full sm:w-auto"><x-icon name="plus" />Thêm
                     vào danh sách</button>
             </div>
         </div>
@@ -252,7 +252,7 @@
                 addToCart() {
                     if (!this.selectedProductId) return;
                     if (this.selectedVariantIds.length === 0) {
-                        alert('Vui lòng tích chọn ít nhất 1 biến thể.');
+                        window.notify.warning('Vui lòng tích chọn ít nhất 1 biến thể.');
                         return;
                     }
                     let product = this.productsData.find(p => String(p.id) === String(this
@@ -282,8 +282,9 @@
                     if (addedCount > 0) {
                         this.selectedProductId = '';
                         this.resetVariants();
+                        window.notify.success(`Đã thêm ${addedCount} biến thể vào phiếu.`);
                     } else {
-                        alert('Vui lòng nhập số lượng lớn hơn 0 cho các biến thể đã chọn.');
+                        window.notify.warning('Vui lòng nhập số lượng lớn hơn 0 cho các biến thể đã chọn.');
                     }
                 },
                 removeFromCart(index) {

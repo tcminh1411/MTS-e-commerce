@@ -11,7 +11,7 @@
                 Danh sách danh mục blog
                 <span class="text-gray-500">({{ $categories->total() }})</span>
             </h2>
-            <x-admin.create-button :href="route('admin.post_categories.create')" label="+ Thêm danh mục blog" />
+            <x-admin.create-button :href="route('admin.post_categories.create')" label="Thêm danh mục blog" />
         </div>
 
         <form
@@ -72,11 +72,11 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600 uppercase text-xs sm:text-sm">
                     <tr>
                         <th class="px-4 py-3 text-left">ID</th>
-                        <th class="px-4 py-3 text-left">Tên</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên" :column="1" /></th>
                         <th class="px-4 py-3 text-left">Slug</th>
-                        <th class="px-4 py-3 text-center">Số bài</th>
-                        <th class="px-4 py-3 text-center">Thứ tự</th>
-                        <th class="px-4 py-3 text-center">Trạng thái</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Số bài" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Thứ tự" :column="4" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="5" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -102,7 +102,7 @@
                             </td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                                 @if ($category->is_active)
-                                    <x-admin.badge class="bg-green-100 text-green-700">Hiển thị</x-admin.badge>
+                                    <x-admin.badge class="bg-orange-100 text-orange-800">Hiển thị</x-admin.badge>
                                 @else
                                     <x-admin.badge class="bg-gray-200 text-gray-600">Đang ẩn</x-admin.badge>
                                 @endif
@@ -113,7 +113,9 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.post_categories.destroy', $category) }}"
-                                        onsubmit="return confirm('Xoá danh mục &quot;{{ $category->name }}&quot;? Các bài viết sẽ chuyển sang &quot;Chưa phân loại&quot;.');"
+                                        data-confirm="Xoá danh mục &quot;{{ $category->name }}&quot;? Các bài viết sẽ chuyển sang &quot;Chưa phân loại&quot;."
+                                        data-confirm-tone="danger"
+                                        data-confirm-ok="Xoá"
                                         class="inline"
                                     >
                                         @csrf

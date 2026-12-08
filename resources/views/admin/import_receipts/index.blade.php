@@ -9,7 +9,7 @@
             Danh sách phiếu nhập kho
             <span class="text-gray-500">({{ $receipts->total() }})</span>
         </h2>
-        <x-admin.create-button :href="route('admin.import_receipts.create')" label="+ Thêm phiếu nhập" />
+        <x-admin.create-button :href="route('admin.import_receipts.create')" label="Thêm phiếu nhập" />
     </div>
 
     <form method="GET" action="{{ route('admin.import_receipts.index') }}"
@@ -52,12 +52,12 @@
         <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
             <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                 <tr>
-                    <th class="px-4 py-3 text-left">Mã</th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Mã" :column="0" /></th>
                     <th class="px-4 py-3 text-left">NCC</th>
                     <th class="px-4 py-3 text-left">Kho</th>
-                    <th class="px-4 py-3 text-right">Tổng</th>
-                    <th class="px-4 py-3 text-center">Trạng thái</th>
-                    <th class="px-4 py-3 text-center">Ngày tạo</th>
+                    <th class="px-4 py-3 text-right"><x-admin.sort-button label="Tổng" :column="3" /></th>
+                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
+                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Ngày tạo" :column="5" /></th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>
@@ -78,7 +78,7 @@
                     </td>
                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         @php
-                        $map = ['completed' => 'bg-green-100 text-green-700', 'cancelled' => 'bg-red-100 text-red-700'];
+                        $map = ['completed' => 'bg-neutral-800 text-white', 'cancelled' => 'bg-red-600 text-white'];
                         @endphp
                         <span
                             class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $map[$r->status] ?? 'bg-gray-200 text-gray-700' }} text-xs sm:text-sm">{{ \App\Models\ImportReceipt::STATUSES[$r->status] }}</span>

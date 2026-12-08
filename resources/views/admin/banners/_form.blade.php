@@ -53,8 +53,10 @@
             type="file"
             name="image_file"
             accept="image/*"
+            data-image-preview-target="#banner-file-preview"
             class="w-full border rounded-lg sm:rounded-xl px-3 py-2 file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:bg-indigo-50 file:text-indigo-700 text-sm"
         />
+        <div id="banner-file-preview" class="mt-2 flex flex-wrap gap-2 hidden" aria-live="polite"></div>
         <p class="text-gray-500 mt-1 text-xs sm:text-sm">JPG/PNG/WEBP, tối đa 2MB. Kích thước gợi ý: 1200×400.</p>
         @error ('image_file')
             <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
@@ -68,10 +70,22 @@
         <x-admin.input
             type="text"
             name="image_url"
+            id="banner-image-url-input"
             value="{{ old('image_url') }}"
+            data-image-preview-url-target="#banner-url-preview-image"
             class="w-full border rounded-lg sm:rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             placeholder="https://example.com/image.jpg"
         />
+        <div data-image-preview-container @class (['mt-2 hidden' => ! old('image_url')])>
+            <div class="flex items-start gap-2">
+                <img id="banner-url-preview-image" @if (old('image_url')) src="{{ old('image_url') }}" @endif
+                    alt="Xem trước ảnh banner" class="max-h-40 rounded-lg border object-cover" />
+                <button type="button" data-image-preview-url-clear="#banner-image-url-input"
+                    class="rounded-lg bg-red-600 px-2 py-1 text-xs font-medium text-white hover:bg-red-700">
+                    Gỡ ảnh
+                </button>
+            </div>
+        </div>
         <p class="text-gray-500 mt-1 text-xs sm:text-sm">Nếu vừa upload vừa nhập URL thì ưu tiên file upload.</p>
         @error ('image_url')
             <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>

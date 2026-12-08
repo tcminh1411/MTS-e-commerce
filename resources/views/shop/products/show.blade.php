@@ -3,22 +3,64 @@
 @section ('title', $product->name)
 
 @section ('content')
-<nav class="text-sm text-gray-500 mb-4">
-    <a href="{{ route('home') }}" class="hover:underline">Trang chủ</a>
-    @if ($product->category)
-    /
-    <a href="{{ route('products.index', ['category' => $product->category->slug]) }}"
-        class="hover:underline">{{ $product->category->name }}</a>
-    @endif
-    / <span class="text-gray-700">{{ $product->name }}</span>
+<nav class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
+    <div class="min-w-0">
+        <a href="{{ route('home') }}" class="hover:underline">Trang chủ</a>
+        @if ($product->category)
+        /
+        <a href="{{ route('products.index', ['category' => $product->category->slug]) }}"
+            class="hover:underline">{{ $product->category->name }}</a>
+        @endif
+        / <span class="text-gray-700">{{ $product->name }}</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        @auth
+        @php
+        $inWishlist = \App\Models\Wishlist::query()
+            ->where('user_id', \Illuminate\Support\Facades\Auth::id())
+            ->where('product_id', $product->id)
+            ->exists();
+        @endphp
+        <form method="POST" action="{{ route('wishlist.toggle', $product) }}">
+            @csrf
+            <x-shop.button type="submit" variant="secondary" size="icon"
+                title="{{ $inWishlist ? 'Xoá khỏi yêu thích' : 'Thêm vào yêu thích' }}"
+                class="{{ $inWishlist ? 'text-red-500 border-red-300 bg-red-50' : '' }}">
+                <x-icon name="heart" :solid="$inWishlist" class="h-5 w-5" />
+            </x-shop.button>
+        </form>
+        @else
+        <x-shop.button href="{{ route('login') }}" variant="secondary" size="icon"
+            title="Đăng nhập để yêu thích"><x-icon name="heart" class="h-5 w-5" /></x-shop.button>
+        @endauth
+        <a href="#reviewsSection"
+            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
+            Đánh giá
+        </a>
+        <a href="#productDescription"
+            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
+            Mô tả
+        </a>
+        @if ($related->count())
+        <a href="#relatedProducts"
+            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
+            Liên quan
+        </a>
+        @endif
+    </div>
 </nav>
 
-<div class="mb-8 grid grid-cols-1 gap-4 md:mb-10 md:grid-cols-2 md:gap-8" x-data="{
+<div class="mx-auto mb-8 grid w-full max-w-5xl grid-cols-1 gap-4 md:mb-10 md:grid-cols-2 md:gap-8" x-data="{
             variants: @js($variantOptions),
+            colorImages: @js($colorImages),
             selectedVariantId: @js($selectedVariantId),
             quantity: 1,
             mainImage: @js($initialImage ?: asset('images/product-placeholder.svg')),
             defaultImage: @js($product->images->firstWhere('is_primary', true)?->url ?? $product->images->first()?->url ?? asset('images/product-placeholder.svg')),
+            productIsOnSale: @js($product->is_on_sale),
+            productOriginalPriceLabel: @js(number_format($product->price).'đ'),
+            productSalePriceLabel: @js(number_format($product->sale_price ?? $product->price).'đ'),
 
 chosen: {},
 groups: [],
@@ -33,6 +75,7 @@ init() {
                 groups.set(option.groupId, {
                     id: option.groupId,
                     name: option.groupName,
+                    type: option.groupType,
                     values: new Map(),
                 });
             }
@@ -47,6 +90,7 @@ init() {
     this.groups = Array.from(groups.values(), group => ({
         id: group.id,
         name: group.name,
+        type: group.type,
         values: Array.from(group.values.values()),
     }));
 
@@ -118,7 +162,20 @@ pick(groupId, valueId) {
         ? this.variants.find(item => this.matches(item, choices))
         : null;
 
-    this.selectVariant(variant?.id ?? null);
+    if (variant) {
+        this.selectVariant(variant.id);
+        return;
+    }
+
+    this.selectedVariantId = null;
+    const colorGroup = this.groups.find(group => group.type === 'color');
+    const selectedColorValueId = colorGroup ? choices[colorGroup.id] : null;
+    const matchingVariant = selectedColorValueId
+        ? this.variants.find(item => this.matches(item, choices))
+        : null;
+    this.mainImage = (selectedColorValueId ? this.colorImages[selectedColorValueId] : null)
+        || matchingVariant?.image
+        || this.defaultImage;
 },
 
 selectVariant(id) {
@@ -165,26 +222,26 @@ selectVariant(id) {
         <x-shop.section-title :title="$product->name" level="h1" class="mb-3" />
 
         <div class="flex items-center gap-3 mb-4 text-sm text-gray-500">
-            <span>⭐ {{ number_format($product->rating_avg, 1) }} ({{ $product->rating_count }})</span>
+            <span class="inline-flex items-center gap-1"><x-icon name="star" solid class="h-4 w-4 text-yellow-500" /> {{ number_format($product->rating_avg, 1) }} ({{ $product->rating_count }})</span>
             <span>· Đã bán {{ $product->sold_count }}</span>
         </div>
 
-        <div class="mb-5 rounded-xl bg-gray-50 p-3 sm:p-4">
+        <div class="mb-5 flex items-end justify-between gap-3 rounded-xl bg-gray-50 p-3 sm:p-4">
             <x-shop.price tone="muted" class="block text-sm font-normal line-through"
-                x-show="selectedVariant ? selectedVariant.isOnSale : @js($product->is_on_sale)"
-                x-text="selectedVariant ? selectedVariant.originalPriceLabel : @js(number_format($product->price).'đ')">
+                x-show="selectedVariant ? selectedVariant.isOnSale : productIsOnSale"
+                x-text="selectedVariant ? selectedVariant.originalPriceLabel : productOriginalPriceLabel">
                 {{ number_format($selectedVariant['price'] ?? $product->price) }}đ
             </x-shop.price>
-            <x-shop.price tone="sale" class="block text-2xl font-bold sm:text-3xl"
-                x-text="selectedVariant ? (selectedVariant.salePriceLabel ?? selectedVariant.priceLabel) : @js(number_format($product->sale_price ?? $product->price).'đ')">
+            <x-shop.price :tone="$product->is_on_sale ? 'sale' : 'default'" class="ml-auto block text-2xl font-bold sm:text-3xl"
+                x-text="selectedVariant ? (selectedVariant.salePriceLabel ?? selectedVariant.priceLabel) : productSalePriceLabel">
                 {{ number_format($selectedVariant['salePrice'] ?? $selectedVariant['price'] ?? $product->sale_price ?? $product->price) }}đ
             </x-shop.price>
         </div>
 
         <p class="text-sm text-gray-700 mb-5">{{ $product->short_description }}</p>
 
-        <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end">
-            <form method="POST" action="{{ route('cart.store') }}" class="flex w-full flex-col gap-2 lg:flex-1 lg:flex-row lg:flex-wrap">
+        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <form method="POST" action="{{ route('cart.store') }}" class="flex w-full flex-col gap-2 sm:grid sm:grid-cols-[80px_minmax(0,1fr)_minmax(0,1fr)] sm:flex-1">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}" />
                 @if ($variantOptions->isNotEmpty())
@@ -192,7 +249,7 @@ selectVariant(id) {
                 @endif
 
                 @if ($variantOptions->isNotEmpty())
-                <div class="w-full space-y-4 mb-2">
+                <div class="mb-2 w-full space-y-4 sm:col-span-3">
                     <template x-if="useGroups">
                         <div class="space-y-4">
                             <template x-for="group in groups" :key="group.id">
@@ -200,7 +257,8 @@ selectVariant(id) {
                                     <legend class="mb-2 text-sm font-semibold text-gray-800"
                                         x-text="group.name"></legend>
 
-                                    <div class="flex flex-wrap gap-2">
+                                    <div class="grid gap-2"
+                                        x-bind:style="{ gridTemplateColumns: `repeat(${Math.min(group.values.length, 4)}, minmax(0, 1fr))` }">
                                         <template x-for="value in group.values" :key="value.id">
                                             <x-shop.button type="button" variant="secondary" size="sm"
                                                 x-on:click="pick(group.id, value.id)"
@@ -209,7 +267,7 @@ selectVariant(id) {
                                                 x-bind:class="chosen[group.id] === value.id
                                                 ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                                 : 'border-gray-300 bg-white text-gray-700'"
-                                                class="border enabled:hover:border-indigo-500 disabled:opacity-40"
+                                                class="min-h-11 border px-4 enabled:hover:border-indigo-500 disabled:opacity-40"
                                                 x-text="value.label"></x-shop.button>
                                         </template>
                                     </div>
@@ -221,7 +279,8 @@ selectVariant(id) {
                     <template x-if="!useGroups">
                         <fieldset>
                             <legend class="mb-2 text-sm font-semibold">Phân loại</legend>
-                            <div class="flex flex-wrap gap-2">
+                            <div class="grid gap-2"
+                                x-bind:style="{ gridTemplateColumns: `repeat(${Math.min(variants.length, 4)}, minmax(0, 1fr))` }">
                                 <template x-for="variant in variants" :key="variant.id">
                                     <x-shop.button type="button" variant="secondary" size="sm"
                                         x-on:click="selectVariant(variant.id)"
@@ -229,7 +288,7 @@ selectVariant(id) {
                                         x-bind:class="selectedVariantId === variant.id
                                         ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                         : 'border-gray-300 text-gray-700'"
-                                        class="border disabled:opacity-40"
+                                        class="min-h-11 border px-4 disabled:opacity-40"
                                         x-text="variant.name"></x-shop.button>
                                 </template>
                             </div>
@@ -240,35 +299,16 @@ selectVariant(id) {
 
                 <input type="number" name="quantity" value="1" min="1" max="99" x-model.number="quantity"
                     x-bind:max="99"
-                    x-bind:disabled="!canAddToCart" class="h-10 w-full rounded-lg border px-3 text-center text-sm lg:w-20" />
-                <x-shop.button type="submit" size="lg" x-bind:disabled="!canAddToCart"
-                    class="w-full lg:flex-1">
+                    x-bind:disabled="!canAddToCart" class="h-10 w-full rounded-lg border px-3 text-center text-sm sm:col-span-1" />
+                <x-shop.button type="submit" size="sm" x-bind:disabled="!canAddToCart"
+                    class="w-full whitespace-nowrap sm:col-span-1">
                     Thêm vào giỏ
                 </x-shop.button>
                 <x-shop.button type="submit" formaction="{{ route('checkout.buy-now') }}"
-                    x-bind:disabled="!canBuyNow" size="lg" class="w-full lg:flex-1 disabled:bg-gray-300 disabled:text-gray-600">
+                    x-bind:disabled="!canBuyNow" size="sm" class="w-full whitespace-nowrap sm:col-span-1 disabled:bg-gray-300 disabled:text-gray-600">
                     Mua ngay
                 </x-shop.button>
             </form>
-            @auth
-            @php
-            $inWishlist = \App\Models\Wishlist::query()
-            ->where('user_id', \Illuminate\Support\Facades\Auth::id())
-            ->where('product_id', $product->id)
-            ->exists();
-            @endphp
-            <form method="POST" action="{{ route('wishlist.toggle', $product) }}" class="flex w-full lg:w-10 lg:items-end">
-                @csrf
-                <x-shop.button type="submit" variant="secondary" size="icon"
-                    title="{{ $inWishlist ? 'Xoá khỏi yêu thích' : 'Thêm vào yêu thích' }}"
-                    class="h-10 w-full lg:w-10 {{ $inWishlist ? 'text-red-500 border-red-300 bg-red-50' : '' }}">
-                    {{ $inWishlist ? '♥' : '♡' }}
-                </x-shop.button>
-            </form>
-            @else
-            <x-shop.button href="{{ route('login') }}" variant="secondary" size="lg"
-                title="Đăng nhập để yêu thích" class="h-10 w-full lg:w-10 p-0">♡</x-shop.button>
-            @endauth
         </div>
 
         <div class="text-sm text-gray-500 space-y-1">
@@ -290,7 +330,7 @@ selectVariant(id) {
             @endif
         </div>
         <div class="mt-5 p-4 bg-indigo-50 border border-indigo-200 rounded-xl">
-            <p class="text-sm font-medium text-indigo-800 mb-2">📩 Nhận thông báo khi có hàng trở lại</p>
+            <p class="mb-2 flex items-center gap-1.5 text-sm font-medium text-indigo-800"><x-icon name="bell" class="h-4 w-4" /> Nhận thông báo khi có hàng trở lại</p>
             <form method="POST" action="{{ route('stock-alerts.store', $product) }}" class="flex flex-col gap-2 sm:flex-row">
                 @csrf
                 <input type="email" name="email" value="{{ \Illuminate\Support\Facades\Auth::user()?->email }}"
@@ -307,12 +347,12 @@ selectVariant(id) {
 </div>
 
 {{-- ===== REVIEWS ===== --}}
-<div id="reviewsSection" class="mb-10 rounded-xl bg-white p-4 shadow-sm sm:p-6">
+<div id="reviewsSection" class="mb-10 scroll-mt-24 rounded-xl bg-white p-4 shadow-sm sm:p-6">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <x-shop.section-title title="Đánh giá sản phẩm" class="mb-0" />
         @if ($product->rating_count > 0)
         <div class="text-sm text-gray-600">
-            <span class="text-yellow-500 text-lg">★</span>
+            <x-icon name="star" solid class="inline h-5 w-5 align-text-bottom text-yellow-500" />
             <span class="font-semibold text-gray-900">{{ number_format($product->rating_avg, 1) }}</span>
             / 5 · {{ $product->rating_count }} đánh giá
         </div>
@@ -327,7 +367,7 @@ selectVariant(id) {
         <div class="border-b last:border-0 pb-4 last:pb-0">
             <div class="flex flex-wrap items-center gap-3 mb-1">
                 <span class="font-medium text-gray-900">{{ $rv->user?->full_name ?? 'Ẩn danh' }}</span>
-                <span class="text-yellow-500">{{ $rv->stars }}</span>
+                <x-rating-stars :rating="$rv->rating" />
                 <span class="text-xs text-gray-400">{{ $rv->created_at->format('d/m/Y') }}</span>
             </div>
             @if ($rv->comment)
@@ -339,7 +379,7 @@ selectVariant(id) {
     @endif
 </div>
 
-<div class="mb-10 rounded-xl bg-white p-4 shadow-sm sm:p-6">
+<div id="productDescription" class="mb-10 scroll-mt-24 rounded-xl bg-white p-4 shadow-sm sm:p-6">
     <x-shop.section-title title="Mô tả sản phẩm" class="mb-3" />
     <div class="prose max-w-none text-sm text-gray-700">
         {!! $product->description !!}
@@ -347,7 +387,7 @@ selectVariant(id) {
 </div>
 
 @if ($related->count())
-<section>
+<section id="relatedProducts" class="scroll-mt-24">
     <x-shop.section-title title="Sản phẩm liên quan" class="mb-4" />
     <div class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
         @foreach ($related as $product)

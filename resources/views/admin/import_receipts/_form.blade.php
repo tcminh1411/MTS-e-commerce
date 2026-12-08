@@ -154,8 +154,9 @@ $bootDetails = collect($initialDetails ?? [])->values();
 
             <div class="flex items-center gap-2" x-show="currentVariants.length > 0">
                 <button type="button" @click="addSelectedVariants()"
-                    class="px-4 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
-                    + Thêm biến thể đã chọn
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
+                    <x-icon name="plus" />
+                    Thêm biến thể đã chọn
                 </button>
             </div>
         </div>

@@ -61,7 +61,10 @@
         <div>
             <x-admin.label class="block font-medium mb-1">Ảnh</x-admin.label>
             <x-admin.input type="file" name="image" accept="image/*"
+                data-image-preview-target="#category-image-preview"
                 class="w-full file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 text-sm" />
+            <div id="category-image-preview" class="mt-2 flex flex-wrap gap-2 hidden"
+                aria-live="polite"></div>
             @if ($category->image_url)
             <div class="mt-2 flex items-center gap-2">
                 <img src="{{ asset('storage/' . $category->image_url) }}" class="h-20 w-20 object-cover rounded-lg sm:h-32 sm:w-32 sm:rounded-xl border" />
