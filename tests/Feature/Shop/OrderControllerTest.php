@@ -139,6 +139,111 @@ class OrderControllerTest extends TestCase
         $this->assertSame('pending', $order->fresh()->status);
     }
 
+    public function test_customer_can_confirm_receipt_of_a_shipping_order_and_records_actor(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user, ['status' => 'shipping']);
+
+        $this->actingAs($user)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Xác nhận đã nhận hàng')
+            ->assertSee(route('orders.confirm-received', $order));
+
+        $this->actingAs($user)
+            ->patch(route('orders.confirm-received', $order))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.');
+
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $order->id,
+            'from_status' => 'shipping',
+            'to_status' => 'completed',
+            'note' => 'Khách hàng đã xác nhận đã nhận hàng.',
+            'changed_by_user_id' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('orders.confirm-received', $order))
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Chỉ có thể xác nhận đã nhận hàng khi đơn đang giao.');
+
+        $this->assertDatabaseCount('order_status_history', 1);
+    }
+
+    public function test_guest_can_confirm_receipt_for_an_order_in_their_session(): void
+    {
+        $order = $this->makeOrder(null, ['status' => 'shipping']);
+
+        $this->withSession(['guest_order_ids' => [$order->id]])
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Xác nhận đã nhận hàng');
+
+        $this->withSession(['guest_order_ids' => [$order->id]])
+            ->patch(route('orders.confirm-received', $order))
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.');
+
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $order->id,
+            'from_status' => 'shipping',
+            'to_status' => 'completed',
+            'note' => 'Khách hàng đã xác nhận đã nhận hàng.',
+            'changed_by_user_id' => null,
+        ]);
+    }
+
+    #[DataProvider('ordersNotShipping')]
+    public function test_customer_cannot_confirm_receipt_unless_order_is_shipping(array $overrides): void
+    {
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user, $overrides);
+
+        $this->actingAs($user)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertDontSee('Xác nhận đã nhận hàng');
+
+        $this->actingAs($user)
+            ->patch(route('orders.confirm-received', $order))
+            ->assertRedirect()
+            ->assertSessionHas('error', 'Chỉ có thể xác nhận đã nhận hàng khi đơn đang giao.');
+
+        $this->assertSame($overrides['status'], $order->fresh()->status);
+        $this->assertDatabaseMissing('order_status_history', [
+            'order_id' => $order->id,
+            'to_status' => 'completed',
+        ]);
+    }
+
+    public static function ordersNotShipping(): array
+    {
+        return [
+            'pending order' => [['status' => 'pending']],
+            'confirmed order' => [['status' => 'confirmed']],
+            'completed order' => [['status' => 'completed']],
+            'cancelled order' => [['status' => 'cancelled']],
+        ];
+    }
+
+    public function test_customer_cannot_confirm_receipt_for_another_users_order(): void
+    {
+        $order = $this->makeOrder(User::factory()->create(), ['status' => 'shipping']);
+
+        $this->actingAs(User::factory()->create())
+            ->patch(route('orders.confirm-received', $order))
+            ->assertForbidden();
+
+        $this->assertSame('shipping', $order->fresh()->status);
+        $this->assertDatabaseMissing('order_status_history', [
+            'order_id' => $order->id,
+            'to_status' => 'completed',
+        ]);
+    }
+
     public function test_guest_can_cancel_order_saved_in_guest_order_session(): void
     {
         $order = $this->makeOrder();

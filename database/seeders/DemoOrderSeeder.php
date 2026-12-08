@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-// Mục đích: tạo 150 đơn hàng demo với trạng thái và ngày đặt phân bổ.
+// Mục đích: tạo 80 đơn hàng demo trong 2 tháng gần nhất.
 // Phụ thuộc: DemoProductSeeder, DemoUserSeeder, DemoStockSeeder, ShippingSeeder.
 class DemoOrderSeeder extends Seeder
 {
@@ -29,18 +29,22 @@ class DemoOrderSeeder extends Seeder
         'cancelled' => 15,
     ];
 
-    private const TOTAL_ORDERS = 150;
+    private const TOTAL_ORDERS = 80;
 
     private const DAYS_BACK = 60;
 
     /**
      * Tạo 150 orders demo trải 60 ngày gần đây.
-     * User = các tài khoản @demo.local (từ DemoUserSeeder).
+     * User = các tài khoản customer demo (từ DemoUserSeeder).
      * Idempotent: nếu đã có order của demo user → skip.
      */
     public function run(InventoryService $inventoryService, DemoOrderInventory $demoOrderInventory): void
     {
-        $demoUserIds = User::where('email', 'like', '%@demo.local')->pluck('id')->all();
+        $demoUserEmails = array_map(
+            static fn (int $number): string => "customer{$number}@gmail.com",
+            range(1, 30),
+        );
+        $demoUserIds = User::whereIn('email', $demoUserEmails)->pluck('id')->all();
 
         if (empty($demoUserIds)) {
             throw new RuntimeException('Chạy DemoUserSeeder trước DemoOrderSeeder.');
@@ -78,12 +82,21 @@ class DemoOrderSeeder extends Seeder
 
         DB::transaction(function () use (
             $demoUserIds, $faker, $variants, $rates, $statusPool, $inventoryService, $demoOrderInventory,
-            $totalOrders, $daysBack, &$created
+            $totalOrders, &$created
         ) {
             for ($i = 0; $i < $totalOrders; $i++) {
-                $daysAgo = random_int(0, $daysBack);
-                $placedAt = now()->subDays($daysAgo)->setTime(
-                    random_int(7, 22), random_int(0, 59), random_int(0, 59)
+                $currentMonth = now()->startOfMonth();
+                $previousMonth = $currentMonth->copy()->subMonth();
+                $monthStart = $i < 40 ? $previousMonth : $currentMonth;
+                $monthEnd = $i < 40
+                    ? $previousMonth->copy()->endOfMonth()
+                    : now();
+                $placedAt = $monthStart->copy()->addDays(
+                    random_int(0, max(0, (int) $monthStart->diffInDays($monthEnd)))
+                )->setTime(
+                    random_int(7, 22),
+                    random_int(0, 59),
+                    random_int(0, 59)
                 );
 
                 $userId = $demoUserIds[array_rand($demoUserIds)];
@@ -131,12 +144,17 @@ class DemoOrderSeeder extends Seeder
                     ];
                 }
 
-                // Coupon SALE10: 10% đơn có subtotal >= 100k
+                // 10 đơn dùng mã giảm giá, phân bố đều trong 80 đơn.
                 $discount = 0;
                 $couponCode = null;
-                if (random_int(1, 10) === 1 && $subtotal >= 100000) {
-                    $discount = (int) min($subtotal * 0.1, 100000);
-                    $couponCode = 'SALE10';
+                if ($i % 8 === 0 && $subtotal >= 100000) {
+                    $couponCodes = ['SALE10', 'SALE20', 'TECH50K', 'WELCOME50K'];
+                    $couponCode = $couponCodes[((int) ($i / 8)) % count($couponCodes)];
+                    $discount = $couponCode === 'SALE10'
+                        ? (int) min($subtotal * 0.1, 100000)
+                        : ($couponCode === 'SALE20'
+                            ? (int) min($subtotal * 0.2, 200000)
+                            : 50000);
                 }
 
                 $shippingFee = (int) $rate->fee;

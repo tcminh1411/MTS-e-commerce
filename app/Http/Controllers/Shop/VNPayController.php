@@ -59,7 +59,8 @@ class VNPayController extends Controller
 
             return redirect()
                 ->route('checkout.success', $order)
-                ->with('success', 'Thanh toán thành công! Mã đơn: '.$order->order_number);
+                ->with('success', 'Thanh toán thành công! Mã đơn: '.$order->order_number)
+                ->with('notify_style', 'tick');
         }
 
         // 4. Hủy / thất bại → set cancelled + hoàn kho, KHÔNG clear cart

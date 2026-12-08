@@ -24,7 +24,7 @@ class TestingSeeder extends Seeder
         $this->call(RolePermissionSeeder::class);
 
         $admin = User::updateOrCreate(
-            ['email' => 'admin@example.com'],
+            ['email' => 'admin@gmail.com'],
             [
                 'full_name' => 'Quản trị viên',
                 'phone' => '0900000001',
@@ -36,7 +36,7 @@ class TestingSeeder extends Seeder
         $admin->syncRoles('admin');
 
         $customer = User::updateOrCreate(
-            ['email' => 'customer@testing.local'],
+            ['email' => 'customer@gmail.com'],
             [
                 'full_name' => 'Khách kiểm thử',
                 'phone' => '0900000003',

@@ -198,6 +198,7 @@ Route::prefix('orders')->name('orders.')->group(function () {
     Route::get('/', [App\Http\Controllers\Shop\OrderController::class, 'index'])->name('index');
     Route::get('/{order}', [App\Http\Controllers\Shop\OrderController::class, 'show'])->name('show');
     Route::post('/{order}/cancel', [App\Http\Controllers\Shop\OrderController::class, 'cancel'])->middleware('throttle:30,1')->name('cancel');
+    Route::patch('/{order}/confirm-received', [App\Http\Controllers\Shop\OrderController::class, 'confirmReceived'])->middleware('throttle:30,1')->name('confirm-received');
     Route::get('/{order}/invoice', [InvoiceController::class, 'download'])->name('invoice');
 
     // Yêu cầu trả hàng

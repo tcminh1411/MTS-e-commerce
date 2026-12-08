@@ -40,7 +40,19 @@ class OrderStatusTest extends TestCase
             ->get(route('admin.orders.show', $order))
             ->assertOk()
             ->assertSee('Kho xuất hàng')
-            ->assertSee('WH-2');
+            ->assertSee('WH-2')
+            ->assertSee('<option value="confirmed"', false)
+            ->assertDontSee('<option value="shipping"', false)
+            ->assertDontSee('<option value="completed"', false);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.updateStatus', $order), [
+                'to_status' => 'confirmed',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('confirmed', $order->fresh()->status);
 
         $this->actingAs($admin)
             ->patch(route('admin.orders.updateStatus', $order), [
@@ -73,12 +85,27 @@ class OrderStatusTest extends TestCase
         $this->assertSame('completed', $order->fresh()->status);
         $this->assertSame(8, $selectedWarehouse->inventories()->first()->quantity);
         $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $order->id,
+            'from_status' => 'pending',
+            'to_status' => 'confirmed',
+        ]);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $order->id,
+            'from_status' => 'confirmed',
+            'to_status' => 'shipping',
+        ]);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $order->id,
+            'from_status' => 'shipping',
+            'to_status' => 'completed',
+        ]);
     }
 
     public function test_admin_moves_existing_order_reservation_to_the_selected_shipping_warehouse(): void
     {
         $admin = $this->admin();
-        $order = $this->makeOrderWithItem();
+        $order = $this->makeOrderWithItem('confirmed');
         $reservedWarehouse = $this->makeWarehouse('WH-OLD');
         $selectedWarehouse = $this->makeWarehouse('WH-NEW');
         $variant = $order->items->first()->variant;
@@ -126,7 +153,7 @@ class OrderStatusTest extends TestCase
     public function test_admin_cannot_ship_order_without_selecting_active_warehouse(): void
     {
         $admin = $this->admin();
-        $order = $this->makeOrderWithItem();
+        $order = $this->makeOrderWithItem('confirmed');
 
         $this->actingAs($admin)
             ->patch(route('admin.orders.updateStatus', $order), [
@@ -134,7 +161,7 @@ class OrderStatusTest extends TestCase
             ])
             ->assertSessionHasErrors('warehouse_id');
 
-        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame('confirmed', $order->fresh()->status);
         $this->assertDatabaseMissing('stock_movements', [
             'reference_type' => 'order',
             'reference_id' => $order->id,
@@ -142,10 +169,10 @@ class OrderStatusTest extends TestCase
         ]);
     }
 
-    public function test_insufficient_stock_keeps_order_pending_and_does_not_create_movement(): void
+    public function test_insufficient_stock_keeps_order_confirmed_and_does_not_create_movement(): void
     {
         $admin = $this->admin();
-        $order = $this->makeOrderWithItem();
+        $order = $this->makeOrderWithItem('confirmed');
         $warehouse = $this->makeWarehouse('WH-LOW');
         $this->makeInventory($warehouse, $order->items->first()->variant, 1);
 
@@ -156,7 +183,7 @@ class OrderStatusTest extends TestCase
             ])
             ->assertSessionHasErrors('warehouse_id');
 
-        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame('confirmed', $order->fresh()->status);
         $this->assertSame(1, $warehouse->inventories()->first()->quantity);
         $this->assertDatabaseMissing('stock_movements', [
             'reference_type' => 'order',
@@ -167,7 +194,7 @@ class OrderStatusTest extends TestCase
     public function test_order_with_item_missing_variant_cannot_be_shipped(): void
     {
         $admin = $this->admin();
-        $order = $this->makeOrderWithItem();
+        $order = $this->makeOrderWithItem('confirmed');
         $warehouse = $this->makeWarehouse('WH-NO-VARIANT');
         $variantId = $order->items->first()->variant_id;
         $this->makeInventory($warehouse, $order->items->first()->variant, 5);
@@ -187,7 +214,7 @@ class OrderStatusTest extends TestCase
             ])
             ->assertSessionHasErrors('warehouse_id');
 
-        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame('confirmed', $order->fresh()->status);
         $this->assertSame(5, $warehouse->inventories()->first()->quantity);
         $this->assertDatabaseMissing('stock_movements', [
             'product_variant_id' => $variantId,
@@ -199,7 +226,7 @@ class OrderStatusTest extends TestCase
     public function test_order_with_soft_deleted_variant_shows_admin_warning_and_cannot_ship(): void
     {
         $admin = $this->admin();
-        $order = $this->makeOrderWithItem();
+        $order = $this->makeOrderWithItem('confirmed');
         $warehouse = $this->makeWarehouse('WH-DELETED-VARIANT');
         $variant = $order->items->first()->variant;
         $this->makeInventory($warehouse, $variant, 5);
@@ -218,7 +245,7 @@ class OrderStatusTest extends TestCase
             ])
             ->assertSessionHasErrors('warehouse_id');
 
-        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame('confirmed', $order->fresh()->status);
         $this->assertSame(5, $warehouse->inventories()->first()->quantity);
         $this->assertDatabaseMissing('stock_movements', [
             'reference_type' => 'order',
@@ -226,10 +253,10 @@ class OrderStatusTest extends TestCase
         ]);
     }
 
-    public function test_admin_cannot_complete_order_before_stock_is_deducted(): void
+    public function test_admin_cannot_skip_shipping_when_completing_order(): void
     {
         $admin = $this->admin();
-        $order = $this->makeOrderWithItem();
+        $order = $this->makeOrderWithItem('confirmed');
         $warehouse = $this->makeWarehouse('WH-NOT-SHIPPED');
         $this->makeInventory($warehouse, $order->items->first()->variant, 5);
 
@@ -238,10 +265,10 @@ class OrderStatusTest extends TestCase
                 'to_status' => 'completed',
             ])
             ->assertSessionHasErrors([
-                'to_status' => 'Chỉ có thể hoàn thành đơn sau khi đã chuyển sang đang giao và trừ tồn kho.',
+                'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Đơn hàng có thể được hủy ở bất kỳ bước nào.',
             ]);
 
-        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame('confirmed', $order->fresh()->status);
         $this->assertSame(5, $warehouse->inventories()->first()->quantity);
         $this->assertDatabaseMissing('stock_movements', [
             'reference_type' => 'order',
@@ -252,7 +279,7 @@ class OrderStatusTest extends TestCase
     public function test_cancelling_shipped_order_restores_stock_to_the_selected_warehouse(): void
     {
         $admin = $this->admin();
-        $order = $this->makeOrderWithItem();
+        $order = $this->makeOrderWithItem('confirmed');
         $warehouse = $this->makeWarehouse('WH-SHIP');
         $otherWarehouse = $this->makeWarehouse('WH-OTHER');
         $this->makeInventory($warehouse, $order->items->first()->variant, 5);
@@ -302,6 +329,31 @@ class OrderStatusTest extends TestCase
         ]);
     }
 
+    public function test_admin_cannot_skip_confirmation_when_shipping_order(): void
+    {
+        $admin = $this->admin();
+        $order = $this->makeOrderWithItem();
+        $warehouse = $this->makeWarehouse('WH-SKIP-CONFIRMATION');
+        $this->makeInventory($warehouse, $order->items->first()->variant, 5);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.updateStatus', $order), [
+                'to_status' => 'shipping',
+                'warehouse_id' => $warehouse->id,
+            ])
+            ->assertSessionHasErrors([
+                'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Đơn hàng có thể được hủy ở bất kỳ bước nào.',
+            ]);
+
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(5, $warehouse->inventories()->first()->quantity);
+        $this->assertDatabaseMissing('stock_movements', [
+            'reference_type' => 'order',
+            'reference_id' => $order->id,
+        ]);
+        $this->assertDatabaseCount('order_status_history', 0);
+    }
+
     public function test_changing_order_status_notifies_other_admins(): void
     {
         $admin = $this->admin();
@@ -334,7 +386,7 @@ class OrderStatusTest extends TestCase
         return $admin;
     }
 
-    private function makeOrderWithItem(): Order
+    private function makeOrderWithItem(string $status = 'pending'): Order
     {
         $product = Product::create([
             'name' => 'Test product',
@@ -351,7 +403,7 @@ class OrderStatusTest extends TestCase
         ]);
         $order = Order::create([
             'order_number' => 'ORD-'.Str::upper(Str::random(12)),
-            'status' => 'pending',
+            'status' => $status,
             'payment_status' => 'unpaid',
             'payment_method' => 'cod',
             'subtotal' => 2000,

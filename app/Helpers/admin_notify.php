@@ -8,7 +8,7 @@ if (! function_exists('notifyAdmins')) {
     {
         $actor = auth()->user()?->full_name ?? 'Hệ thống';
         $admins = User::query()
-            ->whereHas('roles', fn ($query) => $query->whereIn('name', ['admin', 'staff']))
+            ->whereHas('roles', fn ($query) => $query->whereIn('name', ['admin', 'staff', 'sales']))
             ->get();
 
         foreach ($admins as $admin) {

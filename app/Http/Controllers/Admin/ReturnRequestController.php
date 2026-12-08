@@ -130,6 +130,10 @@ class ReturnRequestController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
+                if ($order->payment_status !== 'paid') {
+                    throw new \RuntimeException('Không thể hoàn tiền cho đơn chưa thanh toán.');
+                }
+
                 $inventoryService->restoreReturnedOrder($order, $returnRequest);
 
                 $returnRequest->update([

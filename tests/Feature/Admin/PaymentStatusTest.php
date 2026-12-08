@@ -81,6 +81,18 @@ class PaymentStatusTest extends TestCase
         $this->assertSame('refunded', $order->fresh()->payment_status);
     }
 
+    public function test_admin_cannot_refund_unpaid_order(): void
+    {
+        $order = $this->makeOrder(['payment_status' => 'unpaid']);
+
+        $this->actingAs($this->admin())
+            ->patch(route('admin.orders.updatePaymentStatus', $order), ['payment_status' => 'refunded'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
+    }
+
     public function test_staff_cannot_change_payment_status(): void
     {
         $order = $this->makeOrder();

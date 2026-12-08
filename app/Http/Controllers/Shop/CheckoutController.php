@@ -9,7 +9,6 @@ use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingZone;
-use App\Services\AddressService;
 use App\Services\CartService;
 use App\Services\CouponService;
 use App\Services\OrderService;
@@ -93,10 +92,16 @@ class CheckoutController extends Controller
 
         $user = Auth::user();
 
+        // Bản đồ tỉnh/thành => khu vực giao hàng, dùng để hiển thị phí đúng khu vực khi khách chọn tỉnh
+        $zoneIdByProvince = $zones
+            ->flatMap(fn (ShippingZone $zone) => collect($zone->provinces ?? [])
+                ->mapWithKeys(fn (string $province) => [$province => $zone->id]))
+            ->all();
+
         $addresses = Auth::check() ? Auth::user()->addresses : collect();
         $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
 
-        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'user', 'addresses', 'defaultAddress'));
+        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress'));
     }
 
     public function buyNow(Request $request, ProductVariantService $productVariantService): RedirectResponse
@@ -226,7 +231,7 @@ class CheckoutController extends Controller
         ], $result['ok'] ? 200 : 422);
     }
 
-    public function place(CheckoutRequest $request, AddressService $addressService): RedirectResponse
+    public function place(CheckoutRequest $request): RedirectResponse
     {
         $data = $request->validated();
 
@@ -247,16 +252,6 @@ class CheckoutController extends Controller
         }
 
         try {
-            if (Auth::check() && $request->boolean('save_new_address') && ! empty($data['shipping_address'])) {
-                $addressService->saveFromCheckout(Auth::user(), $data, $request->only([
-                    'new_label',
-                    'new_address_line',
-                    'new_ward',
-                    'new_district',
-                    'new_province',
-                ]));
-            }
-
             $order = $this->orderService->placeOrder($data, $buyNowItem);
         } catch (RuntimeException $e) {
             return back()
@@ -299,7 +294,8 @@ class CheckoutController extends Controller
         // COD: flow cũ — vào trang success luôn
         return redirect()
             ->route('checkout.success', $order)
-            ->with('success', 'Đặt hàng thành công! Mã đơn: '.$order->order_number);
+            ->with('success', 'Đặt hàng thành công! Mã đơn: '.$order->order_number)
+            ->with('notify_style', 'tick');
     }
 
     private function resolveBuyNowItem(mixed $buyNowData): ?CartItem

@@ -43,6 +43,25 @@ class RolePermissionSeederTest extends TestCase
         $this->assertCount(0, $customer->permissions);
     }
 
+    public function test_sales_and_catalog_roles_cover_only_their_menu_cluster(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+
+        $sales = Role::findByName('sales');
+        $catalog = Role::findByName('catalog');
+
+        $this->assertTrue($sales->hasPermissionTo('order.refund'));
+        $this->assertTrue($sales->hasPermissionTo('coupon.create'));
+        $this->assertTrue($sales->hasPermissionTo('review.manage'));
+        $this->assertFalse($sales->hasPermissionTo('product.view'));
+        $this->assertFalse($sales->hasPermissionTo('inventory.view'));
+
+        $this->assertTrue($catalog->hasPermissionTo('product.update'));
+        $this->assertTrue($catalog->hasPermissionTo('content.manage'));
+        $this->assertFalse($catalog->hasPermissionTo('product.delete'));
+        $this->assertFalse($catalog->hasPermissionTo('order.view'));
+    }
+
     public function test_seeded_accounts_have_their_single_expected_role_and_rerun_safely(): void
     {
         $this->seed(RolePermissionSeeder::class);
@@ -52,17 +71,25 @@ class RolePermissionSeederTest extends TestCase
 
         $this->assertSame(
             ['admin'],
-            User::where('email', 'admin@example.com')->firstOrFail()->getRoleNames()->all(),
+            User::where('email', 'admin@gmail.com')->firstOrFail()->getRoleNames()->all(),
         );
         $this->assertSame(
             ['staff'],
-            User::where('email', 'staff@example.com')->firstOrFail()->getRoleNames()->all(),
+            User::where('email', 'staff@gmail.com')->firstOrFail()->getRoleNames()->all(),
         );
         $this->assertSame(
             ['warehouse'],
-            User::where('email', 'warehouse@example.com')->firstOrFail()->getRoleNames()->all(),
+            User::where('email', 'warehouse@gmail.com')->firstOrFail()->getRoleNames()->all(),
         );
-        $this->assertSame(11, User::query()->count());
+        $this->assertSame(
+            ['sales'],
+            User::where('email', 'sales@gmail.com')->firstOrFail()->getRoleNames()->all(),
+        );
+        $this->assertSame(
+            ['catalog'],
+            User::where('email', 'catalog@gmail.com')->firstOrFail()->getRoleNames()->all(),
+        );
+        $this->assertSame(13, User::query()->count());
     }
 
     public function test_warehouse_dashboard_redirects_to_inventory(): void
@@ -83,11 +110,11 @@ class RolePermissionSeederTest extends TestCase
 
         $this->assertSame(
             ['admin'],
-            User::where('email', 'admin@example.com')->firstOrFail()->getRoleNames()->all(),
+            User::where('email', 'admin@gmail.com')->firstOrFail()->getRoleNames()->all(),
         );
         $this->assertSame(
             ['customer'],
-            User::where('email', 'customer@testing.local')->firstOrFail()->getRoleNames()->all(),
+            User::where('email', 'customer@gmail.com')->firstOrFail()->getRoleNames()->all(),
         );
     }
 }

@@ -11,6 +11,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\ShippingRate;
+use App\Models\ShippingZone;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,7 @@ class OrderService
      *   recipient_phone: string,
      *   recipient_email?: ?string,
      *   shipping_address: string,
+     *   province: string,
      *   shipping_rate_id: int,
      *   payment_method: string,
      *   note?: ?string,
@@ -89,9 +91,16 @@ class OrderService
                 return $i->quantity * $w;
             });
 
+            // Khu vực giao hàng suy ra từ tỉnh/thành; rate phải thuộc đúng khu vực đó
+            $zone = ShippingZone::forProvince((string) ($data['province'] ?? ''));
+            if (! $zone) {
+                throw new RuntimeException('Không xác định được khu vực giao hàng cho tỉnh/thành đã chọn.');
+            }
+
             // Fetch rate + validate khả dụng cho subtotal & weight (defensive — tránh user submit rate_id cũ)
             $rate = ShippingRate::forSubtotal($subtotal)
                 ->forWeight($totalWeightGram)
+                ->where('zone_id', $zone->id)
                 ->find($data['shipping_rate_id']);
 
             if (! $rate) {
