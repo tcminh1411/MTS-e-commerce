@@ -138,8 +138,8 @@ $bootDetails = collect($initialDetails ?? [])->values();
     {{-- 2. Chọn sản phẩm để thêm biến thể --}}
     @if ($isDraft)
     <div class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 space-y-3 sm:space-y-6">
-        <div class="flex items-end gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex-1 md:min-w-[240px] w-full">
+        <div class="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
+            <div class="w-full md:min-w-[240px]">
                 <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="picker_product">
                     Chọn sản phẩm để lấy biến thể
                 </x-admin.label>
@@ -154,7 +154,7 @@ $bootDetails = collect($initialDetails ?? [])->values();
 
             <div class="flex items-center gap-2" x-show="currentVariants.length > 0">
                 <button type="button" @click="addSelectedVariants()"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
+                    class="inline-flex h-10 items-center justify-center gap-1.5 px-4 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs sm:text-sm w-full sm:w-auto">
                     <x-icon name="plus" />
                     Thêm biến thể đã chọn
                 </button>
