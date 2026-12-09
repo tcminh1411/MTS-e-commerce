@@ -7,15 +7,8 @@
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
     {{-- Header + nút thêm --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách trang tĩnh
-                <span class="text-gray-500">({{ $pages->total() }})</span>
-            </h2>
-        </div>
-        <x-admin.create-button :href="route('admin.pages.create')" label="Thêm trang" />
-    </div>
+    <x-admin.list-page-header title="Danh sách trang tĩnh" :count="$pages->total()"
+        :create-href="route('admin.pages.create')" create-label="Thêm trang" />
 
     {{-- Filter --}}
     <form method="GET" class="bg-white rounded-lg sm:rounded-xl shadow p-3 sm:p-4 flex items-end gap-2 sm:gap-3 flex-col md:flex-row md:flex-wrap">
@@ -126,7 +119,7 @@
 
     {{-- Pagination --}}
     @if ($pages->hasPages())
-    <div><div class="max-w-full overflow-x-auto">{{ $pages->links() }}</div></div>
+    <x-admin.pagination :paginator="$pages" />
     @endif
 </div>
 @endsection

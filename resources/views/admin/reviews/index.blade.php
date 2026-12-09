@@ -171,7 +171,7 @@
                         </tbody>
                     </x-admin.table>
                 </div>
-                <div class="p-3 sm:p-4 border-t"><div class="max-w-full overflow-x-auto">{{ $reviews->links() }}</div></div>
+                <x-admin.pagination :paginator="$reviews" bordered />
             @endif
         </div>
     </div>

@@ -113,6 +113,8 @@
         border-radius: 50%;
         background: #facc15;
         border: 2px solid #171717;
+        box-shadow: 0 0 0 0 rgb(250 204 21 / 0.55);
+        animation: mtsStatusPulse 1.8s cubic-bezier(.4, 0, .2, 1) infinite;
     }
     .mts-title {
         font-weight: 700;
@@ -286,7 +288,7 @@
         height: 7px;
         border-radius: 50%;
         background: #9ca3af;
-        animation: mtsBounce 1.2s infinite;
+        animation: mtsBounce 1.2s cubic-bezier(.34, 1.56, .64, 1) infinite;
     }
     .mts-typing i:nth-child(2) {
         animation-delay: 0.15s;
@@ -381,16 +383,22 @@
         }
     }
     @keyframes mtsBounce {
-        0%,
-        60%,
-        100% {
+        0%, 60%, 100% {
             transform: translateY(0);
             opacity: 0.5;
         }
         30% {
-            transform: translateY(-5px);
+            transform: translateY(-7px);
             opacity: 1;
         }
+        45% {
+            transform: translateY(-2px);
+        }
+    }
+    @keyframes mtsStatusPulse {
+        0% { box-shadow: 0 0 0 0 rgb(250 204 21 / 0.55); }
+        65% { box-shadow: 0 0 0 5px rgb(250 204 21 / 0); }
+        100% { box-shadow: 0 0 0 0 rgb(250 204 21 / 0); }
     }
 
     /* Mobile: toàn màn hình */
@@ -425,7 +433,8 @@
     }
     @media (prefers-reduced-motion: reduce) {
         .mts-row,
-        .mts-typing i {
+        .mts-typing i,
+        .mts-avatar::after {
             animation: none;
         }
         .mts-body {

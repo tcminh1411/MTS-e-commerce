@@ -8,24 +8,19 @@
     <form method="POST" action="{{ route('login') }}" class="space-y-4">
         @csrf
 
-        <div>
-            <label for="email" class="block text-sm font-medium mb-1">Email</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus
-                autocomplete="username"
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage" />
-            @error ('email')
-            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-auth.form-field id="email" name="email" label="Email" type="email" :value="old('email')" required autofocus
+            autocomplete="username" />
+        @error ('email')
+        <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
 
-        <div>
-            <label for="password" class="block text-sm font-medium mb-1">Mật khẩu</label>
+        <x-auth.form-field id="password" name="password" label="Mật khẩu">
             <x-password-input id="password" name="password" required autocomplete="current-password"
                 class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage" />
-            @error ('password')
-            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
+        </x-auth.form-field>
+        @error ('password')
+        <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
 
         <div class="flex items-center justify-between text-sm">
             <label class="inline-flex items-center gap-2 cursor-pointer">

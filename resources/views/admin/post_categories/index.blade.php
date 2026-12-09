@@ -6,13 +6,8 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách danh mục blog
-                <span class="text-gray-500">({{ $categories->total() }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.post_categories.create')" label="Thêm danh mục blog" />
-        </div>
+        <x-admin.list-page-header title="Danh sách danh mục blog" :count="$categories->total()"
+            :create-href="route('admin.post_categories.create')" create-label="Thêm danh mục blog" />
 
         <form
             method="GET"
@@ -144,7 +139,7 @@
         </div>
 
         @if ($categories->hasPages())
-            <div><div class="max-w-full overflow-x-auto">{{ $categories->links() }}</div></div>
+            <x-admin.pagination :paginator="$categories" />
         @endif
     </div>
 @endsection

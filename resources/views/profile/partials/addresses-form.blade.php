@@ -3,29 +3,7 @@
     <h2 class="text-lg font-semibold mb-4">Địa chỉ giao hàng</h2>
 
     @forelse (Auth::user()->addresses as $addr)
-    <div
-        class="flex justify-between gap-3 border rounded-lg p-4 mb-3 {{ $addr->is_default ? 'border-blue-400 bg-blue-50/50' : '' }}">
-        <div class="text-sm">
-            <div class="font-semibold">
-                {{ $addr->recipient_name }}
-                @if ($addr->label) <span class="text-gray-500">({{ $addr->label }})</span> @endif
-                @if ($addr->is_default) <span class="ml-1 text-xs bg-blue-600 text-white px-2 py-0.5 rounded">Mặc
-                    định</span> @endif
-            </div>
-            <div class="text-gray-600 mt-1">{{ $addr->full_address }}</div>
-        </div>
-        <div class="flex shrink-0 gap-2 items-start">
-            @if (!$addr->is_default)
-            <form method="POST" action="{{ route('addresses.default', $addr) }}">@csrf
-                <button class="text-sm text-blue-600 hover:underline">Đặt mặc định</button>
-            </form>
-            @endif
-            <form method="POST" action="{{ route('addresses.destroy', $addr) }}"
-                data-confirm="Bạn có chắc muốn xóa địa chỉ này?" data-confirm-tone="danger" data-confirm-ok="Xóa">@csrf @method('DELETE')
-                <button class="text-sm text-red-600 hover:underline">Xóa</button>
-            </form>
-        </div>
-    </div>
+    <x-profile.address-card :address="$addr" />
     @empty
     <p class="text-sm text-gray-500 mb-3">Bạn chưa có địa chỉ nào.</p>
     @endforelse

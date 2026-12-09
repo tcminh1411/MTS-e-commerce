@@ -104,7 +104,7 @@
 }
 
 .hero-cta svg {
-    animation: hero-nudge 1.6s ease-in-out infinite;
+    animation: hero-nudge 1.6s cubic-bezier(.34, 1.56, .64, 1) infinite;
 }
 
 @keyframes hero-gradient { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }

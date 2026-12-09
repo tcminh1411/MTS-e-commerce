@@ -14,13 +14,8 @@
             </div>
         @endif
 
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách thuộc tính
-                <span class="text-gray-500">({{ $attributes->total() }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.attributes.create')" label="Thêm thuộc tính" />
-        </div>
+        <x-admin.list-page-header title="Danh sách thuộc tính" :count="$attributes->total()"
+            :create-href="route('admin.attributes.create')" create-label="Thêm thuộc tính" />
 
         <form
             method="GET"
@@ -108,7 +103,7 @@
         </div>
 
         @if ($attributes->hasPages())
-            <div><div class="max-w-full overflow-x-auto">{{ $attributes->links() }}</div></div>
+            <x-admin.pagination :paginator="$attributes" />
         @endif
     </div>
 @endsection

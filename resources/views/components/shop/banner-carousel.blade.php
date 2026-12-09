@@ -9,13 +9,20 @@
 @php
 $banners = $banners->values();
 $bannerCount = $banners->count();
+$slideCount = (int) ceil($bannerCount / 2);
 @endphp
 
 <div role="region" aria-roledescription="carousel" aria-label="{{ $label }}"
-    class="relative overflow-hidden {{ $bannerCount > 1 ? 'aspect-[8/7] md:aspect-[32/7]' : 'aspect-[16/7]' }}" x-data="{
+    tabindex="0"
+    @keydown.left.prevent="previousSlide()" @keydown.right.prevent="nextSlide()"
+    class="relative overflow-hidden touch-pan-y group {{ $bannerCount > 1 ? 'aspect-[8/7] md:aspect-[32/7]' : 'aspect-[16/7]' }}" x-data="{
         activeSlide: 0,
-        slideCount: {{ $bannerCount }},
+        slideCount: {{ $slideCount }},
         intervalId: null,
+        pointerStartX: 0,
+        dragOffset: 0,
+        dragging: false,
+        suppressClick: false,
         startAutoplay() {
             if (
                 this.slideCount < 2 ||
@@ -27,37 +34,130 @@ $bannerCount = $banners->count();
 
             this.intervalId = window.setInterval(() => {
                 this.activeSlide = (this.activeSlide + 1) % this.slideCount;
-            }, 4000);
+            }, 5000);
         },
         stopAutoplay() {
             window.clearInterval(this.intervalId);
             this.intervalId = null;
         },
+        goToSlide(index) {
+            if (this.slideCount < 2) return;
+            this.activeSlide = (index + this.slideCount) % this.slideCount;
+        },
+        nextSlide() {
+            this.goToSlide(this.activeSlide + 1);
+        },
+        previousSlide() {
+            this.goToSlide(this.activeSlide - 1);
+        },
+        startDrag(event) {
+            if (this.slideCount < 2 || event.isPrimary === false) {
+                return;
+            }
+
+            this.stopAutoplay();
+            this.pointerStartX = event.clientX;
+            this.dragOffset = 0;
+            this.dragging = true;
+            this.suppressClick = false;
+
+            if (event.currentTarget.setPointerCapture) {
+                event.currentTarget.setPointerCapture(event.pointerId);
+            }
+        },
+        moveDrag(event) {
+            if (!this.dragging) {
+                return;
+            }
+
+            const distance = event.clientX - this.pointerStartX;
+            const atFirstSlide = this.activeSlide === 0 && distance > 0;
+            const atLastSlide = this.activeSlide === this.slideCount - 1 && distance < 0;
+            this.dragOffset = atFirstSlide || atLastSlide ? distance * 0.25 : distance;
+        },
+        endDrag(event) {
+            if (!this.dragging) {
+                return;
+            }
+
+            const distance = event.type === 'pointercancel'
+                ? 0
+                : event.clientX - this.pointerStartX;
+            const threshold = Math.min(100, this.$el.clientWidth * 0.15);
+
+            if (Math.abs(distance) > 10) {
+                this.suppressClick = true;
+                window.setTimeout(() => {
+                    this.suppressClick = false;
+                }, 250);
+            }
+
+            if (distance < -threshold) {
+                this.nextSlide();
+            } else if (distance > threshold) {
+                this.previousSlide();
+            }
+
+            this.dragging = false;
+            this.dragOffset = 0;
+            this.startAutoplay();
+
+            if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+        },
     }" x-init="startAutoplay()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()" @focusin="stopAutoplay()"
-    @focusout="if (!$el.contains($event.relatedTarget)) startAutoplay()">
-    @foreach ($banners as $slideIndex => $firstBanner)
+    @focusout="if (!$el.contains($event.relatedTarget)) startAutoplay()" @pointerdown="startDrag($event)"
+    @pointermove="moveDrag($event)" @pointerup="endDrag($event)" @pointercancel="endDrag($event)"
+    @click.capture="if (suppressClick) { $event.preventDefault(); $event.stopPropagation(); }">
+    @foreach (range(0, $slideCount - 1) as $slideIndex)
     @php
+    $firstBannerIndex = $slideIndex * 2;
+    $firstBanner = $banners->get($firstBannerIndex);
     $secondBanner = $bannerCount > 1
-    ? $banners->get(($slideIndex + 1) % $bannerCount)
+    ? $banners->get($firstBannerIndex + 1) ?? ($bannerCount % 2 === 1 ? $banners->first() : null)
     : null;
     @endphp
 
-    <div x-show="activeSlide === {{ $slideIndex }}" x-transition:enter="transform transition duration-1000 ease-in-out"
-        x-transition:enter-start="translate-x-full opacity-0" x-transition:enter-end="translate-x-0 opacity-100"
-        x-transition:leave="transform transition duration-1000 ease-in-out"
-        x-transition:leave-start="translate-x-0 opacity-100" x-transition:leave-end="-translate-x-full opacity-0"
-        role="group" aria-roledescription="slide" aria-label="{{ $slideIndex + 1 }} / {{ $bannerCount }}"
-        style="display: {{ $slideIndex === 0 ? 'grid' : 'none' }};"
-        class="absolute inset-0 {{ $gridClass }} h-full {{ $bannerCount > 1 ? 'grid-rows-2 md:grid-rows-1' : 'grid-rows-1' }}">
+    <div x-show="activeSlide === {{ $slideIndex }}"
+        x-transition:enter="transform transition duration-700 ease-out"
+        x-transition:enter-start="opacity-0 scale-95"
+        x-transition:enter-end="opacity-100 scale-100"
+        x-transition:leave="transform transition duration-500 ease-in absolute inset-0"
+        x-transition:leave-start="opacity-100 scale-100"
+        x-transition:leave-end="opacity-0 scale-105"
+        role="group" aria-roledescription="slide" aria-label="{{ $slideIndex + 1 }} / {{ $slideCount }}"
+        :style="dragging && activeSlide === {{ $slideIndex }}
+            ? 'transform: translateX(' + dragOffset + 'px)'
+            : ''"
+        class="absolute inset-0 h-full w-full cursor-grab select-none active:cursor-grabbing {{ $gridClass }} {{ $bannerCount > 1 ? 'grid-rows-2 md:grid-rows-1' : 'grid-rows-1' }}">
         @foreach ([$firstBanner, $secondBanner] as $banner)
         @if ($banner)
         <a href="{{ $banner->link ?: '#' }}"
-            class="block h-full min-h-0 overflow-hidden {{ $bannerClass }} shadow-sm transition hover:shadow-md {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
+            class="block h-full min-h-0 overflow-hidden {{ $bannerClass }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
             <img src="{{ $banner->image_url }}" alt="{{ $banner->title }}" loading="lazy" decoding="async"
-                class="h-full w-full object-cover" />
+                class="pointer-events-none h-full w-full object-cover transition-transform duration-500 hover:scale-105" draggable="false" />
         </a>
         @endif
         @endforeach
     </div>
     @endforeach
+
+    @if ($slideCount > 1)
+    <button type="button" aria-label="Banner trước"
+        class="absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-all duration-300 sm:left-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
+        @pointerdown.stop @click.stop="previousSlide()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()">
+        <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+    </button>
+    <button type="button" aria-label="Banner tiếp theo"
+        class="absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-all duration-300 sm:right-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
+        @pointerdown.stop @click.stop="nextSlide()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()">
+        <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+    </button>
+
+    @endif
 </div>

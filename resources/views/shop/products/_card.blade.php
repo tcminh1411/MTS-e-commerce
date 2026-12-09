@@ -109,7 +109,7 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
         selectVariant(id) {
             this.selectedVariantId = this.variants.find(variant => variant.id === id)?.id ?? null;
         },
-    }" class="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-300 bg-white p-1.5 shadow-sm transition hover:border-indigo-400 hover:shadow-md sm:p-2">
+    }" class="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-300 bg-white p-1.5 shadow-sm transition hover:border-indigo-400 hover:shadow-md sm:p-2">
     <a href="{{ route('products.show', $product->slug) }}" class="flex min-w-0 flex-1 flex-col">
         <div class="relative aspect-square overflow-hidden rounded-lg bg-gray-100">
             @if ($product->is_on_sale && $product->price > 0)
@@ -119,45 +119,52 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
             @endif
             <img src="{{ $product->thumbnail ?? asset('images/product-placeholder.svg') }}"
                 onerror="this.onerror=null;this.src='{{ asset('images/product-placeholder.svg') }}';"
-                alt="{{ $product->name }}" loading="lazy" decoding="async" class="h-full w-full object-cover" />
+                alt="{{ $product->name }}" loading="lazy" decoding="async"
+                class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" />
         </div>
         <div class="flex flex-1 flex-col p-2 sm:p-3">
             <div class="mb-1 truncate text-[11px] text-gray-500 sm:text-xs">
                 {{ $product->brand?->name }}
             </div>
-            <h3 class="line-clamp-1 min-w-0 flex-1 break-words text-xs font-medium leading-tight sm:line-clamp-2 sm:text-sm">
+            <h2 class="line-clamp-1 min-w-0 flex-1 break-words text-xs font-medium leading-tight sm:line-clamp-2 sm:text-sm">
                 {{ $product->name }}
-            </h3>
-            <div class="mt-1 flex min-w-0 items-center gap-1 overflow-hidden text-[11px] sm:gap-1.5 sm:text-xs">
-                <span role="img"
-                    aria-label="{{ $ratingCount > 0 ? 'Đánh giá '.number_format($ratingAverage, 1).' trên 5 sao' : 'Chưa có đánh giá' }}"
-                    class="flex items-center gap-0.5">
-                    @for ($star = 1; $star <= 5; $star++) <span class="relative inline-flex text-gray-300"
-                        aria-hidden="true">
-                        <x-icon name="star" solid class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                        @if ($ratingCount > 0 && $displayRating >= $star - 0.5)
-                        <span
-                            class="absolute inset-y-0 left-0 overflow-hidden text-yellow-400 {{ $displayRating >= $star ? 'w-full' : 'w-1/2' }}"><x-icon name="star" solid class="h-3 w-3 sm:h-3.5 sm:w-3.5" /></span>
-                        @endif
-                </span>
-                @endfor
+            </h2>
+            <div class="mt-1 flex min-w-0 items-center justify-between gap-1 text-[11px] sm:gap-1.5 sm:text-xs">
+                <span class="min-w-0 truncate text-gray-500">
+                    Đã bán {{ number_format((int) $product->sold_count, 0, ',', '.') }}
                 </span>
                 @if ($ratingCount > 0)
-                <span class="shrink-0 font-medium text-gray-700">{{ number_format($ratingAverage, 1) }}</span>
-                <span class="hidden text-gray-500 sm:inline">({{ $ratingCount }})</span>
+                <span role="img"
+                    aria-label="Đánh giá {{ number_format($ratingAverage, 1) }} trên 5 sao"
+                    class="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
+                    <span class="hidden items-center gap-0.5 sm:flex">
+                        @for ($star = 1; $star <= 5; $star++)
+                        <span class="relative inline-flex text-gray-300" aria-hidden="true">
+                            <x-icon name="star" solid class="h-3.5 w-3.5" />
+                            @if ($displayRating >= $star - 0.5)
+                            <span
+                                class="absolute inset-y-0 left-0 overflow-hidden text-yellow-400 {{ $displayRating >= $star ? 'w-full' : 'w-1/2' }}">
+                                <x-icon name="star" solid class="h-3.5 w-3.5" />
+                            </span>
+                            @endif
+                        </span>
+                        @endfor
+                    </span>
+                    <x-icon name="star" solid class="h-3 w-3 text-yellow-400 sm:hidden" />
+                    <span class="font-medium text-gray-700">{{ number_format($ratingAverage, 1) }}</span>
+                    <span class="hidden text-gray-500 sm:inline">({{ $ratingCount }})</span>
+                </span>
                 @else
-                <span class="min-w-0 truncate text-gray-400">Chưa có đánh giá</span>
+                <span class="hidden shrink-0 text-gray-400 sm:inline">Chưa có đánh giá</span>
                 @endif
-                <span class="hidden text-gray-300 sm:inline">·</span>
-                <span class="hidden min-w-0 truncate text-gray-500 sm:inline">Đã bán {{ number_format((int) $product->sold_count, 0, ',', '.') }}</span>
             </div>
             @if ($product->is_on_sale)
             <div class="mt-2 flex min-w-0 items-baseline justify-between gap-2">
-                <x-shop.price tone="muted" class="text-[10px] font-normal line-through sm:text-xs">
-                    {{ number_format($product->price) }}đ
-                </x-shop.price>
-                <x-shop.price tone="sale" class="min-w-0 text-right text-xs font-semibold sm:text-sm">
+                <x-shop.price tone="sale" class="min-w-0 text-left text-xs font-semibold sm:text-sm">
                     {{ number_format($product->sale_price) }}đ
+                </x-shop.price>
+                <x-shop.price tone="muted" class="hidden text-[10px] font-normal line-through sm:block sm:text-xs">
+                    {{ number_format($product->price) }}đ
                 </x-shop.price>
             </div>
             @else

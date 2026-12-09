@@ -3,8 +3,8 @@
 @section ('title', $product->name)
 
 @section ('content')
-<nav class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
-    <div class="min-w-0">
+<nav class="mb-4 flex flex-col items-start justify-between gap-3 text-sm text-gray-500 sm:flex-row sm:flex-wrap sm:items-center">
+    <div class="line-clamp-2 min-w-0 break-words">
         <a href="{{ route('home') }}" class="hover:underline">Trang chủ</a>
         @if ($product->category)
         /
@@ -14,7 +14,7 @@
         / <span class="text-gray-700">{{ $product->name }}</span>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex w-full items-center gap-2 sm:w-auto">
         @auth
         @php
         $inWishlist = \App\Models\Wishlist::query()
@@ -34,20 +34,22 @@
         <x-shop.button href="{{ route('login') }}" variant="secondary" size="icon"
             title="Đăng nhập để yêu thích"><x-icon name="heart" class="h-5 w-5" /></x-shop.button>
         @endauth
+        <div class="grid flex-1 gap-2 {{ $related->count() ? 'grid-cols-3 sm:w-[240px]' : 'grid-cols-2 sm:w-[160px]' }}">
         <a href="#reviewsSection"
-            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
+            class="inline-flex min-h-10 w-full items-center justify-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
             Đánh giá
         </a>
         <a href="#productDescription"
-            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
+            class="inline-flex min-h-10 w-full items-center justify-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
             Mô tả
         </a>
         @if ($related->count())
         <a href="#relatedProducts"
-            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
+            class="inline-flex min-h-10 w-full items-center justify-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:border-indigo-500 hover:text-indigo-700 sm:text-sm">
             Liên quan
         </a>
         @endif
+        </div>
     </div>
 </nav>
 
@@ -192,12 +194,13 @@ selectVariant(id) {
                 this.mainImage = event.currentTarget.dataset.image;
             },
         }">
-    <div>
-        <div class="aspect-square bg-gray-100 rounded-xl overflow-hidden mb-3">
+    <div class="min-w-0">
+        <div class="group aspect-square overflow-hidden rounded-xl bg-gray-100 mb-3">
             <img id="mainImg" src="{{ $initialImage ?: asset('images/product-placeholder.svg') }}"
                 x-bind:src="mainImage"
                 onerror="this.onerror=null;this.src='{{ asset('images/product-placeholder.svg') }}';"
-                alt="{{ $product->name }}" loading="lazy" decoding="async" class="h-full w-full object-cover" />
+                alt="{{ $product->name }}" loading="lazy" decoding="async"
+                class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" />
         </div>
 
         @if ($product->images->count() > 1)
@@ -205,10 +208,11 @@ selectVariant(id) {
             @foreach ($product->images as $img)
             <x-shop.button type="button" variant="secondary" size="none"
                 data-image="{{ $img->url }}" x-on:click="selectImage($event)"
-                class="aspect-square w-full overflow-hidden border p-0 hover:border-indigo-500">
+                class="group aspect-square w-full overflow-hidden border p-0 hover:border-indigo-500">
                 <img src="{{ $img->url }}" loading="lazy" decoding="async"
                     onerror="this.onerror=null;this.src='{{ asset('images/product-placeholder.svg') }}';"
-                    alt="{{ $product->name }}" class="h-full w-full object-cover" />
+                    alt="{{ $product->name }}"
+                    class="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-110" />
             </x-shop.button>
             @endforeach
         </div>
@@ -221,9 +225,15 @@ selectVariant(id) {
         </div>
         <x-shop.section-title :title="$product->name" level="h1" class="mb-3" />
 
-        <div class="flex items-center gap-3 mb-4 text-sm text-gray-500">
-            <span class="inline-flex items-center gap-1"><x-icon name="star" solid class="h-4 w-4 text-yellow-500" /> {{ number_format($product->rating_avg, 1) }} ({{ $product->rating_count }})</span>
-            <span>· Đã bán {{ $product->sold_count }}</span>
+        <div class="mb-4 flex items-center justify-between gap-3 text-sm text-gray-500">
+            <span>Đã bán {{ number_format($product->sold_count) }}</span>
+            @if ($product->rating_count > 0)
+            <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                <x-icon name="star" solid class="h-4 w-4 text-yellow-500" />
+                {{ number_format($product->rating_avg, 1) }}
+                <span class="hidden sm:inline">({{ $product->rating_count }})</span>
+            </span>
+            @endif
         </div>
 
         <div class="mb-5 flex items-end justify-between gap-3 rounded-xl bg-gray-50 p-3 sm:p-4">
@@ -389,7 +399,7 @@ selectVariant(id) {
 @if ($related->count())
 <section id="relatedProducts" class="scroll-mt-24">
     <x-shop.section-title title="Sản phẩm liên quan" class="mb-4" />
-    <div class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 md:gap-4">
         @foreach ($related as $product)
         <x-shop.product-card :product="$product" />
         @endforeach

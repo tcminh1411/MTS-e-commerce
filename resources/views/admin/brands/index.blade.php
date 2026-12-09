@@ -4,13 +4,8 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách thương hiệu
-                <span class="text-gray-500">({{ $brands->total() }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.brands.create')" label="Thêm thương hiệu" />
-        </div>
+        <x-admin.list-page-header title="Danh sách thương hiệu" :count="$brands->total()"
+            :create-href="route('admin.brands.create')" create-label="Thêm thương hiệu" />
 
         <form
             method="GET"
@@ -113,21 +108,14 @@
                             </div></td>
                         </tr>
                     @empty
-                        <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                            <td
-                                colspan="6"
-                                class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-400"
-                            >
-                                Chưa có thương hiệu.
-                            </td>
-                        </tr>
+                        <x-admin.table-empty-row colspan="6" message="Chưa có thương hiệu." />
                     @endforelse
                 </tbody>
             </x-admin.table>
         </div>
 
         @if ($brands->hasPages())
-            <div><div class="max-w-full overflow-x-auto">{{ $brands->links() }}</div></div>
+            <x-admin.pagination :paginator="$brands" />
         @endif
     </div>
 @endsection

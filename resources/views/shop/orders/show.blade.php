@@ -103,47 +103,40 @@
 
         {{-- Người nhận + Thanh toán --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div class="rounded-xl bg-white p-4 shadow sm:p-6">
-                <x-shop.section-title title="Người nhận" class="mb-3" />
+            <x-shop.content-card title="Người nhận">
                 <dl class="space-y-2 text-base">
-                    <div>
-                        <span class="text-gray-500">Họ tên:</span>
+                    <x-shop.detail-row label="Họ tên:">
                         <span
                             class="font-medium"
                             >{{ $order->recipient_name }}</span
                         >
-                    </div>
-                    <div>
-                        <span class="text-gray-500">SĐT:</span>
+                    </x-shop.detail-row>
+                    <x-shop.detail-row label="SĐT:">
                         <span
                             class="font-medium"
                             >{{ $order->recipient_phone }}</span
                         >
-                    </div>
+                    </x-shop.detail-row>
                     @if ($order->recipient_email)
-                        <div>
-                            <span class="text-gray-500">Email:</span>
+                        <x-shop.detail-row label="Email:">
                             <span
                                 class="font-medium"
                                 >{{ $order->recipient_email }}</span
                             >
-                        </div>
+                        </x-shop.detail-row>
                     @endif
-                    <div>
-                        <span class="text-gray-500">Địa chỉ:</span>
+                    <x-shop.detail-row label="Địa chỉ:">
                         <span
                             class="font-medium"
                             >{{ $order->shipping_address }}</span
                         >
-                    </div>
+                    </x-shop.detail-row>
                 </dl>
-            </div>
+            </x-shop.content-card>
 
-            <div class="rounded-xl bg-white p-4 shadow sm:p-6">
-                <x-shop.section-title title="Thanh toán & Vận chuyển" class="mb-3" />
+            <x-shop.content-card title="Thanh toán & Vận chuyển">
                 <dl class="space-y-2 text-base">
-                    <div>
-                        <span class="text-gray-500">Phương thức:</span>
+                    <x-shop.detail-row label="Phương thức:">
                         <span class="font-medium">
                             @if ($order->payment_method === 'cod')
                                 COD
@@ -153,25 +146,23 @@
                                 {{ $order->payment_method }}
                             @endif
                         </span>
-                    </div>
-                    <div>
-                        <span class="text-gray-500">Vận chuyển:</span>
+                    </x-shop.detail-row>
+                    <x-shop.detail-row label="Vận chuyển:">
                         <span
                             class="font-medium"
                             >{{ $order->shipping_rate_name }}</span
                         >
-                    </div>
+                    </x-shop.detail-row>
                     @if ($order->shippingZone)
-                        <div>
-                            <span class="text-gray-500">Khu vực:</span>
+                        <x-shop.detail-row label="Khu vực:">
                             <span
                                 class="font-medium"
                                 >{{ $order->shippingZone->name }}</span
                             >
-                        </div>
+                        </x-shop.detail-row>
                     @endif
                 </dl>
-            </div>
+            </x-shop.content-card>
         </div>
 
         {{-- Items --}}

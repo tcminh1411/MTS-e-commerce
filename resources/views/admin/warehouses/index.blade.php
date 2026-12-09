@@ -5,13 +5,8 @@
 
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
-    <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-        <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-            Danh sách kho hàng
-            <span class="text-gray-500">({{ $warehouses->total() }})</span>
-        </h2>
-        <x-admin.create-button :href="route('admin.warehouses.create')" label="Thêm kho" />
-    </div>
+    <x-admin.list-page-header title="Danh sách kho hàng" :count="$warehouses->total()"
+        :create-href="route('admin.warehouses.create')" create-label="Thêm kho" />
 
     <form method="GET" action="{{ route('admin.warehouses.index') }}"
         class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap">
@@ -77,17 +72,13 @@
                     </div></td>
                 </tr>
                 @empty
-                <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                    <td colspan="7" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-500">
-                        Chưa có kho nào.
-                    </td>
-                </tr>
+                <x-admin.table-empty-row colspan="7" message="Chưa có kho nào." />
                 @endforelse
             </tbody>
         </x-admin.table>
     </div>
     @if ($warehouses->hasPages())
-    <div><div class="max-w-full overflow-x-auto">{{ $warehouses->links() }}</div></div>
+    <x-admin.pagination :paginator="$warehouses" />
     @endif
 </div>
 @endsection

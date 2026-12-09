@@ -12,22 +12,13 @@
     >
         @csrf
 
-        <div>
-            <label for="password" class="block text-sm font-medium mb-1"
-                >Mật khẩu</label
-            >
-            <x-password-input
-                id="password"
-                name="password"
-                required
-                autocomplete="current-password"
-                autofocus
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
-            />
-            @error ('password')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-auth.form-field id="password" name="password" label="Mật khẩu">
+            <x-password-input id="password" name="password" required autocomplete="current-password" autofocus
+                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage" />
+        </x-auth.form-field>
+        @error ('password')
+            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
 
         <button
             type="submit"

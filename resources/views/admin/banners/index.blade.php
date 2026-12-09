@@ -6,13 +6,8 @@
 
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
-    <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-        <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-            Danh sách banner
-            <span class="text-gray-500">({{ $banners->total() }})</span>
-        </h2>
-        <x-admin.create-button :href="route('admin.banners.create')" label="Thêm banner" />
-    </div>
+    <x-admin.list-page-header title="Danh sách banner" :count="$banners->total()"
+        :create-href="route('admin.banners.create')" create-label="Thêm banner" />
 
     <form method="GET" action="{{ route('admin.banners.index') }}"
         class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap">
@@ -133,7 +128,7 @@
                 </tbody>
             </x-admin.table>
         </div>
-        <div class="p-3 sm:p-4 border-t"><div class="max-w-full overflow-x-auto">{{ $banners->links() }}</div></div>
+        <x-admin.pagination :paginator="$banners" bordered />
         @endif
     </div>
 </div>

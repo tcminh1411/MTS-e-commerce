@@ -80,18 +80,14 @@
                     </div></td>
                 </tr>
                 @empty
-                <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                    <td colspan="6" class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-500">
-                        Không tìm thấy tài khoản.
-                    </td>
-                </tr>
+                <x-admin.table-empty-row colspan="6" message="Không tìm thấy tài khoản." />
                 @endforelse
             </tbody>
         </x-admin.table>
     </div>
 
     @if ($users->hasPages())
-    <div><div class="max-w-full overflow-x-auto">{{ $users->links() }}</div></div>
+    <x-admin.pagination :paginator="$users" />
     @endif
 </div>
 @endsection

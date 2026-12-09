@@ -6,13 +6,8 @@
 
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
-    <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-        <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-            Danh sách câu hỏi thường gặp
-            <span class="text-gray-500">({{ $counts['all'] }})</span>
-        </h2>
-        <x-admin.create-button :href="route('admin.faqs.create')" label="Thêm FAQ" />
-    </div>
+    <x-admin.list-page-header title="Danh sách câu hỏi thường gặp" :count="$counts['all']"
+        :create-href="route('admin.faqs.create')" create-label="Thêm FAQ" />
 
     {{-- Filter --}}
     <form method="GET" action="{{ route('admin.faqs.index') }}"
@@ -114,7 +109,7 @@
                 </tbody>
             </x-admin.table>
         </div>
-        <div class="p-3 sm:p-4 border-t"><div class="max-w-full overflow-x-auto">{{ $faqs->links() }}</div></div>
+        <x-admin.pagination :paginator="$faqs" bordered />
         @endif
     </div>
 </div>
