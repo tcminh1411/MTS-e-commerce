@@ -86,12 +86,12 @@
                     <x-admin.table class="w-full md:min-w-[960px] md:table-fixed text-xs sm:text-sm">
                         <colgroup>
                             <col class="md:w-[5%]" />
-                            <col class="md:w-[19%]" />
                             <col class="md:w-[17%]" />
-                            <col class="md:w-[8%]" />
-                            <col class="md:w-[23%]" />
-                            <col class="md:w-[13%]" />
                             <col class="md:w-[15%]" />
+                            <col class="md:w-[12%]" />
+                            <col class="md:w-[27%]" />
+                            <col class="md:w-[11%]" />
+                            <col class="md:w-[13%]" />
                         </colgroup>
                         <thead
                             class="hidden md:table-header-group bg-gray-50 text-left uppercase text-gray-500 text-xs sm:text-sm"
@@ -135,15 +135,17 @@
                                         </div>
                                     </td>
                                     <td
-                                        class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-yellow-500 md:whitespace-nowrap"
+                                        class="col-span-2 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:whitespace-normal text-yellow-500"
                                     ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sao</span>
                                         <x-rating-stars :rating="$rv->rating" class="align-middle" />
                                         <span class="text-gray-500 text-xs sm:text-sm"
                                             >({{ $rv->rating }}/5)</span
                                         >
                                     </td>
-                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Nội dung</span>
-                                        {{ \Illuminate\Support\Str::limit($rv->comment, 120) ?: '-' }}
+                                    <td class="col-span-2 block min-w-0 px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Nội dung</span>
+                                        <div class="whitespace-normal break-words">
+                                            {{ \Illuminate\Support\Str::limit($rv->comment, 120) ?: '-' }}
+                                        </div>
                                     </td>
                                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hiển thị</span>
                                         <span

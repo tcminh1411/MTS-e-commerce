@@ -20,9 +20,9 @@ $slideCount = (int) ceil($bannerCount / 2);
         slideCount: {{ $slideCount }},
         intervalId: null,
         pointerStartX: 0,
+        pointerId: null,
         dragOffset: 0,
         dragging: false,
-        suppressClick: false,
         startAutoplay() {
             if (
                 this.slideCount < 2 ||
@@ -45,25 +45,28 @@ $slideCount = (int) ceil($bannerCount / 2);
             this.activeSlide = (index + this.slideCount) % this.slideCount;
         },
         nextSlide() {
-            this.goToSlide(this.activeSlide + 1);
+            this.activeSlide = this.activeSlide >= this.slideCount - 1
+                ? 0
+                : this.activeSlide + 1;
         },
         previousSlide() {
-            this.goToSlide(this.activeSlide - 1);
+            this.activeSlide = this.activeSlide <= 0
+                ? this.slideCount - 1
+                : this.activeSlide - 1;
         },
         startDrag(event) {
+            if (event.target.closest?.('a, button, .banner-static')) {
+                return;
+            }
             if (this.slideCount < 2 || event.isPrimary === false) {
                 return;
             }
 
             this.stopAutoplay();
             this.pointerStartX = event.clientX;
+            this.pointerId = event.pointerId;
             this.dragOffset = 0;
             this.dragging = true;
-            this.suppressClick = false;
-
-            if (event.currentTarget.setPointerCapture) {
-                event.currentTarget.setPointerCapture(event.pointerId);
-            }
         },
         moveDrag(event) {
             if (!this.dragging) {
@@ -71,6 +74,11 @@ $slideCount = (int) ceil($bannerCount / 2);
             }
 
             const distance = event.clientX - this.pointerStartX;
+            if (Math.abs(distance) > 6 && event.currentTarget.setPointerCapture) {
+                if (!event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                }
+            }
             const atFirstSlide = this.activeSlide === 0 && distance > 0;
             const atLastSlide = this.activeSlide === this.slideCount - 1 && distance < 0;
             this.dragOffset = atFirstSlide || atLastSlide ? distance * 0.25 : distance;
@@ -85,11 +93,9 @@ $slideCount = (int) ceil($bannerCount / 2);
                 : event.clientX - this.pointerStartX;
             const threshold = Math.min(100, this.$el.clientWidth * 0.15);
 
-            if (Math.abs(distance) > 10) {
-                this.suppressClick = true;
-                window.setTimeout(() => {
-                    this.suppressClick = false;
-                }, 250);
+            if (event.target.closest?.('a') && Math.abs(distance) > 10) {
+                event.preventDefault();
+                event.stopPropagation();
             }
 
             if (distance < -threshold) {
@@ -109,14 +115,15 @@ $slideCount = (int) ceil($bannerCount / 2);
     }" x-init="startAutoplay()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()" @focusin="stopAutoplay()"
     @focusout="if (!$el.contains($event.relatedTarget)) startAutoplay()" @pointerdown="startDrag($event)"
     @pointermove="moveDrag($event)" @pointerup="endDrag($event)" @pointercancel="endDrag($event)"
-    @click.capture="if (suppressClick) { $event.preventDefault(); $event.stopPropagation(); }">
+    >
     @foreach (range(0, $slideCount - 1) as $slideIndex)
     @php
     $firstBannerIndex = $slideIndex * 2;
     $firstBanner = $banners->get($firstBannerIndex);
-    $secondBanner = $bannerCount > 1
-    ? $banners->get($firstBannerIndex + 1) ?? ($bannerCount % 2 === 1 ? $banners->first() : null)
-    : null;
+    $secondBanner = $banners->get($firstBannerIndex + 1);
+    if (!$secondBanner && $bannerCount % 2 === 1 && $slideIndex === $slideCount - 1) {
+        $secondBanner = $banners->first();
+    }
     @endphp
 
     <div x-show="activeSlide === {{ $slideIndex }}"
@@ -133,11 +140,19 @@ $slideCount = (int) ceil($bannerCount / 2);
         class="absolute inset-0 h-full w-full cursor-grab select-none active:cursor-grabbing {{ $gridClass }} {{ $bannerCount > 1 ? 'grid-rows-2 md:grid-rows-1' : 'grid-rows-1' }}">
         @foreach ([$firstBanner, $secondBanner] as $banner)
         @if ($banner)
+        @if (filled($banner->link))
         <a href="{{ $banner->link ?: '#' }}"
-            class="block h-full min-h-0 overflow-hidden {{ $bannerClass }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
+            class="banner-link block h-full min-h-0 overflow-hidden {{ $bannerClass }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
             <img src="{{ $banner->image_url }}" alt="{{ $banner->title }}" loading="lazy" decoding="async"
                 class="pointer-events-none h-full w-full object-cover transition-transform duration-500 hover:scale-105" draggable="false" />
         </a>
+        @else
+        <div
+            class="banner-static block h-full min-h-0 overflow-hidden {{ $bannerClass }} shadow-sm {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
+            <img src="{{ $banner->image_url }}" alt="{{ $banner->title }}" loading="lazy" decoding="async"
+                class="pointer-events-none h-full w-full object-cover" draggable="false" />
+        </div>
+        @endif
         @endif
         @endforeach
     </div>
