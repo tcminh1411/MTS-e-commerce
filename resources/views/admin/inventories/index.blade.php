@@ -9,7 +9,7 @@
         :create-href="route('admin.inventories.create')" create-label="Thêm nhập / xuất kho" />
 
     <form method="GET" action="{{ route('admin.inventories.index') }}"
-        class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap">
+        class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3">
         <div>
             <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Kho hàng</x-admin.label>
             <x-admin.select name="warehouse_id" class="rounded-lg sm:rounded-xl border-gray-300 text-sm">
@@ -22,7 +22,7 @@
                 @endforeach
             </x-admin.select>
         </div>
-        <div class="md:min-w-[220px] w-full flex-1">
+        <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
             <x-admin.label for="inventory-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
             <x-admin.input id="inventory-search" type="text" name="q" value="{{ $keyword }}"
                 placeholder="SKU hoặc tên sản phẩm..."

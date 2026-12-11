@@ -16,9 +16,9 @@
         <form
             method="GET"
             action="{{ route('admin.reviews.index') }}"
-            class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
-            <div class="md:min-w-[220px] w-full flex-1">
+            <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
                 <x-admin.label
                     for="review-search"
                     class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm"

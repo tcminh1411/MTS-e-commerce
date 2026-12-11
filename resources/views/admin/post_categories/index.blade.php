@@ -11,7 +11,7 @@
 
         <form
             method="GET"
-            class="bg-white rounded-lg sm:rounded-xl shadow p-3 sm:p-4 flex items-end gap-2 sm:gap-3 flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
             <div class="flex-1 md:min-w-[220px] w-full">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"

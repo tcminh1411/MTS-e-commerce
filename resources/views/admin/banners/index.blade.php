@@ -10,11 +10,11 @@
         :create-href="route('admin.banners.create')" create-label="Thêm banner" />
 
     <form method="GET" action="{{ route('admin.banners.index') }}"
-        class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap">
+        class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3">
         @if ($position)
         <x-admin.input type="hidden" name="position" value="{{ $position }}" />
         @endif
-        <div class="md:min-w-[220px] w-full flex-1">
+        <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
             <x-admin.label for="banner-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
             <x-admin.input id="banner-search" type="text" name="q" value="{{ $keyword }}" placeholder="Tiêu đề hoặc liên kết..."
                 class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />

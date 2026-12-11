@@ -26,9 +26,9 @@
     </div>
 
     <form method="GET" action="{{ route('admin.users.index') }}"
-        class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap">
+        class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3">
         <x-admin.input type="hidden" name="type" value="{{ $type }}" />
-        <div class="md:min-w-[220px] w-full flex-1">
+        <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
             <x-admin.label for="account-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
             <x-admin.input id="account-search" type="text" name="q" value="{{ $keyword }}"
                 placeholder="Tên, email hoặc số điện thoại..."
@@ -37,7 +37,7 @@
             <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
             @enderror
         </div>
-        <button type="submit" class="rounded-lg sm:rounded-xl bg-gray-800 px-4 py-2 text-white hover:bg-gray-900 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
+        <button type="submit" class="col-span-1 rounded-lg sm:rounded-xl bg-gray-800 px-4 py-2 text-white hover:bg-gray-900 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
             Tìm
         </button>
         @if ($keyword !== '')

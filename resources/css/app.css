@@ -475,3 +475,28 @@
         background-color: #c2410c;
     }
 }
+
+/* Mobile — filter form nhiều field (orders): search đầu, nút Lọc cuối */
+@media (width <= 767px) {
+  form[method="GET"]:is([action*="/admin/orders"], [action*="/admin/returns"]) > div:has(input[name="search"]) {
+    order: -1;
+  }
+  form[method="GET"]:is([action*="/admin/orders"], [action*="/admin/returns"]) > div:has(button[type="submit"]) {
+    order: 1;
+  }
+}
+
+/* Mobile — orders index (gốc order) */
+@media (width <= 767px) {
+  .admin-mobile-list { display: block !important; }
+  .admin-order-mobile-row { width: 100% !important; display: block !important; }
+  .admin-order-mobile-cell { width: 100% !important; max-width: none !important; padding: 0 !important; display: block !important; }
+  .admin-mobile-card {
+    display: block !important;
+    width: 100% !important;
+    border: 1px solid #e5e5e5;
+    border-radius: .75rem;
+    padding: .75rem 1rem !important;
+    overflow: hidden;
+  }
+}
