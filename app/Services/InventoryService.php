@@ -82,7 +82,7 @@ class InventoryService
             if ($qty > $stockBefore) {
                 throw ValidationException::withMessages([
                     'warehouse_id' => "Sản phẩm '{$item->product_name}' không đủ tồn kho tại kho đã chọn. "
-                        ."Cần {$qty}, chỉ còn {$stockBefore}.",
+                        . "Cần {$qty}, chỉ còn {$stockBefore}.",
                 ]);
             }
 
@@ -169,13 +169,13 @@ class InventoryService
         }
 
         $order->loadMissing('items');
-        if ($order->items->isEmpty() || $order->items->contains(fn ($item) => ! $item->variant_id)) {
+        if ($order->items->isEmpty() || $order->items->contains(fn($item) => ! $item->variant_id)) {
             throw new RuntimeException('Không thể nhập hàng hoàn vì đơn có sản phẩm chưa được quản lý theo biến thể.');
         }
 
         $expectedQuantities = $order->items
             ->groupBy('variant_id')
-            ->map(fn ($items) => (int) $items->sum('quantity'));
+            ->map(fn($items) => (int) $items->sum('quantity'));
 
         $movements = StockMovement::query()
             ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as quantity')
@@ -187,8 +187,8 @@ class InventoryService
             ->get();
 
         $deductedQuantities = $movements
-            ->groupBy('product_variant_id')
-            ->map(fn ($variantMovements) => (int) abs($variantMovements->sum('quantity')));
+            ->groupBy(fn($m) => (int) $m->product_variant_id)
+            ->map(fn($variantMovements) => (int) abs($variantMovements->sum('quantity')));
 
         if ($deductedQuantities->count() !== $expectedQuantities->count()) {
             throw new RuntimeException('Không thể nhập hàng hoàn vì lịch sử xuất kho không khớp với sản phẩm trong đơn.');
@@ -497,7 +497,7 @@ class InventoryService
             'stock_after' => $stockAfter,
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
-            'note' => $note.' — '.$quantity.' × '.number_format($unitCost, 0, ',', '.').'đ',
+            'note' => $note . ' — ' . $quantity . ' × ' . number_format($unitCost, 0, ',', '.') . 'đ',
             'created_by_user_id' => $userId,
         ]);
     }
