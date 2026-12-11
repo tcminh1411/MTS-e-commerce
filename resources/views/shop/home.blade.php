@@ -3,8 +3,7 @@
 @section ('title', 'Trang chủ')
 
 @section ('content')
-<section
-    x-data="{
+<section x-data="{
         i: 0,
         lines: ['Mua sắm công nghệ chính hãng', 'Giao nhanh toàn quốc', 'Đổi trả trong 7 ngày nếu lỗi nhà sản xuất'],
         init() { setInterval(() => { this.i = (this.i + 1) % this.lines.length; }, 3200); }
@@ -20,7 +19,8 @@
                 <span x-show="i === n" x-text="line" class="absolute inset-x-0 top-0"
                     x-transition:enter="transition duration-500" x-transition:enter-start="translate-y-4 opacity-0"
                     x-transition:enter-end="translate-y-0 opacity-100" x-transition:leave="transition duration-300"
-                    x-transition:leave-start="translate-y-0 opacity-100" x-transition:leave-end="-translate-y-4 opacity-0"></span>
+                    x-transition:leave-start="translate-y-0 opacity-100"
+                    x-transition:leave-end="-translate-y-4 opacity-0"></span>
             </template>
             <noscript>Mua sắm công nghệ chính hãng, giao nhanh toàn quốc</noscript>
         </p>
@@ -36,13 +36,23 @@
 @if ($bannersTop->count())
 <section class="mb-4 sm:mb-6">
     <x-shop.banner-carousel :banners="$bannersTop" label="Banner đầu trang"
-        grid-class="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-2" banner-class="rounded-lg" />
+        grid-class="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-2 overflow-hidden rounded-lg"
+        banner-class="rounded-lg overflow-hidden w-full h-full object-cover" />
 </section>
 @endif
 
 <section class="mb-10">
     <x-shop.section-title title="Danh mục" class="mb-4" />
-    <div class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 sm:gap-3">
+
+    {{-- Mobile: 3 cái, 1 hàng --}}
+    <div class="grid grid-cols-3 gap-2 sm:gap-3 md:hidden">
+        @foreach ($categories->take(3) as $c)
+        <x-shop.category-card :category="$c" />
+        @endforeach
+    </div>
+
+    {{-- Desktop: 6 cái, 1 hàng --}}
+    <div class="hidden md:grid md:grid-cols-6 md:gap-3">
         @foreach ($categories->take(6) as $c)
         <x-shop.category-card :category="$c" />
         @endforeach
@@ -52,7 +62,7 @@
 @if ($featured->count())
 <section class="mb-10">
     <x-shop.section-title title="Sản phẩm nổi bật" class="mb-4" />
-    <div class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
         @foreach ($featured as $product)
         <x-shop.product-card :product="$product" />
         @endforeach
@@ -70,7 +80,7 @@
 @if ($newest->count())
 <section>
     <x-shop.section-title title="Sản phẩm mới" class="mb-4" />
-    <div class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
         @foreach ($newest as $product)
         <x-shop.product-card :product="$product" />
         @endforeach

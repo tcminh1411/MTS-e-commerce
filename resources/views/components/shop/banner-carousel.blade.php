@@ -12,10 +12,10 @@ $bannerCount = $banners->count();
 $slideCount = (int) ceil($bannerCount / 2);
 @endphp
 
-<div role="region" aria-roledescription="carousel" aria-label="{{ $label }}"
-    tabindex="0"
+<div role="region" aria-roledescription="carousel" aria-label="{{ $label }}" tabindex="0"
     @keydown.left.prevent="previousSlide()" @keydown.right.prevent="nextSlide()"
-    class="relative overflow-hidden touch-pan-y group {{ $bannerCount > 1 ? 'aspect-[8/7] md:aspect-[32/7]' : 'aspect-[16/7]' }}" x-data="{
+    class="relative overflow-hidden rounded-xl touch-pan-y group {{ $bannerCount > 1 ? 'aspect-[8/7] md:aspect-[32/7]' : 'aspect-[16/7]' }}"
+    x-data="{
         activeSlide: 0,
         slideCount: {{ $slideCount }},
         intervalId: null,
@@ -114,41 +114,37 @@ $slideCount = (int) ceil($bannerCount / 2);
         },
     }" x-init="startAutoplay()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()" @focusin="stopAutoplay()"
     @focusout="if (!$el.contains($event.relatedTarget)) startAutoplay()" @pointerdown="startDrag($event)"
-    @pointermove="moveDrag($event)" @pointerup="endDrag($event)" @pointercancel="endDrag($event)"
-    >
+    @pointermove="moveDrag($event)" @pointerup="endDrag($event)" @pointercancel="endDrag($event)">
     @foreach (range(0, $slideCount - 1) as $slideIndex)
     @php
     $firstBannerIndex = $slideIndex * 2;
     $firstBanner = $banners->get($firstBannerIndex);
     $secondBanner = $banners->get($firstBannerIndex + 1);
     if (!$secondBanner && $bannerCount % 2 === 1 && $slideIndex === $slideCount - 1) {
-        $secondBanner = $banners->first();
+    $secondBanner = $banners->first();
     }
     @endphp
 
-    <div x-show="activeSlide === {{ $slideIndex }}"
-        x-transition:enter="transform transition duration-700 ease-out"
-        x-transition:enter-start="opacity-0 scale-95"
-        x-transition:enter-end="opacity-100 scale-100"
+    <div x-show="activeSlide === {{ $slideIndex }}" x-transition:enter="transform transition duration-700 ease-out"
+        x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100 scale-100"
         x-transition:leave="transform transition duration-500 ease-in absolute inset-0"
-        x-transition:leave-start="opacity-100 scale-100"
-        x-transition:leave-end="opacity-0 scale-105"
-        role="group" aria-roledescription="slide" aria-label="{{ $slideIndex + 1 }} / {{ $slideCount }}"
-        :style="dragging && activeSlide === {{ $slideIndex }}
+        x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 scale-105" role="group"
+        aria-roledescription="slide" aria-label="{{ $slideIndex + 1 }} / {{ $slideCount }}" :style="dragging && activeSlide === {{ $slideIndex }}
             ? 'transform: translateX(' + dragOffset + 'px)'
             : ''"
-        class="absolute inset-0 h-full w-full cursor-grab select-none active:cursor-grabbing {{ $gridClass }} {{ $bannerCount > 1 ? 'grid-rows-2 md:grid-rows-1' : 'grid-rows-1' }}">
-        @foreach ([$firstBanner, $secondBanner] as $banner)
+        class="absolute inset-0 h-full w-full overflow-hidden rounded-xl cursor-grab select-none active:cursor-grabbing {{ $gridClass }} {{ $bannerCount > 1 ? 'grid-rows-2 md:grid-rows-1' : 'grid-rows-1' }}">
+        @foreach ([$firstBanner, $secondBanner] as $bannerIndex => $banner)
         @if ($banner)
         @if (filled($banner->link))
         <a href="{{ $banner->link ?: '#' }}"
-            class="banner-link block h-full min-h-0 overflow-hidden {{ $bannerClass }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
+            class="banner-link block h-full min-h-0 overflow-hidden {{ $bannerIndex === 0 ? 'rounded-t-xl rounded-b-none md:rounded-b-xl md:rounded-r-none' : 'rounded-b-xl rounded-t-none md:rounded-t-xl md:rounded-l-none' }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
             <img src="{{ $banner->image_url }}" alt="{{ $banner->title }}" loading="lazy" decoding="async"
-                class="pointer-events-none h-full w-full object-cover transition-transform duration-500 hover:scale-105" draggable="false" />
+                class="pointer-events-none h-full w-full object-cover transition-transform duration-500 hover:scale-105"
+                draggable="false" />
         </a>
         @else
         <div
-            class="banner-static block h-full min-h-0 overflow-hidden {{ $bannerClass }} shadow-sm {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
+            class="banner-static block h-full min-h-0 overflow-hidden {{ $bannerIndex === 0 ? 'rounded-t-xl rounded-b-none md:rounded-b-xl md:rounded-r-none' : 'rounded-b-xl rounded-t-none md:rounded-t-xl md:rounded-l-none' }} shadow-sm {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
             <img src="{{ $banner->image_url }}" alt="{{ $banner->title }}" loading="lazy" decoding="async"
                 class="pointer-events-none h-full w-full object-cover" draggable="false" />
         </div>
@@ -163,14 +159,16 @@ $slideCount = (int) ceil($bannerCount / 2);
         class="absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-all duration-300 sm:left-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
         @pointerdown.stop @click.stop="previousSlide()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()">
         <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round" />
         </svg>
     </button>
     <button type="button" aria-label="Banner tiếp theo"
         class="absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-all duration-300 sm:right-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
         @pointerdown.stop @click.stop="nextSlide()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()">
         <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round" />
         </svg>
     </button>
 
