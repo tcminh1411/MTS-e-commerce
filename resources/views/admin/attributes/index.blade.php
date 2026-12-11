@@ -4,11 +4,6 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        @if (session('error'))
-            <div class="rounded-lg sm:rounded-xl bg-red-100 p-3 text-red-800 text-xs sm:text-sm">
-                {{ session('error') }}
-            </div>
-        @endif
         @if ($errors->any())
             <div class="rounded-lg sm:rounded-xl bg-red-100 p-3 text-red-800 text-xs sm:text-sm">
                 <ul class="list-inside list-disc">
@@ -19,20 +14,15 @@
             </div>
         @endif
 
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách thuộc tính
-                <span class="text-gray-500">({{ $attributes->total() }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.attributes.create')" label="+ Thêm thuộc tính" />
-        </div>
+        <x-admin.list-page-header title="Danh sách thuộc tính" :count="$attributes->total()"
+            :create-href="route('admin.attributes.create')" create-label="Thêm thuộc tính" />
 
         <form
             method="GET"
             action="{{ route('admin.attributes.index') }}"
-            class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
-            <div class="md:min-w-[220px] w-full flex-1">
+            <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
                 <x-admin.label for="attribute-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">
                     Tìm kiếm
                 </x-admin.label>
@@ -66,11 +56,11 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                     <tr>
                         <th class="px-4 py-3 text-left">#</th>
-                        <th class="px-4 py-3 text-left">Tên</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên" :column="1" /></th>
                         <th class="px-4 py-3 text-left">Slug</th>
-                        <th class="px-4 py-3 text-center">Kiểu</th>
-                        <th class="px-4 py-3 text-center">Giá trị</th>
-                        <th class="px-4 py-3 text-center">Sản phẩm</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Kiểu" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Giá trị" :column="4" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Sản phẩm" :column="5" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -91,7 +81,9 @@
                                     method="POST"
                                     action="{{ route('admin.attributes.destroy', $attribute) }}"
                                     class="inline"
-                                    onsubmit="return confirm('Xoá thuộc tính này?')"
+                                    data-confirm="Xoá thuộc tính này?"
+                                    data-confirm-tone="danger"
+                                    data-confirm-ok="Xoá"
                                 >
                                     @csrf
                                     @method ('DELETE')
@@ -111,7 +103,7 @@
         </div>
 
         @if ($attributes->hasPages())
-            <div><div class="max-w-full overflow-x-auto">{{ $attributes->links() }}</div></div>
+            <x-admin.pagination :paginator="$attributes" />
         @endif
     </div>
 @endsection

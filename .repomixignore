@@ -1,22 +1,25 @@
 # Secrets and environment
+
 .env
-.env.*
+.env._
 !.env.example
 auth.json
 .npmrc
 .pypirc
-*.pem
-*.key
-*.p12
-*.pfx
+_.pem
+_.key
+_.p12
+\*.pfx
 secrets/
 credentials/
 
 # Dependencies
+
 /vendor/
 /node_modules/
 
 # Laravel runtime files
+
 /storage/logs/
 /storage/framework/cache/
 /storage/framework/sessions/
@@ -24,35 +27,65 @@ credentials/
 /bootstrap/cache/
 
 # Cache and temporary files
+
 .phpunit.cache/
 .cache/
 tmp/
 temp/
-*.log
-*.tmp
-*.bak
-*.swp
-*.swo
+_.log
+_.tmp
+_.bak
+_.swp
+\*.swo
 .DS_Store
 Thumbs.db
 
 # IDE and editor
+
 .idea/
 .vscode/
 
 # Git metadata
+
 .git/
 
 # Build output
+
 /public/build/
 /public/hot
 /dist/
 /coverage/
 
 # Database dumps and backups
-*.sql
-*.sql.gz
-*.dump
-*.sqlite
-*.sqlite3
+
+_.sql
+_.sql.gz
+_.dump
+_.sqlite
+\*.sqlite3
 /backups/
+
+/tests/
+
+# Hai file test mẫu của Laravel
+
+/tests/Unit/ExampleTest.php
+/tests/Feature/ExampleTest.php
+
+# Lệnh, class hỗ trợ và seeder dành cho dữ liệu demo
+
+/app/Console/Commands/CleanDemoCatalog.php
+/app/Support/Demo/DemoOrderInventory.php
+/database/seeders/Demo\*.php
+
+# Script cập nhật URL Cloudflare Tunnel khi chạy local
+
+/scripts/update_tunnel_url.sh
+
+# Cấu hình AI, editor và Repomix ở thư mục gốc
+
+/CLAUDE.md
+/AGENTS.md
+/boost.json
+/.editorconfig
+/repomix.config.json

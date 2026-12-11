@@ -12,23 +12,10 @@
     >
         @csrf
 
-        <div>
-            <label for="email" class="block text-sm font-medium mb-1"
-                >Email</label
-            >
-            <input
-                id="email"
-                name="email"
-                type="email"
-                value="{{ old('email') }}"
-                required
-                autofocus
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
-            />
-            @error ('email')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-auth.form-field id="email" name="email" label="Email" type="email" :value="old('email')" required autofocus />
+        @error ('email')
+            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
 
         <button
             type="submit"

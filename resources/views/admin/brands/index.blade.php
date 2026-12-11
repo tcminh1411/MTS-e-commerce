@@ -4,20 +4,15 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách thương hiệu
-                <span class="text-gray-500">({{ $brands->total() }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.brands.create')" label="+ Thêm thương hiệu" />
-        </div>
+        <x-admin.list-page-header title="Danh sách thương hiệu" :count="$brands->total()"
+            :create-href="route('admin.brands.create')" create-label="Thêm thương hiệu" />
 
         <form
             method="GET"
             action="{{ route('admin.brands.index') }}"
-            class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
-            <div class="md:min-w-[220px] w-full flex-1">
+            <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
                 <x-admin.label
                     for="brand-search"
                     class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm"
@@ -52,10 +47,10 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                     <tr>
                         <th class="px-4 py-3 text-left">Logo</th>
-                        <th class="px-4 py-3 text-left">Tên</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên" :column="1" /></th>
                         <th class="px-4 py-3 text-left">Slug</th>
-                        <th class="px-4 py-3 text-center">Sản phẩm</th>
-                        <th class="px-4 py-3 text-center">Trạng thái</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Sản phẩm" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -89,7 +84,7 @@
                             </td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                                 <span
-                                    class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $b->is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm"
+                                    class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $b->is_active ? 'bg-orange-100 text-orange-800' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm"
                                 >
                                     {{ $b->is_active ? 'Hoạt động' : 'Ẩn' }}
                                 </span>
@@ -102,9 +97,9 @@
                                     method="POST"
                                     action="{{ route('admin.brands.destroy', $b) }}"
                                     class="inline"
-                                    onsubmit="
-                                        return confirm('Xoá thương hiệu này?');
-                                    "
+                                    data-confirm="Xoá thương hiệu này?"
+                                    data-confirm-tone="danger"
+                                    data-confirm-ok="Xoá"
                                 >
                                     @csrf
                                     @method ('DELETE')
@@ -113,21 +108,14 @@
                             </div></td>
                         </tr>
                     @empty
-                        <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                            <td
-                                colspan="6"
-                                class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-400"
-                            >
-                                Chưa có thương hiệu.
-                            </td>
-                        </tr>
+                        <x-admin.table-empty-row colspan="6" message="Chưa có thương hiệu." />
                     @endforelse
                 </tbody>
             </x-admin.table>
         </div>
 
         @if ($brands->hasPages())
-            <div><div class="max-w-full overflow-x-auto">{{ $brands->links() }}</div></div>
+            <x-admin.pagination :paginator="$brands" />
         @endif
     </div>
 @endsection

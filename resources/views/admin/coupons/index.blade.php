@@ -6,23 +6,18 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách mã giảm giá
-                <span class="text-gray-500">({{ $counts['all'] }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.coupons.create')" label="+ Thêm mã giảm giá" />
-        </div>
+        <x-admin.list-page-header title="Danh sách mã giảm giá" :count="$counts['all']"
+            :create-href="route('admin.coupons.create')" create-label="Thêm mã giảm giá" />
 
         <form
             method="GET"
             action="{{ route('admin.coupons.index') }}"
-            class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
             @if ($status)
                 <x-admin.input type="hidden" name="status" value="{{ $status }}" />
             @endif
-            <div class="md:min-w-[220px] w-full flex-1">
+            <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
                 <x-admin.label
                     for="coupon-search"
                     class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm"
@@ -93,17 +88,17 @@
                         >
                             <tr>
                                 <th class="px-3 py-2 w-12">#</th>
-                                <th class="px-3 py-2 w-32">Mã</th>
-                                <th class="px-3 py-2">Tên</th>
-                                <th class="px-3 py-2 w-40">Giá trị</th>
+                                <th class="px-3 py-2 w-32"><x-admin.sort-button label="Mã" :column="1" /></th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Tên" :column="2" /></th>
+                                <th class="px-3 py-2 w-40"><x-admin.sort-button label="Giá trị" :column="3" /></th>
                                 <th class="px-3 py-2 w-32 text-center">
                                     Điều kiện
                                 </th>
                                 <th class="px-3 py-2 w-28 text-center">
-                                    Lượt dùng
+                                    <x-admin.sort-button label="Lượt dùng" :column="5" />
                                 </th>
-                                <th class="px-3 py-2 w-44">Thời gian</th>
-                                <th class="px-3 py-2 w-20 text-center">Bật</th>
+                                <th class="px-3 py-2 w-44"><x-admin.sort-button label="Thời gian" :column="6" /></th>
+                                <th class="px-3 py-2 w-20 text-center"><x-admin.sort-button label="Bật" :column="7" /></th>
                                 <th class="px-3 py-2 w-40">Hành động</th>
                             </tr>
                         </thead>
@@ -142,7 +137,7 @@
                                     </td>
                                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giá trị</span>
                                         @if ($c->type === 'percent')
-                                            <x-admin.badge class="bg-blue-100 text-blue-800">%</x-admin.badge>
+                                            <x-admin.badge class="bg-yellow-300 text-ink">%</x-admin.badge>
                                             <strong>{{ $c->value }}%</strong>
                                             @if ($c->max_discount_amount)
                                                 <div
@@ -152,7 +147,7 @@
                                                 </div>
                                             @endif
                                         @else
-                                            <x-admin.badge class="bg-green-100 text-green-800">₫</x-admin.badge>
+                                            <x-admin.badge class="bg-neutral-800 text-white">₫</x-admin.badge>
                                             <strong
                                                 >{{ number_format($c->value, 0, ',', '.') }}đ</strong
                                             >
@@ -198,11 +193,11 @@
                                     </td>
                                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Bật</span>
                                         @if ($isRunning)
-                                            <x-admin.badge class="bg-green-100 text-green-800">Chạy</x-admin.badge>
+                                            <x-admin.badge class="bg-neutral-800 text-white">Chạy</x-admin.badge>
                                         @elseif ($isExpired)
                                             <x-admin.badge class="bg-red-100 text-red-800">Hết hạn</x-admin.badge>
                                         @elseif ($isUpcoming)
-                                            <x-admin.badge class="bg-blue-100 text-blue-800">Sắp chạy</x-admin.badge>
+                                            <x-admin.badge class="bg-yellow-300 text-ink">Sắp chạy</x-admin.badge>
                                         @elseif ($isOutOfQuota)
                                             <x-admin.badge class="bg-orange-100 text-orange-800">Hết lượt</x-admin.badge>
                                         @else
@@ -220,7 +215,9 @@
                                             <form
                                                 method="POST"
                                                 action="{{ route('admin.coupons.destroy', $c) }}"
-                                                onsubmit="return confirm('Xoá mã {{ $c->code }}?');"
+                                                data-confirm="Xoá mã {{ $c->code }}?"
+                                                data-confirm-tone="danger"
+                                                data-confirm-ok="Xoá"
                                             >
                                                 @csrf
                                                 @method ('DELETE')
@@ -233,7 +230,7 @@
                         </tbody>
                     </x-admin.table>
                 </div>
-                <div class="p-3 sm:p-4 border-t"><div class="max-w-full overflow-x-auto">{{ $coupons->links() }}</div></div>
+                <x-admin.pagination :paginator="$coupons" bordered />
             @endif
         </div>
     </div>

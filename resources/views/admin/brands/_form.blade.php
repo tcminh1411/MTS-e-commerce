@@ -49,8 +49,10 @@
                 type="file"
                 name="logo"
                 accept="image/*"
+                data-image-preview-target="#brand-logo-preview"
                 class="w-full file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 text-sm"
             />
+            <div id="brand-logo-preview" class="mt-2 flex flex-wrap gap-2 hidden" aria-live="polite"></div>
             @if ($brand->logo_url)
                 <div class="mt-2 flex items-center gap-2">
                     <img

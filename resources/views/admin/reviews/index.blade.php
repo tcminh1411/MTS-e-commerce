@@ -16,9 +16,9 @@
         <form
             method="GET"
             action="{{ route('admin.reviews.index') }}"
-            class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
-            <div class="md:min-w-[220px] w-full flex-1">
+            <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
                 <x-admin.label
                     for="review-search"
                     class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm"
@@ -86,23 +86,23 @@
                     <x-admin.table class="w-full md:min-w-[960px] md:table-fixed text-xs sm:text-sm">
                         <colgroup>
                             <col class="md:w-[5%]" />
-                            <col class="md:w-[19%]" />
                             <col class="md:w-[17%]" />
-                            <col class="md:w-[8%]" />
-                            <col class="md:w-[23%]" />
-                            <col class="md:w-[13%]" />
                             <col class="md:w-[15%]" />
+                            <col class="md:w-[12%]" />
+                            <col class="md:w-[27%]" />
+                            <col class="md:w-[11%]" />
+                            <col class="md:w-[13%]" />
                         </colgroup>
                         <thead
                             class="hidden md:table-header-group bg-gray-50 text-left uppercase text-gray-500 text-xs sm:text-sm"
                         >
                             <tr>
                                 <th class="px-3 py-2">#</th>
-                                <th class="px-3 py-2">Sản phẩm</th>
-                                <th class="px-3 py-2">Người viết</th>
-                                <th class="px-3 py-2">Sao</th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Sản phẩm" :column="1" /></th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Người viết" :column="2" /></th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Sao" :column="3" /></th>
                                 <th class="px-3 py-2">Nội dung</th>
-                                <th class="px-3 py-2">Hiển thị</th>
+                                <th class="px-3 py-2"><x-admin.sort-button label="Hiển thị" :column="5" /></th>
                                 <th class="px-3 py-2">Hành động</th>
                             </tr>
                         </thead>
@@ -114,7 +114,7 @@
                                     ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">#</span>
                                         {{ $rv->id }}
                                     </td>
-                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
+                                    <td data-sort-value="{{ $rv->product?->name ?? '(đã xoá)' }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
                                         <div class="font-medium text-gray-900">
                                             {{ $rv->product?->name ?? '(đã xoá)' }}
                                         </div>
@@ -135,19 +135,21 @@
                                         </div>
                                     </td>
                                     <td
-                                        class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-yellow-500 md:whitespace-nowrap"
+                                        class="col-span-2 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:whitespace-normal text-yellow-500"
                                     ><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sao</span>
-                                        {{ $rv->stars }}
+                                        <x-rating-stars :rating="$rv->rating" class="align-middle" />
                                         <span class="text-gray-500 text-xs sm:text-sm"
                                             >({{ $rv->rating }}/5)</span
                                         >
                                     </td>
-                                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Nội dung</span>
-                                        {{ \Illuminate\Support\Str::limit($rv->comment, 120) ?: '-' }}
+                                    <td class="col-span-2 block min-w-0 px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Nội dung</span>
+                                        <div class="whitespace-normal break-words">
+                                            {{ \Illuminate\Support\Str::limit($rv->comment, 120) ?: '-' }}
+                                        </div>
                                     </td>
                                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hiển thị</span>
                                         <span
-                                            class="inline-block rounded-lg sm:rounded-xl px-2 py-0.5 font-medium {{ $rv->is_visible ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm"
+                                            class="inline-block rounded-lg sm:rounded-xl px-2 py-0.5 font-medium {{ $rv->is_visible ? 'bg-orange-100 text-orange-800' : 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm"
                                         >
                                             {{ $rv->is_visible ? 'Đang hiển thị' : 'Đã ẩn' }}
                                         </span>
@@ -171,7 +173,7 @@
                         </tbody>
                     </x-admin.table>
                 </div>
-                <div class="p-3 sm:p-4 border-t"><div class="max-w-full overflow-x-auto">{{ $reviews->links() }}</div></div>
+                <x-admin.pagination :paginator="$reviews" bordered />
             @endif
         </div>
     </div>

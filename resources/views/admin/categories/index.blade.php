@@ -5,20 +5,15 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách danh mục
-                <span class="text-gray-500">({{ $categories->total() }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.categories.create')" label="+ Thêm danh mục" />
-        </div>
+        <x-admin.list-page-header title="Danh sách danh mục" :count="$categories->total()"
+            :create-href="route('admin.categories.create')" create-label="Thêm danh mục" />
 
         <form
             method="GET"
             action="{{ route('admin.categories.index') }}"
-            class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
-            <div class="md:min-w-[220px] w-full flex-1">
+            <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
                 <x-admin.label
                     for="category-search"
                     class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm"
@@ -53,11 +48,11 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                     <tr>
                         <th class="px-4 py-3 text-left">#</th>
-                        <th class="px-4 py-3 text-left">Tên</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên" :column="1" /></th>
                         <th class="px-4 py-3 text-left">Danh mục cha</th>
-                        <th class="px-4 py-3 text-center">Sản phẩm</th>
-                        <th class="px-4 py-3 text-center">Thứ tự</th>
-                        <th class="px-4 py-3 text-center">Trạng thái</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Sản phẩm" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Thứ tự" :column="4" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="5" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -79,7 +74,7 @@
                             </td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                                 <span
-                                    class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $c->is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm"
+                                    class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $c->is_active ? 'bg-orange-100 text-orange-800' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm"
                                 >
                                     {{ $c->is_active ? 'Hoạt động' : 'Ẩn' }}
                                 </span>
@@ -92,9 +87,9 @@
                                     method="POST"
                                     action="{{ route('admin.categories.destroy', $c) }}"
                                     class="inline"
-                                    onsubmit="
-                                        return confirm('Xoá danh mục này?');
-                                    "
+                                    data-confirm="Xoá danh mục này?"
+                                    data-confirm-tone="danger"
+                                    data-confirm-ok="Xoá"
                                 >
                                     @csrf
                                     @method ('DELETE')
@@ -103,21 +98,14 @@
                             </div></td>
                         </tr>
                     @empty
-                        <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                            <td
-                                colspan="7"
-                                class="col-span-2 md:col-span-full block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center text-gray-400"
-                            >
-                                Chưa có danh mục.
-                            </td>
-                        </tr>
+                        <x-admin.table-empty-row colspan="7" message="Chưa có danh mục." />
                     @endforelse
                 </tbody>
             </x-admin.table>
         </div>
 
         @if ($categories->hasPages())
-            <div><div class="max-w-full overflow-x-auto">{{ $categories->links() }}</div></div>
+            <x-admin.pagination :paginator="$categories" />
         @endif
     </div>
 @endsection

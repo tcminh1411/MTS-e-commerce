@@ -6,18 +6,13 @@
 
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
-    <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-        <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-            Danh sách câu hỏi thường gặp
-            <span class="text-gray-500">({{ $counts['all'] }})</span>
-        </h2>
-        <x-admin.create-button :href="route('admin.faqs.create')" label="+ Thêm FAQ" />
-    </div>
+    <x-admin.list-page-header title="Danh sách câu hỏi thường gặp" :count="$counts['all']"
+        :create-href="route('admin.faqs.create')" create-label="Thêm FAQ" />
 
     {{-- Filter --}}
     <form method="GET" action="{{ route('admin.faqs.index') }}"
-        class="flex items-end gap-2 sm:gap-3 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow flex-col md:flex-row md:flex-wrap">
-        <div class="md:min-w-[220px] w-full flex-1">
+        class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3">
+        <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
             <x-admin.label for="faq-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
             <x-admin.input type="text" name="q" value="{{ $search }}" placeholder="Tìm câu hỏi / câu trả lời..." id="faq-search"
                 class="w-full rounded-lg sm:rounded-xl border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
@@ -62,8 +57,8 @@
             <x-admin.table class="w-full text-xs sm:text-sm">
                 <thead class="hidden md:table-header-group bg-gray-50 text-left uppercase text-gray-500 text-xs sm:text-sm">
                     <tr>
-                        <th class="px-3 py-2 w-20 text-center">Sort</th>
-                        <th class="px-3 py-2">Câu hỏi</th>
+                        <th class="px-3 py-2 w-20 text-center"><x-admin.sort-button label="Sort" :column="0" /></th>
+                        <th class="px-3 py-2"><x-admin.sort-button label="Câu hỏi" :column="1" /></th>
                         <th class="px-3 py-2 w-48">Danh mục</th>
                         <th class="px-3 py-2 w-32 text-center">
                             Hiển thị
@@ -93,7 +88,7 @@
                         <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hiển thị</span>
                             @if ($faq->is_active)
                             <x-admin.badge
-                                class="bg-green-100 text-green-800">Hiện</x-admin.badge>
+                                class="bg-orange-100 text-orange-800">Hiện</x-admin.badge>
                             @else
                             <x-admin.badge class="bg-gray-100 text-gray-700">Ẩn</x-admin.badge>
                             @endif
@@ -102,7 +97,7 @@
                             <div class="flex items-center gap-2">
                                 <x-admin.edit-link :href="route('admin.faqs.edit', $faq)" icon-only />
                                 <form method="POST" action="{{ route('admin.faqs.destroy', $faq) }}"
-                                    onsubmit="return confirm('Xoá FAQ #{{ $faq->id }}?');">
+                                    data-confirm="Xoá FAQ #{{ $faq->id }}?" data-confirm-tone="danger" data-confirm-ok="Xoá">
                                     @csrf
                                     @method ('DELETE')
                                     <x-admin.delete-button icon-only />
@@ -114,7 +109,7 @@
                 </tbody>
             </x-admin.table>
         </div>
-        <div class="p-3 sm:p-4 border-t"><div class="max-w-full overflow-x-auto">{{ $faqs->links() }}</div></div>
+        <x-admin.pagination :paginator="$faqs" bordered />
         @endif
     </div>
 </div>

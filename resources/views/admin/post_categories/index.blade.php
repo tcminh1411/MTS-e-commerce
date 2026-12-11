@@ -6,17 +6,12 @@
 
 @section ('content')
     <div class="space-y-3 sm:space-y-6">
-        <div class="flex gap-2 sm:gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách danh mục blog
-                <span class="text-gray-500">({{ $categories->total() }})</span>
-            </h2>
-            <x-admin.create-button :href="route('admin.post_categories.create')" label="+ Thêm danh mục blog" />
-        </div>
+        <x-admin.list-page-header title="Danh sách danh mục blog" :count="$categories->total()"
+            :create-href="route('admin.post_categories.create')" create-label="Thêm danh mục blog" />
 
         <form
             method="GET"
-            class="bg-white rounded-lg sm:rounded-xl shadow p-3 sm:p-4 flex items-end gap-2 sm:gap-3 flex-col md:flex-row md:flex-wrap"
+            class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3"
         >
             <div class="flex-1 md:min-w-[220px] w-full">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
@@ -72,11 +67,11 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-gray-600 uppercase text-xs sm:text-sm">
                     <tr>
                         <th class="px-4 py-3 text-left">ID</th>
-                        <th class="px-4 py-3 text-left">Tên</th>
+                        <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên" :column="1" /></th>
                         <th class="px-4 py-3 text-left">Slug</th>
-                        <th class="px-4 py-3 text-center">Số bài</th>
-                        <th class="px-4 py-3 text-center">Thứ tự</th>
-                        <th class="px-4 py-3 text-center">Trạng thái</th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Số bài" :column="3" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Thứ tự" :column="4" /></th>
+                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="5" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>
@@ -102,7 +97,7 @@
                             </td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                                 @if ($category->is_active)
-                                    <x-admin.badge class="bg-green-100 text-green-700">Hiển thị</x-admin.badge>
+                                    <x-admin.badge class="bg-orange-100 text-orange-800">Hiển thị</x-admin.badge>
                                 @else
                                     <x-admin.badge class="bg-gray-200 text-gray-600">Đang ẩn</x-admin.badge>
                                 @endif
@@ -113,7 +108,9 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.post_categories.destroy', $category) }}"
-                                        onsubmit="return confirm('Xoá danh mục &quot;{{ $category->name }}&quot;? Các bài viết sẽ chuyển sang &quot;Chưa phân loại&quot;.');"
+                                        data-confirm="Xoá danh mục &quot;{{ $category->name }}&quot;? Các bài viết sẽ chuyển sang &quot;Chưa phân loại&quot;."
+                                        data-confirm-tone="danger"
+                                        data-confirm-ok="Xoá"
                                         class="inline"
                                     >
                                         @csrf
@@ -142,7 +139,7 @@
         </div>
 
         @if ($categories->hasPages())
-            <div><div class="max-w-full overflow-x-auto">{{ $categories->links() }}</div></div>
+            <x-admin.pagination :paginator="$categories" />
         @endif
     </div>
 @endsection

@@ -3,7 +3,7 @@
 @section ('title', 'Đơn hàng của tôi')
 
 @section ('content')
-<div class="max-w-5xl mx-auto">
+<div class="max-w-6xl mx-auto">
     <x-shop.section-title title="Đơn hàng của tôi" level="h1" class="mb-6" />
 
     @if ($orders->isEmpty())
@@ -17,29 +17,29 @@
     @else
     @php
     $statusLabels = [
-    'pending' => ['label' => 'Chờ xử lý', 'class' => 'bg-yellow-100 text-yellow-800'],
-    'confirmed' => ['label' => 'Đã xác nhận', 'class' => 'bg-indigo-100 text-indigo-800'],
-    'shipping' => ['label' => 'Đang giao', 'class' => 'bg-indigo-100 text-indigo-800'],
-    'completed' => ['label' => 'Hoàn thành', 'class' => 'bg-green-100 text-green-800'],
-    'cancelled' => ['label' => 'Đã hủy', 'class' => 'bg-red-100 text-red-800'],
+    'pending' => ['label' => 'Chờ xử lý', 'class' => 'bg-yellow-300 text-ink'],
+    'confirmed' => ['label' => 'Đã xác nhận', 'class' => 'bg-orange-100 text-orange-800'],
+    'shipping' => ['label' => 'Đang giao', 'class' => 'bg-orange-400 text-ink'],
+    'completed' => ['label' => 'Hoàn thành', 'class' => 'bg-neutral-800 text-white'],
+    'cancelled' => ['label' => 'Đã hủy', 'class' => 'bg-red-600 text-white'],
     ];
     $paymentLabels = [
-    'unpaid' => ['label' => 'Chưa thanh toán', 'class' => 'bg-gray-100 text-gray-800'],
-    'paid' => ['label' => 'Đã thanh toán', 'class' => 'bg-green-100 text-green-800'],
-    'refunded' => ['label' => 'Đã hoàn tiền', 'class' => 'bg-yellow-100 text-yellow-800'],
+    'unpaid' => ['label' => 'Chưa thanh toán', 'class' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300'],
+    'paid' => ['label' => 'Đã thanh toán', 'class' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600'],
+    'refunded' => ['label' => 'Đã hoàn tiền', 'class' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500'],
     ];
     @endphp
 
     <div class="overflow-hidden">
-        <table class="w-full text-sm">
+        <table class="w-full text-base">
             <thead class="hidden bg-gray-50 border-b md:table-header-group">
                 <tr class="text-left text-gray-600">
                     <th class="px-4 py-3">Mã đơn</th>
                     <th class="px-4 py-3">Ngày đặt</th>
                     <th class="px-4 py-3 text-center">Số món</th>
                     <th class="px-4 py-3 text-right">Tổng tiền</th>
-                    <th class="px-4 py-3">Trạng thái</th>
-                    <th class="px-4 py-3">Thanh toán</th>
+                    <th class="px-4 py-3 text-center">Trạng thái</th>
+                    <th class="px-4 py-3 text-center">Thanh toán</th>
                     <th class="px-4 py-3"></th>
                 </tr>
             </thead>
@@ -71,15 +71,15 @@
                         <x-shop.price class="font-medium">{{ number_format($order->total, 0, ',', '.') }} ₫
                         </x-shop.price>
                     </td>
-                    <td class="block px-0 py-0 md:table-cell md:px-4 md:py-3">
+                    <td class="block px-0 py-0 md:table-cell md:px-4 md:py-3 md:text-center">
                         <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Trạng thái</span>
-                        <x-shop.badge class="{{ $st['class'] }}">
+                        <x-shop.badge class="{{ $st['class'] }} w-32 justify-center !text-sm">
                             {{ $st['label'] }}
                         </x-shop.badge>
                     </td>
-                    <td class="block px-0 py-0 md:table-cell md:px-4 md:py-3">
-                        <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Thanh toán</span>
-                        <x-shop.badge class="{{ $pm['class'] }}">
+                    <td class="block px-0 py-0 md:table-cell md:px-4 md:py-3 md:text-center">
+                        <span class="mb-1 block text-xs text-gray-500 md:hidden">Thanh toán</span>
+                        <x-shop.badge class="{{ $pm['class'] }} w-32 justify-center !text-sm">
                             {{ $pm['label'] }}
                         </x-shop.badge>
                     </td>

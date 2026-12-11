@@ -8,92 +8,37 @@
     <form method="POST" action="{{ route('register') }}" class="space-y-4">
         @csrf
 
-        <div>
-            <label for="full_name" class="block text-sm font-medium mb-1"
-                >Họ và tên</label
-            >
-            <input
-                id="full_name"
-                name="full_name"
-                type="text"
-                value="{{ old('full_name') }}"
-                required
-                autofocus
-                autocomplete="name"
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
-            />
-            @error ('full_name')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-auth.form-field id="full_name" name="full_name" label="Họ và tên" :value="old('full_name')" required autofocus
+            autocomplete="name" />
+        @error ('full_name')
+            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
 
-        <div>
-            <label for="email" class="block text-sm font-medium mb-1"
-                >Email</label
-            >
-            <input
-                id="email"
-                name="email"
-                type="email"
-                value="{{ old('email') }}"
-                required
-                autocomplete="username"
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
-            />
-            @error ('email')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-auth.form-field id="email" name="email" label="Email" type="email" :value="old('email')" required
+            autocomplete="username" />
+        @error ('email')
+            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
 
-        <div>
-            <label for="phone" class="block text-sm font-medium mb-1"
-                >Số điện thoại</label
-            >
-            <input
-                id="phone"
-                name="phone"
-                type="tel"
-                value="{{ old('phone') }}"
-                required
-                autocomplete="tel"
-                maxlength="20"
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
-            />
-            @error ('phone')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-auth.form-field id="phone" name="phone" label="Số điện thoại" type="tel" :value="old('phone')" required
+            autocomplete="tel" maxlength="20" />
+        @error ('phone')
+            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
 
-        <div>
-            <label for="password" class="block text-sm font-medium mb-1"
-                >Mật khẩu</label
-            >
-            <x-password-input
-                id="password"
-                name="password"
-                required
+        <x-auth.form-field id="password" name="password" label="Mật khẩu">
+            <x-password-input id="password" name="password" required autocomplete="new-password"
+                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage" />
+        </x-auth.form-field>
+        @error ('password')
+            <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+        @enderror
+
+        <x-auth.form-field id="password_confirmation" name="password_confirmation" label="Xác nhận mật khẩu">
+            <x-password-input id="password_confirmation" name="password_confirmation" required
                 autocomplete="new-password"
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
-            />
-            @error ('password')
-                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <div>
-            <label
-                for="password_confirmation"
-                class="block text-sm font-medium mb-1"
-                >Xác nhận mật khẩu</label
-            >
-            <x-password-input
-                id="password_confirmation"
-                name="password_confirmation"
-                required
-                autocomplete="new-password"
-                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage"
-            />
-        </div>
+                class="w-full border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:border-sage focus:ring-sage" />
+        </x-auth.form-field>
 
         <button
             type="submit"

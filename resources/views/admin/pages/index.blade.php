@@ -7,18 +7,11 @@
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
     {{-- Header + nút thêm --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h2 class="font-semibold text-gray-800 text-base sm:text-xl">
-                Danh sách trang tĩnh
-                <span class="text-gray-500">({{ $pages->total() }})</span>
-            </h2>
-        </div>
-        <x-admin.create-button :href="route('admin.pages.create')" label="+ Thêm trang" />
-    </div>
+    <x-admin.list-page-header title="Danh sách trang tĩnh" :count="$pages->total()"
+        :create-href="route('admin.pages.create')" create-label="Thêm trang" />
 
     {{-- Filter --}}
-    <form method="GET" class="bg-white rounded-lg sm:rounded-xl shadow p-3 sm:p-4 flex items-end gap-2 sm:gap-3 flex-col md:flex-row md:flex-wrap">
+    <form method="GET" class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3">
         <div class="flex-1 md:min-w-[220px] w-full">
             <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
             <x-admin.input type="text" name="q" value="{{ request('q') }}" placeholder="Tiêu đề hoặc slug..."
@@ -53,11 +46,11 @@
             <thead class="hidden md:table-header-group bg-gray-50 text-gray-600 uppercase text-xs sm:text-sm">
                 <tr>
                     <th class="px-4 py-3 text-left">ID</th>
-                    <th class="px-4 py-3 text-left">Tiêu đề</th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tiêu đề" :column="1" /></th>
                     <th class="px-4 py-3 text-left">Slug</th>
-                    <th class="px-4 py-3 text-center">Trạng thái</th>
-                    <th class="px-4 py-3 text-center">Footer</th>
-                    <th class="px-4 py-3 text-left">Cập nhật</th>
+                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="3" /></th>
+                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Footer" :column="4" /></th>
+                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Cập nhật" :column="5" /></th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>
@@ -75,7 +68,7 @@
                     </td>
                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         @if ($page->is_active)
-                        <x-admin.badge class="bg-green-100 text-green-700">
+                        <x-admin.badge class="bg-orange-100 text-orange-800">
                             Hiển thị
                         </x-admin.badge>
                         @else
@@ -86,7 +79,7 @@
                     </td>
                     <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Footer</span>
                         @if ($page->show_in_footer)
-                        <x-admin.badge class="bg-indigo-100 text-indigo-700">
+                        <x-admin.badge class="bg-yellow-300 text-ink">
                             Footer #{{ $page->footer_sort }}
                         </x-admin.badge>
                         @else
@@ -102,7 +95,7 @@
                                 icon="view" icon-only />
                             <x-admin.edit-link :href="route('admin.pages.edit', $page)" icon-only />
                             <form method="POST" action="{{ route('admin.pages.destroy', $page) }}"
-                                onsubmit="return confirm('Xoá trang &quot;{{ $page->title }}&quot;?');" class="inline">
+                                data-confirm="Xoá trang &quot;{{ $page->title }}&quot;?" data-confirm-tone="danger" data-confirm-ok="Xoá" class="inline">
                                 @csrf
                                 @method ('DELETE')
                                 <x-admin.delete-button icon-only />
@@ -126,7 +119,7 @@
 
     {{-- Pagination --}}
     @if ($pages->hasPages())
-    <div><div class="max-w-full overflow-x-auto">{{ $pages->links() }}</div></div>
+    <x-admin.pagination :paginator="$pages" />
     @endif
 </div>
 @endsection
