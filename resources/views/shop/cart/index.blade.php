@@ -168,8 +168,9 @@
 
             </a>
 
-            <form method="POST" action="{{ route('cart.clear') }}" data-confirm="Bạn có chắc muốn xóa toàn bộ sản phẩm trong giỏ hàng?"
-                data-confirm-title="Xóa giỏ hàng" data-confirm-ok="Xóa tất cả" data-confirm-tone="danger">
+            <form method="POST" action="{{ route('cart.clear') }}"
+                data-confirm="Bạn có chắc muốn xóa toàn bộ sản phẩm trong giỏ hàng?" data-confirm-title="Xóa giỏ hàng"
+                data-confirm-ok="Xóa tất cả" data-confirm-tone="danger">
                 @csrf
                 @method('DELETE')
 
@@ -224,10 +225,8 @@
 
         @elseif (Route::has('checkout.index'))
 
-        <x-shop.button href="{{ route('checkout.index') }}" size="lg" class="mt-4 w-full">
-
+        <x-shop.button href="{{ route('checkout.index', ['from' => 'cart']) }}" size="lg" class="mt-4 w-full">
             Tiến hành thanh toán
-
         </x-shop.button>
 
         @else

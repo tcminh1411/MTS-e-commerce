@@ -22,7 +22,7 @@
     <button
         class="h-10 w-full rounded-lg sm:rounded-xl bg-gray-900 px-5 font-medium text-white md:w-auto text-xs sm:text-sm min-h-10 sm:w-auto hover:bg-gray-800 transition-colors">Lọc</button>
 
-    <div class="flex w-full flex-col gap-2 md:ml-auto md:w-auto md:flex-row">
+    <div class="flex w-full flex-col-3 gap-2 md:ml-auto md:w-auto md:flex-row">
         <x-admin.filter-button href="{{ route('admin.dashboard', ['period' => 'this_month']) }}"
             :active="$period === 'this_month'">Tháng này</x-admin.filter-button>
         <x-admin.filter-button href="{{ route('admin.dashboard', ['period' => 'last_month']) }}"
@@ -31,7 +31,7 @@
             :active="$period === 'this_year'">Năm nay</x-admin.filter-button>
     </div>
 
-    <span class="w-full text-gray-600 md:ml-2 md:w-auto text-xs sm:text-sm">Đang xem: <span
+    <span class="w-full text-gray-600 text-center md:ml-2 md:w-auto text-xs sm:text-sm">Đang xem: <span
             class="font-medium">{{ $startDate->format('d/m/Y') }} - {{ $endDate->format('d/m/Y') }}</span></span>
 </form>
 

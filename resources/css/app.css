@@ -500,3 +500,320 @@
     overflow: hidden;
   }
 }
+
+
+/* Admin mobile cards v1 */
+@media (max-width: 47.999rem) {
+    table:has(tr[data-mobile-card]), tbody:has(> tr[data-mobile-card]) {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+    tr[data-mobile-card] {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        align-items: center;
+        gap: .65rem .5rem;
+        padding: .875rem;
+        border: 1px solid #e2e8f0;
+        border-radius: .875rem;
+        background: white;
+        box-shadow: 0 2px 5px rgb(15 23 42 / .05);
+        color: #334155;
+        font-size: .875rem;
+        line-height: 1.4;
+        white-space: normal;
+    }
+    tr[data-mobile-card] > td[data-card-field] {
+        display: block;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        overflow-wrap: anywhere;
+        white-space: normal;
+        font-size: .875rem;
+    }
+    tr[data-mobile-card] > td > span:first-child[class~="md:hidden"] {
+        display: block;
+        margin-bottom: .125rem;
+        color: #64748b;
+        font-size: .75rem;
+        font-weight: 500;
+    }
+    tr[data-mobile-card] > td:is([data-card-field="title"], [data-card-field="photo"],
+        [data-card-field="actions"], [data-card-field="state"]) > span:first-child[class~="md:hidden"] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    tr[data-mobile-card] > td[data-card-field="title"],
+    tr[data-mobile-card] > td[data-card-field="title"] > .font-medium {
+        font-size: .98rem;
+        font-weight: 700;
+        color: #1e293b;
+        line-height: 1.35;
+    }
+    tr[data-mobile-card] > td[data-card-field="title"] :is(.text-gray-500, .text-gray-400) {
+        font-weight: 400;
+        color: #64748b;
+        font-size: .75rem;
+    }
+    tr[data-mobile-card] :is(.truncate, code) {
+        white-space: normal;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+    tr[data-mobile-card] > td[data-card-field="photo"] img {
+        width: 100%;
+        max-width: 5.5rem;
+        height: 3rem;
+        border-radius: .5rem;
+    }
+    tr[data-mobile-card] > td[data-card-field="state"] {
+        text-align: right;
+        font-size: .75rem;
+    }
+    tr[data-mobile-card] > td[data-card-field="state"] > :not(:first-child) {
+        display: inline-block;
+        max-width: 100%;
+        white-space: normal;
+        text-align: center;
+        border-radius: .75rem;
+        padding: .25rem .5rem;
+        line-height: 1.35;
+    }
+    tr[data-mobile-card] > td:is([data-card-field="price"], [data-card-field="stock"]) {
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 1rem;
+        font-variant-numeric: tabular-nums;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] .flex,
+    tr[data-mobile-card] > td[data-card-field="actions"] .inline-flex:not(a,button) {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+        gap: .5rem;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] :is(a,button) {
+        min-height: 2.5rem;
+        min-width: 2.5rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] :is(a,button):focus-visible {
+        outline: 2px solid #4f46e5;
+        outline-offset: 2px;
+    }
+    tr[data-mobile-card] > td[data-card-line] {
+        border-top: 1px solid #eaeef4;
+        padding-top: .625rem;
+        align-self: stretch;
+    }
+    tr[data-mobile-card] > td[data-card-line][data-card-field="actions"] {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+    }
+    tr[data-mobile-card="products"] { grid-template-areas:
+        "photo title title title title title"
+        "category category category brand brand brand"
+        "price price price state state state"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="inventories"] { grid-template-areas:
+        "photo title title title title title"
+        "sku sku sku sku sku sku"
+        "warehouse warehouse warehouse stock stock stock"
+        "state state state state state state"; }
+    tr[data-mobile-card="import_receipts"] { grid-template-areas:
+        "title title title title state state"
+        "supplier supplier supplier warehouse warehouse warehouse"
+        "date date date price price price"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="returns"] { grid-template-areas:
+        "title title title title state state"
+        "customer customer customer customer id id"
+        "date date date price price price"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="suppliers"] { grid-template-areas:
+        "title title title title state state"
+        "tax tax tax tax tax tax"
+        "contact contact contact contact contact contact"
+        "address address address address address address"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="users"] { grid-template-areas:
+        "title title title title state state"
+        "email email email email email email"
+        "phone phone phone role role role"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="warehouses"] { grid-template-areas:
+        "title title title title state state"
+        "code code code count count count"
+        "address address address address address address"
+        "phone phone phone actions actions actions"; }
+    tr[data-mobile-card="attributes"] { grid-template-areas:
+        "title title title title kind kind"
+        "slug slug slug slug id id"
+        "values values values count count count"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="brands"] { grid-template-areas:
+        "photo title title title state state"
+        "slug slug slug slug count count"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="categories"] { grid-template-areas:
+        "title title title title state state"
+        "parent parent parent parent parent parent"
+        "id id count count sort sort"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="post_categories"] { grid-template-areas:
+        "title title title title state state"
+        "slug slug slug slug slug slug"
+        "id id count count sort sort"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="banners"] { grid-template-areas:
+        "photo photo title title title title"
+        "position position position position state state"
+        "id id id sort sort sort"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="faqs"] { grid-template-areas:
+        "title title title title title title"
+        "category category category category state state"
+        "sort sort actions actions actions actions"; }
+    tr[data-mobile-card="posts"] { grid-template-areas:
+        "photo title title title title title"
+        "category category category category state state"
+        "id views views date date date"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="pages"] { grid-template-areas:
+        "title title title title state state"
+        "slug slug slug slug slug slug"
+        "id footer footer date date date"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="reviews"] { grid-template-areas:
+        "title title title title state state"
+        "author author author author author author"
+        "rating rating rating rating id id"
+        "comment comment comment comment comment comment"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card="coupons"] { grid-template-areas:
+        "title title title title state state"
+        "summary summary summary summary summary summary"
+        "discount discount discount conditions conditions conditions"
+        "period period period period period period"
+        "usage usage usage usage id id"
+        "actions actions actions actions actions actions"; }
+    tr[data-mobile-card] > td[data-card-field="actions"] { grid-area: actions; }
+    tr[data-mobile-card] > td[data-card-field="address"] { grid-area: address; }
+    tr[data-mobile-card] > td[data-card-field="author"] { grid-area: author; }
+    tr[data-mobile-card] > td[data-card-field="brand"] { grid-area: brand; }
+    tr[data-mobile-card] > td[data-card-field="category"] { grid-area: category; }
+    tr[data-mobile-card] > td[data-card-field="code"] { grid-area: code; }
+    tr[data-mobile-card] > td[data-card-field="comment"] { grid-area: comment; }
+    tr[data-mobile-card] > td[data-card-field="conditions"] { grid-area: conditions; }
+    tr[data-mobile-card] > td[data-card-field="contact"] { grid-area: contact; }
+    tr[data-mobile-card] > td[data-card-field="count"] { grid-area: count; }
+    tr[data-mobile-card] > td[data-card-field="customer"] { grid-area: customer; }
+    tr[data-mobile-card] > td[data-card-field="date"] { grid-area: date; }
+    tr[data-mobile-card] > td[data-card-field="discount"] { grid-area: discount; }
+    tr[data-mobile-card] > td[data-card-field="email"] { grid-area: email; }
+    tr[data-mobile-card] > td[data-card-field="footer"] { grid-area: footer; }
+    tr[data-mobile-card] > td[data-card-field="id"] { grid-area: id; }
+    tr[data-mobile-card] > td[data-card-field="kind"] { grid-area: kind; }
+    tr[data-mobile-card] > td[data-card-field="parent"] { grid-area: parent; }
+    tr[data-mobile-card] > td[data-card-field="period"] { grid-area: period; }
+    tr[data-mobile-card] > td[data-card-field="phone"] { grid-area: phone; }
+    tr[data-mobile-card] > td[data-card-field="photo"] { grid-area: photo; }
+    tr[data-mobile-card] > td[data-card-field="position"] { grid-area: position; }
+    tr[data-mobile-card] > td[data-card-field="price"] { grid-area: price; }
+    tr[data-mobile-card] > td[data-card-field="rating"] { grid-area: rating; }
+    tr[data-mobile-card] > td[data-card-field="role"] { grid-area: role; }
+    tr[data-mobile-card] > td[data-card-field="sku"] { grid-area: sku; }
+    tr[data-mobile-card] > td[data-card-field="slug"] { grid-area: slug; }
+    tr[data-mobile-card] > td[data-card-field="sort"] { grid-area: sort; }
+    tr[data-mobile-card] > td[data-card-field="state"] { grid-area: state; }
+    tr[data-mobile-card] > td[data-card-field="stock"] { grid-area: stock; }
+    tr[data-mobile-card] > td[data-card-field="summary"] { grid-area: summary; }
+    tr[data-mobile-card] > td[data-card-field="supplier"] { grid-area: supplier; }
+    tr[data-mobile-card] > td[data-card-field="tax"] { grid-area: tax; }
+    tr[data-mobile-card] > td[data-card-field="title"] { grid-area: title; }
+    tr[data-mobile-card] > td[data-card-field="usage"] { grid-area: usage; }
+    tr[data-mobile-card] > td[data-card-field="values"] { grid-area: values; }
+    tr[data-mobile-card] > td[data-card-field="views"] { grid-area: views; }
+    tr[data-mobile-card] > td[data-card-field="warehouse"] { grid-area: warehouse; }
+}
+/* End admin mobile cards */
+
+/* Admin mobile actions v1 */
+@media (max-width: 47.999rem) {
+    tr[data-mobile-card] > td[data-card-field="actions"] > div {
+        width: 100%;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: .375rem;
+        align-items: stretch;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] > div > div {
+        display: contents;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] form {
+        display: block;
+        min-width: 0;
+        width: 100%;
+        margin: 0;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] :is(a,button) {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        height: 2.625rem;
+        padding: 0 .125rem;
+        margin: 0;
+        white-space: nowrap;
+        font-size: .8125rem;
+        font-weight: 600;
+        line-height: 1.25;
+        border-radius: .625rem;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] :is(a,button) svg {
+        display: none;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] :is(a,button) > span:not(.sr-only) {
+        display: inline;
+        font-size: inherit;
+        margin: 0;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] .mobile-action-text {
+        display: contents;
+    }
+    tr[data-mobile-card] > td[data-card-field="actions"] .desktop-action-icon {
+        display: none;
+    }
+}
+@media (min-width: 48rem) {
+    tr[data-mobile-card] .mobile-action-text { display: none; }
+    tr[data-mobile-card] .desktop-action-icon { display: contents; }
+}
+
+/* Đồng bộ nút Thêm trên desktop */
+@media (min-width: 768px) {
+    a[href*="/admin/"][href$="/create"] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 180px;
+        min-width: 180px;
+        min-height: 40px;
+        padding: 6px 8px;
+        font-size: 13px;
+        text-align: center;
+        white-space: normal;
+    }
+}

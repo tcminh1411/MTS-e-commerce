@@ -10,11 +10,19 @@
     {{-- FILTER --}}
     <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow">
         <form method="GET" action="{{ route('admin.orders.returns.index') }}"
-            class="grid grid-cols-1 gap-2 sm:gap-3 items-end md:grid-cols-12">
-            <div class="md:col-span-3">
+            class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-12">
+            <div class="min-w-0 lg:col-span-5">
+                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Tìm theo mã đơn
+                </x-admin.label>
+                <x-admin.input type="text" name="search" value="{{ request('search') }}"
+                    placeholder="VD: ORD-20261009-0001"
+                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
+            </div>
+
+            <div class="min-w-0 lg:col-span-3">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Trạng thái
                 </x-admin.label>
-                <x-admin.select name="status" class="w-full rounded-lg sm:rounded-xl border px-3 py-2 text-sm">
+                <x-admin.select name="status" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
                     <option value="">Tất cả</option>
                     @foreach ($statuses as $key => $label)
                     <option value="{{ $key }}" @selected (request('status')===$key)>
@@ -23,25 +31,16 @@
                     @endforeach
                 </x-admin.select>
             </div>
-
-            <div class="md:col-span-6">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Tìm theo mã đơn
-                </x-admin.label>
-                <x-admin.input type="text" name="search" value="{{ request('search') }}"
-                    placeholder="VD: ORD-20261009-0001"
-                    class="w-full rounded-lg sm:rounded-xl border px-3 py-2 text-sm" />
-            </div>
-
-            <div class="flex justify-end gap-2 md:col-span-3 flex-col sm:flex-row sm:justify-end">
+            <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2 col-span-2 lg:col-span-4">
                 <button type="submit"
-                    class="rounded-lg sm:rounded-xl bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
+                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
                     Lọc
                 </button>
-                @if (request()->hasAny(['status', 'search']))
-                <a href="{{ route('admin.orders.returns.index') }}"
-                    class="rounded-lg sm:rounded-xl border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm inline-flex min-h-10 w-full items-center justify-center sm:w-auto">
-                    Xoá lọc
-                </a>
+                @if (request()->anyFilled(['search', 'status']))
+                    <a href="{{ route('admin.orders.returns.index') }}"
+                        class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+                        Xóa lọc
+                    </a>
                 @endif
             </div>
         </form>
@@ -79,15 +78,15 @@
                 'refunded' => 'bg-neutral-800 text-white',
                 ][$r->status] ?? 'bg-gray-100 text-gray-700';
                 @endphp
-                <tr
+                <tr data-mobile-card="returns"
                     class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span
+                    <td data-card-field="id" data-card-line="" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span
                             class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">#</span>{{ $r->id }}</td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono">
+                    <td data-card-field="title" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono">
                         <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Mã đơn</span>
                         {{ $r->order?->order_number ?? '-' }}
                     </td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span
+                    <td data-card-field="customer" data-card-line="" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span
                             class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Khách hàng</span>
                         <div class="font-medium">
                             {{ $r->user?->full_name ?? 'Guest' }}
@@ -96,23 +95,23 @@
                             {{ $r->user?->email ?? '-' }}
                         </div>
                     </td>
-                    <td
+                    <td data-card-field="price"
                         class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap">
                         <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tổng đơn</span>
                         {{ number_format($r->order?->total ?? 0, 0, ',', '.') }} ₫
                     </td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span
+                    <td data-card-field="state" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span
                             class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         <x-admin.badge class="{{ $st }}">
                             {{ $statuses[$r->status] ?? $r->status }}
                         </x-admin.badge>
                     </td>
-                    <td
+                    <td data-card-field="date"
                         class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-500 md:whitespace-nowrap text-xs sm:text-sm">
                         <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Ngày yêu cầu</span>
                         {{ $r->requested_at?->format('d/m/Y H:i') }}
                     </td>
-                    <td
+                    <td data-card-field="actions" data-card-line=""
                         class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right">
                         <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span>
                         <div class="flex justify-end gap-1">
