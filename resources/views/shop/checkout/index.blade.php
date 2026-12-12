@@ -1,3 +1,12 @@
+@php
+$freeship = $freeship ?? false;
+$bulkyPreview = $bulkyPreview ?? (function () use ($checkoutItems) {
+$tw = (int) $checkoutItems->sum(fn ($i) => $i->quantity * ($i->variant?->weight_gram ?? $i->product?->weight_gram ??
+0));
+return app(\App\Services\ShippingFeeService::class)->bulkyFee($tw);
+})();
+$selectedRate = null;
+@endphp
 {{-- Trang thanh toán đơn hàng. --}}
 @extends ('layouts.storefront')
 
@@ -182,17 +191,14 @@
                     <div class="zone-group hidden space-y-2" data-zone="{{ $zone->id }}"
                         data-zone-name="{{ $zone->name }}">
                         @foreach ($zone->rates as $rate)
-                        <label class="block border rounded-xl p-3 cursor-pointer rate-item hover:bg-gray-50">
-                            <input type="radio" name="shipping_rate_id" value="{{ $rate->id }}" class="mr-2"
-                                data-fee="{{ $rate->fee }}"
-                                {{ old('shipping_rate_id') == $rate->id ? 'checked' : '' }} />
-                            <span class="font-medium">{{ $rate->name }}</span>
-                            <span class="text-gray-600 ml-2">
-                                - <x-shop.price class="font-normal">{{ number_format($rate->fee, 0, ',', '.') }} ₫
-                                </x-shop.price>
-                                @if ($rate->estimated_days_min)
-                                (dự kiến {{ $rate->estimated_days_min }}-{{ $rate->estimated_days_max }} ngày)
-                                @endif
+                        <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
+                            <input type="radio" name="shipping_rate_id" value="{{ $rate->id }}"
+                                data-fee="{{ $rate->fee }}" data-bulky="{{ $bulkyPreview }}" />
+                            <span class="font-medium" style="margin-left:14px;">{{ $rate->name }}</span>
+                            <span class="ml-auto" style="margin-left:auto;">
+                                <span
+                                    class="rate-price font-medium">{{ number_format($rate->fee, 0, ',', '.') }}đ</span>
+                                <span class="rate-freeship hidden font-medium text-green-600">Miễn phí</span>
                             </span>
                         </label>
                         @endforeach
@@ -215,7 +221,7 @@
                     <span class="font-medium">Thanh toán khi nhận hàng (COD)</span>
                 </label>
 
-                <label class="block border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
+                <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
                     <input type="radio" name="payment_method" value="vnpay" class="mr-2"
                         {{ old('payment_method', 'cod') === 'vnpay' ? 'checked' : '' }} />
                     <span class="font-medium">VNPay</span>
@@ -294,7 +300,7 @@
                         </div>
                         <div class="flex justify-between">
                             <span>Phí vận chuyển</span>
-                            <x-shop.price id="shipping-display" class="font-normal">0 ₫</x-shop.price>
+                            <span id="shipping-display" class="font-normal text-gray-500">Chọn phương thức</span>
                         </div>
                         <div id="discount-row" class="hidden flex justify-between text-red-600">
                             <span>Giảm giá</span>
@@ -355,6 +361,11 @@
                 null;
         }
 
+        function isFreeship() {
+            if (subtotal >= 5000000) return true;
+            return subtotal >= 2000000 && provinceInput.value === 'Cần Thơ';
+        }
+
         function updateRatesVisibility() {
             const zid = currentZoneId();
             zoneGroups.forEach((group) => {
@@ -365,6 +376,18 @@
                     if (!match) radio.checked = false;
                 });
             });
+
+            if (zid !== null) {
+                const zoneGroup = document.querySelector(`.zone-group[data-zone="${zid}"]`);
+                if (zoneGroup && !zoneGroup.querySelector('input[type=radio]:checked')) {
+                    const first = zoneGroup.querySelector('input[type=radio]:not(:disabled)');
+                    if (first) first.checked = true;
+                }
+            }
+
+            const free = isFreeship();
+            document.querySelectorAll('.zone-group .rate-price').forEach(el => el.classList.toggle('hidden', free));
+            document.querySelectorAll('.zone-group .rate-freeship').forEach(el => el.classList.toggle('hidden', !free));
 
             if (!zoneMessage) return;
             if (!provinceInput.value) {
@@ -378,11 +401,22 @@
         }
 
         function updateTotals() {
-            const checked = document.querySelector(
-                'input[name=shipping_rate_id]:checked',
-            );
-            const fee = checked ? parseInt(checked.dataset.fee, 10) : 0;
-            shipDisplay.textContent = formatVnd(fee);
+            const checked = document.querySelector('input[name=shipping_rate_id]:checked');
+            let fee = 0;
+            const free = isFreeship();
+
+            if (free) {
+                shipDisplay.textContent = 'Miễn phí vận chuyển';
+                shipDisplay.className = 'font-normal text-green-600 font-medium';
+            } else if (checked) {
+                fee = parseInt(checked.dataset.fee, 10) + parseInt(checked.dataset.bulky || '0', 10);
+                shipDisplay.textContent = formatVnd(fee);
+                shipDisplay.className = 'font-normal';
+            } else {
+                shipDisplay.textContent = 'Chọn phương thức';
+                shipDisplay.className = 'font-normal text-gray-500';
+            }
+
             totalDisplay.textContent = formatVnd(Math.max(0, subtotal - couponDiscount + fee));
             discountRow?.classList.toggle('hidden', couponDiscount <= 0);
             if (discountDisplay) {
@@ -497,7 +531,10 @@
         }
 
         function showQuickAddError(message) {
-            window.notify.warning({ title: 'Chưa lưu được địa chỉ', message });
+            window.notify.warning({
+                title: 'Chưa lưu được địa chỉ',
+                message
+            });
         }
 
         function clearQuickAddForm() {
