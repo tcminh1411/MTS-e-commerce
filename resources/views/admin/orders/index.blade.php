@@ -10,11 +10,11 @@
     {{-- ==================== FILTER ==================== --}}
     <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow">
         <form method="GET" action="{{ route('admin.orders.index') }}"
-            class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 2xl:grid-cols-6">
-            <div>
+            class="grid grid-cols-2 items-end gap-2 sm:gap-3 sm:grid-cols-3 lg:grid-cols-8">
+            <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Trạng thái đơn
                 </x-admin.label>
-                <x-admin.select name="status" class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm">
+                <x-admin.select name="status" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
                     <option value="">Tất cả</option>
                     @foreach ($statuses as $key => $label)
                     <option value="{{ $key }}" @selected (($filters['status'] ?? '' )===$key)>
@@ -24,11 +24,11 @@
                 </x-admin.select>
             </div>
 
-            <div>
+            <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Thanh toán
                 </x-admin.label>
                 <x-admin.select name="payment_status"
-                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm">
+                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
                     <option value="">Tất cả</option>
                     @foreach ($paymentStatuses as $key => $label)
                     <option value="{{ $key }}" @selected (($filters['payment_status'] ?? '' )===$key)>
@@ -38,41 +38,37 @@
                 </x-admin.select>
             </div>
 
-            <div class="col-span-2 min-w-0 sm:col-span-1">
+            <div class="min-w-0 col-span-2 sm:col-span-1 lg:col-span-2">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
                 <x-admin.input type="text" name="search" value="{{ $filters['search'] ?? '' }}"
                     placeholder="Mã đơn / SĐT / Tên / Email"
-                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm" />
+                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
             </div>
 
             <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Từ ngày</x-admin.label>
                 <x-admin.input type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}"
-                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm" />
+                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
             </div>
 
             <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Đến ngày</x-admin.label>
                 <x-admin.input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}"
-                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm" />
+                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
             </div>
-
-            <div class="col-span-2 flex items-end sm:col-span-1">
+            <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2 col-span-2 sm:col-span-1 lg:col-span-2">
                 <button type="submit"
-                    class="w-full px-3 py-1.5 rounded-lg sm:rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs sm:text-sm min-h-10 sm:w-auto">
+                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
                     Lọc
                 </button>
+                @if (request()->anyFilled(['status', 'payment_status', 'search', 'date_from', 'date_to']))
+                    <a href="{{ route('admin.orders.index') }}"
+                        class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+                        Xóa lọc
+                    </a>
+                @endif
             </div>
         </form>
-
-        @if (array_filter($filters ?? []))
-        <div class="mt-2 text-xs sm:text-sm">
-            <a href="{{ route('admin.orders.index') }}"
-                class="inline-flex items-center gap-1 text-indigo-600 hover:underline">
-                <x-icon name="x-mark" /> Xoá bộ lọc
-            </a>
-        </div>
-        @endif
     </div>
 
     {{-- ==================== TABLE ==================== --}}
@@ -197,7 +193,8 @@
                                     </span>
                                 </div>
 
-                                <div class="mt-2 grid min-h-10 grid-cols-3 items-center gap-2 border-t border-gray-100 pt-2">
+                                <div
+                                    class="mt-2 grid min-h-10 grid-cols-3 items-center gap-2 border-t border-gray-100 pt-2">
                                     <div class="w-full text-left text-xs text-gray-500">
                                         {{ $o->created_at->format('d/m/Y H:i') }}
                                     </div>

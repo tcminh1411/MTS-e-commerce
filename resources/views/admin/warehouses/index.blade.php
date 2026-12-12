@@ -9,19 +9,24 @@
         :create-href="route('admin.warehouses.create')" create-label="Thêm kho" />
 
     <form method="GET" action="{{ route('admin.warehouses.index') }}"
-        class="grid grid-cols-2 items-end gap-2 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow md:flex md:flex-row md:flex-wrap md:gap-3">
-        <div class="col-span-1 md:col-span-1 md:min-w-[220px] md:flex-1">
+        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <div class="min-w-0 lg:col-span-3">
             <x-admin.label for="warehouse-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
             <x-admin.input id="warehouse-search" type="text" name="q" value="{{ $keyword }}" placeholder="Tên hoặc mã kho..."
-                class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
+                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
         </div>
-        <button type="submit" class="rounded-lg sm:rounded-xl bg-gray-800 px-4 py-2 text-white hover:bg-gray-900 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
-            Tìm
-        </button>
-        @if ($keyword !== '')
-        <a href="{{ route('admin.warehouses.index') }}"
-            class="rounded-lg sm:rounded-xl border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm inline-flex min-h-10 w-full items-center justify-center sm:w-auto">Xoá lọc</a>
-        @endif
+        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
+            <button type="submit"
+                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
+                Tìm
+            </button>
+            @if (request()->anyFilled(['q']))
+                <a href="{{ route('admin.warehouses.index') }}"
+                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+                    Xóa lọc
+                </a>
+            @endif
+        </div>
     </form>
 
     <div class="overflow-visible bg-transparent">
@@ -39,35 +44,35 @@
             </thead>
             <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                 @forelse ($warehouses as $w)
-                <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-gray-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Mã</span>
+                <tr data-mobile-card="warehouses" class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
+                    <td data-card-field="code" data-card-line="" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-mono text-gray-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Mã</span>
                         {{ $w->code }}
                     </td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-medium"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tên kho</span>
+                    <td data-card-field="title" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-medium"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tên kho</span>
                         {{ $w->name }}
                     </td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Điện thoại</span>
+                    <td data-card-field="phone" data-card-line="" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Điện thoại</span>
                         {{ $w->phone ?: '-' }}
                     </td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600 md:max-w-xs md:truncate" title="{{ $w->address }}"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Địa chỉ</span>
+                    <td data-card-field="address" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-600 md:max-w-xs md:truncate" title="{{ $w->address }}"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Địa chỉ</span>
                         {{ $w->address ?: '-' }}
                     </td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số SP</span>
+                    <td data-card-field="count" data-card-line="" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số SP</span>
                         {{ $w->inventories_count }}
                     </td>
-                    <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
+                    <td data-card-field="state" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         <span
                             class="px-2 py-0.5 rounded-lg sm:rounded-xl {{ $w->is_active ? 'bg-orange-100 text-orange-800' : 'bg-gray-200 text-gray-600' }} text-xs sm:text-sm">
                             {{ $w->is_active ? 'Hoạt động' : 'Tạm dừng' }}
                         </span>
                     </td>
-                    <td class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
-                        <x-admin.edit-link :href="route('admin.warehouses.edit', $w)" icon-only />
+                    <td data-card-field="actions" data-card-line="" class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
+                        <span class="mobile-action-text"><x-admin.edit-link :href="route('admin.warehouses.edit', $w)" /></span><span class="desktop-action-icon"><x-admin.edit-link :href="route('admin.warehouses.edit', $w)" icon-only /></span>
                         <form method="POST" action="{{ route('admin.warehouses.destroy', $w) }}"
                             class="inline-block ml-3" data-confirm="Xoá kho này?" data-confirm-tone="danger" data-confirm-ok="Xoá">
                             @csrf
                             @method ('DELETE')
-                            <x-admin.delete-button icon-only />
+                            <span class="mobile-action-text"><x-admin.delete-button /></span><span class="desktop-action-icon"><x-admin.delete-button icon-only /></span>
                         </form>
                     </div></td>
                 </tr>
