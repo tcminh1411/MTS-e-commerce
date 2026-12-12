@@ -147,6 +147,7 @@ class CouponService
         $conditions = $coupon->conditions;
 
         $categoryIds = $conditions->where('condition_type', 'category')->pluck('condition_id')->all();
+        $categoryIds = \App\Models\Category::getAllIdsWithChildren($categoryIds);
         $productIds = $conditions->where('condition_type', 'product')->pluck('condition_id')->all();
         $brandIds = $conditions->where('condition_type', 'brand')->pluck('condition_id')->all();
 
