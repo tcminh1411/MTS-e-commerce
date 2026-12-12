@@ -209,8 +209,8 @@
                 <x-admin.select
                     name="condition_categories[]"
                     multiple
-                    size="5"
-                    class="w-full rounded-lg sm:rounded-xl border px-3 py-2 focus:ring-indigo-500 text-sm"
+                    size="8"
+                    class="block h-48 w-full min-h-48 overflow-y-auto rounded-lg border px-3 py-2 text-sm focus:ring-indigo-500 sm:rounded-xl"
                 >
                     @foreach ($categories as $category)
                         <option
@@ -235,8 +235,8 @@
                 <x-admin.select
                     name="condition_brands[]"
                     multiple
-                    size="5"
-                    class="w-full rounded-lg sm:rounded-xl border px-3 py-2 focus:ring-indigo-500 text-sm"
+                    size="8"
+                    class="block h-48 w-full min-h-48 overflow-y-auto rounded-lg border px-3 py-2 text-sm focus:ring-indigo-500 sm:rounded-xl"
                 >
                     @foreach ($brands as $brand)
                         <option
@@ -261,8 +261,8 @@
                 <x-admin.select
                     name="condition_products[]"
                     multiple
-                    size="5"
-                    class="w-full rounded-lg sm:rounded-xl border px-3 py-2 focus:ring-indigo-500 text-sm"
+                    size="8"
+                    class="block h-48 w-full min-h-48 overflow-y-auto rounded-lg border px-3 py-2 text-sm focus:ring-indigo-500 sm:rounded-xl"
                 >
                     @foreach ($products as $product)
                         <option

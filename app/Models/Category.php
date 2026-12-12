@@ -107,4 +107,17 @@ class Category extends Model
 
         return $flatten(null, '');
     }
+
+    public static function getAllIdsWithChildren(array $categoryIds): array
+    {
+        if (empty($categoryIds)) {
+            return [];
+        }
+        $allIds = static::whereIn('id', $categoryIds)
+            ->orWhereIn('parent_id', $categoryIds)
+            ->pluck('id')
+            ->all();
+        $childrenIds = static::whereIn('parent_id', $allIds)->pluck('id')->all();
+        return array_unique(array_merge($allIds, $childrenIds));
+    }
 }

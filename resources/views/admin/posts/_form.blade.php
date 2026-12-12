@@ -179,8 +179,11 @@
                     type="file"
                     name="thumbnail_file"
                     accept="image/*"
+                    data-image-preview-target="#post-thumbnail-file-preview"
                     class="w-full text-sm"
                 />
+                <div id="post-thumbnail-file-preview" class="mt-2 flex flex-wrap gap-2 hidden"
+                    aria-live="polite"></div>
                 @error ('thumbnail_file')
                     <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
@@ -191,10 +194,22 @@
                 <x-admin.input
                     type="text"
                     name="thumbnail_url"
+                    id="post-thumbnail-url-input"
                     value="{{ old('thumbnail_url') }}"
+                    data-image-preview-url-target="#post-thumbnail-url-preview-image"
                     class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 font-mono text-sm"
                     placeholder="https://picsum.photos/..."
                 />
+                <div data-image-preview-container @class (['mt-2 hidden' => ! old('thumbnail_url')])>
+                    <div class="flex items-start gap-2">
+                        <img id="post-thumbnail-url-preview-image" @if (old('thumbnail_url')) src="{{ old('thumbnail_url') }}" @endif
+                            alt="Xem trước ảnh thumbnail" class="h-20 w-20 rounded-lg border object-cover" />
+                        <button type="button" data-image-preview-url-clear="#post-thumbnail-url-input"
+                            class="rounded-lg bg-red-600 px-2 py-1 text-xs font-medium text-white hover:bg-red-700">
+                            Gỡ ảnh
+                        </button>
+                    </div>
+                </div>
                 @error ('thumbnail_url')
                     <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror

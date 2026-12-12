@@ -144,7 +144,7 @@
     </div>
 
     @if ($products->count())
-    <div class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
         @foreach ($products as $product)
         <x-shop.product-card :product="$product" />
         @endforeach

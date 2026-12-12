@@ -11,6 +11,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\ShippingRate;
+use App\Models\ShippingZone;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class OrderService
     public function __construct(
         private CartService $cartService,
         private CouponService $couponService,
+        private ShippingFeeService $shippingFeeService,
     ) {}
 
     /**
@@ -32,6 +34,7 @@ class OrderService
      *   recipient_phone: string,
      *   recipient_email?: ?string,
      *   shipping_address: string,
+     *   province: string,
      *   shipping_rate_id: int,
      *   payment_method: string,
      *   note?: ?string,
@@ -82,23 +85,36 @@ class OrderService
             }
 
             // Tính subtotal + tổng weight TRƯỚC để validate rate khả dụng
-            $subtotal = (int) $items->sum(fn ($i) => $i->unit_price * $i->quantity);
+            $subtotal = (int) $items->sum(fn($i) => $i->unit_price * $i->quantity);
             $totalWeightGram = (int) $items->sum(function ($i) {
                 $w = $i->variant?->weight_gram ?? $i->product?->weight_gram ?? 0;
 
                 return $i->quantity * $w;
             });
 
+            // Khu vực giao hàng suy ra từ tỉnh/thành; rate phải thuộc đúng khu vực đó
+            $zone = ShippingZone::forProvince((string) ($data['province'] ?? ''));
+            if (! $zone) {
+                throw new RuntimeException('Không xác định được khu vực giao hàng cho tỉnh/thành đã chọn.');
+            }
+
             // Fetch rate + validate khả dụng cho subtotal & weight (defensive — tránh user submit rate_id cũ)
             $rate = ShippingRate::forSubtotal($subtotal)
                 ->forWeight($totalWeightGram)
+                ->where('zone_id', $zone->id)
                 ->find($data['shipping_rate_id']);
 
             if (! $rate) {
                 throw new RuntimeException('Phương thức vận chuyển không khả dụng cho đơn hàng này. Vui lòng chọn lại.');
             }
 
-            $shippingFee = (int) $rate->fee;
+            $shippingCalculation = $this->shippingFeeService->calculate(
+                (string) ($data['province'] ?? ''),
+                $subtotal,
+                $totalWeightGram,
+                (int) $rate->fee,
+            );
+            $shippingFee = $shippingCalculation['fee'];
 
             // Áp dụng coupon (nếu user nhập mã)
             $discount = 0;
@@ -272,7 +288,7 @@ class OrderService
     private function generateOrderNumber(): string
     {
         $date = now()->format('Ymd');
-        $prefix = 'ORD-'.$date.'-';
+        $prefix = 'ORD-' . $date . '-';
 
         DB::table('order_number_sequences')->insertOrIgnore([
             'sequence_date' => $date,
@@ -286,7 +302,7 @@ class OrderService
 
         $lastNumber = (int) $sequence->last_number;
         $latestOrderNumber = Order::query()
-            ->where('order_number', 'like', $prefix.'%')
+            ->where('order_number', 'like', $prefix . '%')
             ->orderByDesc('order_number')
             ->value('order_number');
 
@@ -299,6 +315,6 @@ class OrderService
             ->where('sequence_date', $date)
             ->update(['last_number' => $nextNumber]);
 
-        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

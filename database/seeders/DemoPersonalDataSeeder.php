@@ -40,13 +40,13 @@ class DemoPersonalDataSeeder extends Seeder
 
     public function run(InventoryService $inventoryService, DemoOrderInventory $demoOrderInventory): void
     {
-        $admin = User::where('email', 'admin@example.com')->first();
+        $admin = User::where('email', 'admin@gmail.com')->first();
         if (! $admin) {
             throw new RuntimeException('Chạy UserSeeder trước DemoPersonalDataSeeder.');
         }
 
         $tcminh = User::firstOrCreate(
-            ['email' => 'tcminh@example.com'],
+            ['email' => 'tcminh@gmail.com'],
             [
                 'full_name' => 'Thái Cao Minh',
                 'password' => Hash::make('password'),
@@ -68,12 +68,12 @@ class DemoPersonalDataSeeder extends Seeder
         );
         $tcminh1411->syncRoles('customer');
         $this->command->line(
-            '  · tcminh1411@gmail.com: ' . ($tcminh1411->wasRecentlyCreated ? 'created' : 'already exists')
+            '  · tcminh1411@gmail.com: '.($tcminh1411->wasRecentlyCreated ? 'created' : 'already exists')
         );
 
         $this->command->line(
-            '  · tcminh@example.com: ' . ($tcminh->wasRecentlyCreated ? 'created (password: password)' : 'already exists')
-                . " (name: {$tcminh->full_name})"
+            '  · tcminh@gmail.com: '.($tcminh->wasRecentlyCreated ? 'created (password: password)' : 'already exists')
+                ." (name: {$tcminh->full_name})"
         );
 
         $this->seedCart($admin, 2);
@@ -174,7 +174,7 @@ class DemoPersonalDataSeeder extends Seeder
         }
 
         foreach ($statuses as $i => $status) {
-            $orderNumber = 'ORD-' . $prefix . '-' . str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT);
+            $orderNumber = 'ORD-'.$prefix.'-'.str_pad((string) ($i + 1), 3, '0', STR_PAD_LEFT);
 
             $existing = Order::where('order_number', $orderNumber)->first();
             if ($existing) {
@@ -228,7 +228,7 @@ class DemoPersonalDataSeeder extends Seeder
                 'recipient_name' => $user->full_name ?? 'Khách',
                 'recipient_phone' => '0900000000',
                 'recipient_email' => $user->email,
-                'shipping_address' => 'Địa chỉ demo - ' . $user->email,
+                'shipping_address' => 'Địa chỉ demo - '.$user->email,
                 'placed_at' => $placedAt,
             ]);
 

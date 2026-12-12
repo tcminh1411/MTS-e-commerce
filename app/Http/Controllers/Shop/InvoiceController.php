@@ -21,8 +21,8 @@ class InvoiceController extends Controller
         // Guest: chỉ đơn có trong session
         $user = Auth::user();
 
-        if ($user && $user->hasAnyRole(['admin', 'staff'])) {
-            // OK — admin/staff xem mọi đơn
+        if ($user && $user->hasAnyRole(['admin', 'staff', 'sales'])) {
+            // OK — admin/staff/sales xem mọi đơn
         } elseif (Auth::check()) {
             abort_unless($order->user_id === Auth::id(), 403, 'Bạn không có quyền in hóa đơn này.');
         } else {

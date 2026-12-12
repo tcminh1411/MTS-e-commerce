@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Attribute;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\AdminActivityNotification;
@@ -18,10 +19,22 @@ class ProductControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const MINIMAL_JPEG_BASE64 = '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(RolePermissionSeeder::class);
+    }
+
+    public function test_new_product_form_defaults_status_to_active(): void
+    {
+        $this->actingAs($this->admin())
+            ->get(route('admin.products.create'))
+            ->assertOk()
+            ->assertSee('value="active" selected', false)
+            ->assertDontSee('value="draft" selected', false)
+            ->assertSee('data-image-preview-remove', false);
     }
 
     public function test_admin_creating_simple_product_also_creates_default_variant(): void
@@ -326,6 +339,54 @@ class ProductControllerTest extends TestCase
             ->assertSee('name="variation_attribute_ids[]"', false)
             ->assertSee('data-auto-variant-name', false)
             ->assertSee('Blue');
+    }
+
+    public function test_edit_product_form_preselects_the_color_linked_to_an_image_and_primary_choice(): void
+    {
+        $admin = $this->admin();
+        $product = $this->makeProduct();
+        $product->update(['product_type' => 'variable']);
+        $attribute = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'mapped-image-form-color',
+            'type' => 'color',
+        ]);
+        $red = $attribute->values()->create(['value' => 'Red', 'slug' => 'mapped-image-form-red']);
+        $product->productAttributes()->create([
+            'attribute_id' => $attribute->id,
+            'is_variation' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'MAPPED-IMAGE-FORM-RED',
+            'name' => 'Red',
+            'price' => 100000,
+            'is_default' => true,
+            'status' => 'active',
+        ]);
+        $variant->attributeValues()->sync([$red->id]);
+        ProductImage::create([
+            'product_id' => $product->id,
+            'attribute_value_id' => $red->id,
+            'url' => 'products/mapped-image-form.jpg',
+            'is_primary' => true,
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.products.edit', $product))
+            ->assertOk();
+        $response
+            ->assertSee('name="existing_image_attribute_value_ids['.$product->images->first()->id.']"', false)
+            ->assertSee('data-image-primary', false)
+            ->assertSee('validateImageColorMappings($event)', false);
+        $this->assertMatchesRegularExpression(
+            '/<option value="'.$red->id.'"\\s+selected>/',
+            $response->getContent(),
+        );
+        $this->assertMatchesRegularExpression(
+            '/name="primary_image" value="existing:'.$product->images->first()->id.'"[^>]*checked/',
+            $response->getContent(),
+        );
     }
 
     public function test_product_cannot_unassign_an_attribute_used_by_a_variant(): void
@@ -793,6 +854,416 @@ class ProductControllerTest extends TestCase
         Storage::disk('public')->assertExists($variant->image_url);
     }
 
+    public function test_admin_can_link_uploaded_jpg_images_to_colors_and_choose_the_primary_image(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $notificationRecipient = $this->admin();
+        Notification::fake();
+        $attribute = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'image-color',
+            'type' => 'color',
+        ]);
+        $red = $attribute->values()->create(['value' => 'Red', 'slug' => 'image-red']);
+        $blue = $attribute->values()->create(['value' => 'Blue', 'slug' => 'image-blue']);
+        $size = Attribute::create([
+            'name' => 'Size',
+            'slug' => 'image-size',
+            'type' => 'select',
+        ]);
+        $small = $size->values()->create(['value' => 'Small', 'slug' => 'image-small']);
+        $large = $size->values()->create(['value' => 'Large', 'slug' => 'image-large']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Mapped image product',
+                'sku' => 'MAPPED-IMAGE-PRODUCT',
+                'price' => 120000,
+                'status' => 'active',
+                'attribute_ids' => [$attribute->id, $size->id],
+                'variation_attribute_ids' => [$attribute->id, $size->id],
+                'variants' => [
+                    [
+                        'sku' => 'MAPPED-IMAGE-RED-SMALL',
+                        'name' => 'Red / Small',
+                        'price' => 120000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$red->id, $small->id],
+                    ],
+                    [
+                        'sku' => 'MAPPED-IMAGE-RED-LARGE',
+                        'price' => 120000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$red->id, $large->id],
+                    ],
+                    [
+                        'sku' => 'MAPPED-IMAGE-BLUE-SMALL',
+                        'name' => 'Blue / Small',
+                        'price' => 120000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$blue->id, $small->id],
+                    ],
+                ],
+                'images' => [
+                    $this->fakeJpegImage('red.jpg'),
+                    $this->fakeJpegImage('blue.jpg'),
+                ],
+                'new_image_attribute_value_ids' => [$red->id, $blue->id],
+                'primary_image' => 'new:1',
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHasNoErrors();
+
+        $product = Product::where('sku', 'MAPPED-IMAGE-PRODUCT')->firstOrFail();
+        $images = $product->images()->orderBy('sort_order')->get();
+
+        $this->assertDatabaseHas('product_images', [
+            'id' => $images[0]->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'attribute_value_id' => $red->id,
+            'is_primary' => false,
+        ]);
+        $this->assertDatabaseHas('product_images', [
+            'id' => $images[1]->id,
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'attribute_value_id' => $blue->id,
+            'is_primary' => true,
+        ]);
+        Storage::disk('public')->assertExists($images[0]->getRawOriginal('url'));
+        Storage::disk('public')->assertExists($images[1]->getRawOriginal('url'));
+        $this->assertSame('jpg', pathinfo($images[0]->getRawOriginal('url'), PATHINFO_EXTENSION));
+        Notification::assertSentTo(
+            $notificationRecipient,
+            AdminActivityNotification::class,
+            fn (AdminActivityNotification $notification): bool => $notification->title === 'Sản phẩm mới'
+                && $notification->message === 'Sản phẩm Mapped image product vừa được thêm',
+        );
+    }
+
+    public function test_admin_cannot_link_uploaded_product_image_to_a_color_not_used_by_a_variant(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $attribute = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'selected-image-color',
+            'type' => 'color',
+        ]);
+        $red = $attribute->values()->create(['value' => 'Red', 'slug' => 'selected-image-red']);
+        $blue = $attribute->values()->create(['value' => 'Blue', 'slug' => 'selected-image-blue']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Image with unselected attribute',
+                'sku' => 'IMAGE-UNSELECTED-ATTRIBUTE',
+                'price' => 120000,
+                'status' => 'active',
+                'attribute_ids' => [$attribute->id],
+                'variation_attribute_ids' => [$attribute->id],
+                'variants' => [
+                    [
+                        'sku' => 'IMAGE-UNSELECTED-ATTRIBUTE-RED',
+                        'name' => 'Red',
+                        'price' => 120000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$red->id],
+                    ],
+                ],
+                'images' => [$this->fakeJpegImage('small.jpg')],
+                'new_image_attribute_value_ids' => [$blue->id],
+            ])
+            ->assertSessionHasErrors([
+                'new_image_attribute_value_ids.0' => 'Chỉ có thể chọn màu đang dùng trong biến thể của sản phẩm.',
+            ]);
+
+        $this->assertDatabaseMissing('products', ['sku' => 'IMAGE-UNSELECTED-ATTRIBUTE']);
+        Storage::disk('public')->assertEmpty();
+    }
+
+    public function test_admin_cannot_link_uploaded_product_image_to_a_non_color_attribute_value(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $color = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'unselected-image-value-color',
+            'type' => 'color',
+        ]);
+        $red = $color->values()->create(['value' => 'Red', 'slug' => 'unselected-image-value-red']);
+        $size = Attribute::create([
+            'name' => 'Size',
+            'slug' => 'unselected-image-value-size',
+            'type' => 'select',
+        ]);
+        $small = $size->values()->create(['value' => 'Small', 'slug' => 'unselected-image-value-small']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Image with unselected variant value',
+                'sku' => 'IMAGE-UNSELECTED-VALUE',
+                'price' => 120000,
+                'status' => 'active',
+                'attribute_ids' => [$color->id, $size->id],
+                'variation_attribute_ids' => [$color->id, $size->id],
+                'variants' => [
+                    [
+                        'sku' => 'IMAGE-UNSELECTED-VALUE-RED',
+                        'name' => 'Red',
+                        'price' => 120000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$red->id, $small->id],
+                    ],
+                ],
+                'images' => [$this->fakeJpegImage('small.jpg')],
+                'new_image_attribute_value_ids' => [$small->id],
+            ])
+            ->assertSessionHasErrors([
+                'new_image_attribute_value_ids.0' => 'Chỉ có thể chọn màu đang dùng trong biến thể của sản phẩm.',
+            ]);
+
+        $this->assertDatabaseMissing('products', ['sku' => 'IMAGE-UNSELECTED-VALUE']);
+        Storage::disk('public')->assertEmpty();
+    }
+
+    public function test_admin_can_change_the_color_linked_to_an_existing_product_image(): void
+    {
+        $admin = $this->admin();
+        $product = $this->makeProduct();
+        $product->update(['product_type' => 'variable']);
+        $attribute = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'existing-image-color',
+            'type' => 'color',
+        ]);
+        $red = $attribute->values()->create(['value' => 'Red', 'slug' => 'existing-image-red']);
+        $blue = $attribute->values()->create(['value' => 'Blue', 'slug' => 'existing-image-blue']);
+        $product->productAttributes()->create([
+            'attribute_id' => $attribute->id,
+            'is_variation' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'EXISTING-IMAGE-RED',
+            'name' => 'Red',
+            'price' => 100000,
+            'is_default' => true,
+            'status' => 'active',
+        ]);
+        $variant->attributeValues()->sync([$red->id]);
+        $blueVariant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'EXISTING-IMAGE-BLUE',
+            'name' => 'Blue',
+            'price' => 100000,
+            'status' => 'active',
+        ]);
+        $blueVariant->attributeValues()->sync([$blue->id]);
+        $image = ProductImage::create([
+            'product_id' => $product->id,
+            'attribute_value_id' => $red->id,
+            'url' => 'products/existing.jpg',
+            'is_primary' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.products.update', $product), [
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'price' => 100000,
+                'status' => 'active',
+                'attribute_ids' => [$attribute->id],
+                'variation_attribute_ids' => [$attribute->id],
+                'variants' => [
+                    [
+                        'id' => $variant->id,
+                        'sku' => $variant->sku,
+                        'name' => 'Red',
+                        'price' => 100000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$red->id],
+                    ],
+                    [
+                        'id' => $blueVariant->id,
+                        'sku' => $blueVariant->sku,
+                        'name' => 'Blue',
+                        'price' => 100000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$blue->id],
+                    ],
+                ],
+                'existing_image_attribute_value_ids' => [$image->id => $blue->id],
+                'primary_image' => 'existing:'.$image->id,
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('product_images', [
+            'id' => $image->id,
+            'variant_id' => null,
+            'attribute_value_id' => $blue->id,
+            'is_primary' => true,
+        ]);
+    }
+
+    public function test_admin_rejects_multiple_images_linked_to_the_same_color(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $color = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'mixed-image-color',
+            'type' => 'color',
+        ]);
+        $red = $color->values()->create(['value' => 'Red', 'slug' => 'mixed-image-red']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Duplicate color image mapping',
+                'sku' => 'DUPLICATE-COLOR-IMAGE-MAPPING',
+                'price' => 120000,
+                'status' => 'active',
+                'attribute_ids' => [$color->id],
+                'variation_attribute_ids' => [$color->id],
+                'variants' => [
+                    [
+                        'sku' => 'DUPLICATE-COLOR-RED',
+                        'name' => 'Red',
+                        'price' => 120000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$red->id],
+                    ],
+                ],
+                'images' => [
+                    $this->fakeJpegImage('red.jpg'),
+                    $this->fakeJpegImage('another-red.jpg'),
+                ],
+                'new_image_attribute_value_ids' => [$red->id, $red->id],
+            ])
+            ->assertSessionHasErrors([
+                'new_image_attribute_value_ids.1' => 'Mỗi màu chỉ được liên kết với một ảnh.',
+            ]);
+
+        $this->assertDatabaseMissing('products', ['sku' => 'DUPLICATE-COLOR-IMAGE-MAPPING']);
+        Storage::disk('public')->assertEmpty();
+    }
+
+    public function test_admin_rejects_an_invalid_primary_image_before_storing_uploads(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Invalid primary image selection',
+                'sku' => 'INVALID-PRIMARY-IMAGE',
+                'price' => 120000,
+                'status' => 'active',
+                'images' => [$this->fakeJpegImage('photo.jpg')],
+                'primary_image' => 'new:4',
+            ])
+            ->assertSessionHasErrors([
+                'primary_image' => 'Chọn một ảnh hiện có hoặc ảnh vừa tải lên làm ảnh chính.',
+            ]);
+
+        $this->assertDatabaseMissing('products', ['sku' => 'INVALID-PRIMARY-IMAGE']);
+        Storage::disk('public')->assertEmpty();
+    }
+
+    public function test_admin_keeps_uploaded_product_images_shared_when_no_color_is_selected(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        Notification::fake();
+        $color = Attribute::create([
+            'name' => 'Color',
+            'slug' => 'image-attribute-mismatch-color',
+            'type' => 'select',
+        ]);
+        $red = $color->values()->create(['value' => 'Red', 'slug' => 'image-attribute-mismatch-red']);
+        $size = Attribute::create([
+            'name' => 'Size',
+            'slug' => 'image-attribute-mismatch-size',
+            'type' => 'select',
+        ]);
+        $small = $size->values()->create(['value' => 'Small', 'slug' => 'image-attribute-mismatch-small']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Shared image product',
+                'sku' => 'SHARED-IMAGE-PRODUCT',
+                'price' => 120000,
+                'status' => 'active',
+                'attribute_ids' => [$color->id, $size->id],
+                'variation_attribute_ids' => [$color->id, $size->id],
+                'variants' => [
+                    [
+                        'sku' => 'IMAGE-ATTRIBUTE-MISMATCH-RED-SMALL',
+                        'name' => 'Red / Small',
+                        'price' => 120000,
+                        'status' => 'active',
+                        'attribute_value_ids' => [$red->id, $small->id],
+                    ],
+                ],
+                'images' => [$this->fakeJpegImage('red.jpg')],
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHasNoErrors();
+
+        $product = Product::where('sku', 'SHARED-IMAGE-PRODUCT')->firstOrFail();
+        $this->assertDatabaseHas('product_images', [
+            'product_id' => $product->id,
+            'variant_id' => null,
+            'attribute_value_id' => null,
+            'is_primary' => true,
+        ]);
+        Storage::disk('public')->assertCount('products/'.$product->id, 1);
+    }
+
+    public function test_admin_cannot_assign_an_image_owned_by_another_product(): void
+    {
+        $admin = $this->admin();
+        $product = $this->makeProduct();
+        $otherProduct = Product::create([
+            'name' => 'Other image product',
+            'sku' => 'OTHER-IMAGE-PRODUCT',
+            'slug' => 'other-image-product',
+            'price' => 100000,
+            'status' => 'active',
+        ]);
+        $foreignImage = ProductImage::create([
+            'product_id' => $otherProduct->id,
+            'url' => 'products/other/red.jpg',
+        ]);
+        $color = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'foreign-image-color',
+            'type' => 'color',
+        ]);
+        $red = $color->values()->create(['value' => 'Red', 'slug' => 'foreign-image-red']);
+
+        $this->actingAs($admin)
+            ->put(route('admin.products.update', $product), [
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'price' => 100000,
+                'status' => 'active',
+                'existing_image_attribute_value_ids' => [$foreignImage->id => $red->id],
+            ])
+            ->assertSessionHasErrors([
+                'images' => 'Ảnh được chọn không thuộc sản phẩm này.',
+            ]);
+
+        $this->assertDatabaseHas('product_images', [
+            'id' => $foreignImage->id,
+            'product_id' => $otherProduct->id,
+            'variant_id' => null,
+            'attribute_value_id' => null,
+        ]);
+    }
+
     public function test_admin_can_create_variant_with_external_image_url(): void
     {
         $admin = $this->admin();
@@ -963,7 +1434,7 @@ class ProductControllerTest extends TestCase
         $this->assertSame('https://example.com/blue.jpg', $variant->fresh()->image_url);
     }
 
-    public function test_variant_image_fields_are_available_on_create_and_edit_forms(): void
+    public function test_variant_image_fields_are_not_displayed_on_the_product_edit_form(): void
     {
         $admin = $this->admin();
         $product = $this->makeProduct();
@@ -982,10 +1453,11 @@ class ProductControllerTest extends TestCase
             ->get(route('admin.products.edit', $product))
             ->assertOk()
             ->assertSee('enctype="multipart/form-data"', false)
-            ->assertSee('name="image_file"', false)
-            ->assertSee('name="image_url"', false)
-            ->assertSee('https://example.com/blue.jpg')
-            ->assertSee(route('admin.products.variants.update', [$product, $variant]));
+            ->assertSee('name="images[]"', false)
+            ->assertDontSee('Ảnh theo biến thể')
+            ->assertDontSee('Tải ảnh riêng cho từng biến thể')
+            ->assertDontSee('name="image_file"', false)
+            ->assertDontSee(route('admin.products.variants.update', [$product, $variant]));
     }
 
     public function test_variant_image_upload_rejects_non_image_files(): void
@@ -1122,6 +1594,15 @@ class ProductControllerTest extends TestCase
         Storage::disk('public')->put($image->getRawOriginal('url'), 'image');
 
         $this->actingAs($admin)
+            ->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertSee('Ảnh hiện có')
+            ->assertSee('Xóa ảnh')
+            ->assertSee('name="remove_images[]"', false)
+            ->assertSee('x-bind:disabled="!markedForRemoval"', false)
+            ->assertDontSee('type="checkbox" name="remove_images[]"', false);
+
+        $this->actingAs($admin)
             ->put(route('admin.products.update', $product), [
                 'name' => $product->name,
                 'sku' => $product->sku,
@@ -1173,5 +1654,13 @@ class ProductControllerTest extends TestCase
             'price' => 100000,
             'status' => 'active',
         ]);
+    }
+
+    private function fakeJpegImage(string $name): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent(
+            $name,
+            base64_decode(self::MINIMAL_JPEG_BASE64),
+        );
     }
 }

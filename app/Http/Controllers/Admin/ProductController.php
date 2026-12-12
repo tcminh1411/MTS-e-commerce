@@ -58,7 +58,7 @@ class ProductController extends Controller
     public function create(): View
     {
         return view('admin.products.create', [
-            'product' => new Product(['status' => 'draft', 'price' => 0, 'product_type' => 'simple']),
+            'product' => new Product(['status' => 'active', 'price' => 0, 'product_type' => 'simple']),
             'categories' => Category::orderBy('name')->get(),
             'brands' => Brand::orderBy('name')->get(),
             'attributes' => Attribute::with('values')->orderBy('sort_order')->orderBy('name')->get(),
@@ -92,7 +92,10 @@ class ProductController extends Controller
                 ]);
             }
 
-            $this->handleImages($product, $request);
+            $newImageAttributeValueIds = $this->syncImageColorMappings($product, $request);
+            $this->validatePrimaryImageSelection($product, $request);
+            $newImageIds = $this->handleImages($product, $request, $newImageAttributeValueIds);
+            $this->syncPrimaryImage($product, $request, $newImageIds);
 
             return $product;
         });
@@ -188,6 +191,9 @@ class ProductController extends Controller
                 ]);
             }
 
+            $newImageAttributeValueIds = $this->syncImageColorMappings($product, $request);
+            $this->validatePrimaryImageSelection($product, $request);
+
             if ($ids = $request->input('remove_images', [])) {
                 $images = ProductImage::where('product_id', $product->id)
                     ->whereIn('id', $ids)
@@ -199,7 +205,8 @@ class ProductController extends Controller
                 }
             }
 
-            $this->handleImages($product, $request);
+            $newImageIds = $this->handleImages($product, $request, $newImageAttributeValueIds);
+            $this->syncPrimaryImage($product, $request, $newImageIds);
         });
 
         return redirect()->route('admin.products.index')
@@ -225,6 +232,9 @@ class ProductController extends Controller
         $data = $request->validated();
         unset(
             $data['images'],
+            $data['new_image_attribute_value_ids'],
+            $data['existing_image_attribute_value_ids'],
+            $data['primary_image'],
             $data['remove_images'],
             $data['delete_variant_ids'],
             $data['attribute_ids'],
@@ -374,24 +384,211 @@ class ProductController extends Controller
         }
     }
 
-    private function handleImages(Product $product, ProductRequest $request): void
+    private function syncImageColorMappings(Product $product, ProductRequest $request): array
     {
-        if (! $request->hasFile('images')) {
+        $submittedMappings = (array) $request->input('existing_image_attribute_value_ids', []);
+        $existingImages = $product->images()->get();
+        $existingImageIds = $existingImages->modelKeys();
+        $submittedImageIds = array_map('intval', array_keys($submittedMappings));
+
+        if (array_diff($submittedImageIds, $existingImageIds) !== []) {
+            throw ValidationException::withMessages([
+                'images' => 'Ảnh được chọn không thuộc sản phẩm này.',
+            ]);
+        }
+
+        $removedImageIds = array_map('intval', (array) $request->input('remove_images', []));
+        $validColorValueIds = DB::table('variant_attribute_values')
+            ->join('attribute_values', 'attribute_values.id', '=', 'variant_attribute_values.attribute_value_id')
+            ->join('attributes', 'attributes.id', '=', 'attribute_values.attribute_id')
+            ->join('product_variants', 'product_variants.id', '=', 'variant_attribute_values.variant_id')
+            ->join('product_attributes', function ($join) {
+                $join->on('product_attributes.product_id', '=', 'product_variants.product_id')
+                    ->on('product_attributes.attribute_id', '=', 'attributes.id')
+                    ->where('product_attributes.is_variation', true);
+            })
+            ->where('product_variants.product_id', $product->id)
+            ->whereNull('product_variants.deleted_at')
+            ->where('attributes.type', 'color')
+            ->distinct()
+            ->pluck('attribute_values.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $resolvedExistingMappings = [];
+        $usedColorValueIds = [];
+        foreach ($existingImages as $image) {
+            if (in_array($image->id, $removedImageIds, true)) {
+                continue;
+            }
+
+            $value = array_key_exists($image->id, $submittedMappings)
+                ? $submittedMappings[$image->id]
+                : $image->attribute_value_id;
+            $attributeValueId = filled($value) ? (int) $value : null;
+
+            if ($attributeValueId !== null && ! in_array($attributeValueId, $validColorValueIds, true)) {
+                if (array_key_exists($image->id, $submittedMappings)) {
+                    throw ValidationException::withMessages([
+                        "existing_image_attribute_value_ids.{$image->id}" => 'Chỉ có thể chọn màu đang dùng trong biến thể của sản phẩm.',
+                    ]);
+                }
+
+                $attributeValueId = null;
+            }
+
+            if ($attributeValueId !== null && in_array($attributeValueId, $usedColorValueIds, true)) {
+                throw ValidationException::withMessages([
+                    "existing_image_attribute_value_ids.{$image->id}" => 'Mỗi màu chỉ được liên kết với một ảnh.',
+                ]);
+            }
+
+            if ($attributeValueId !== null) {
+                $usedColorValueIds[] = $attributeValueId;
+            }
+
+            $resolvedExistingMappings[$image->id] = $attributeValueId;
+        }
+
+        $newMappings = (array) $request->input('new_image_attribute_value_ids', []);
+        $uploadedImages = (array) $request->file('images', []);
+        $newImageAttributeValueIds = [];
+
+        foreach ($newMappings as $index => $value) {
+            if (! array_key_exists($index, $uploadedImages)) {
+                throw ValidationException::withMessages([
+                    'images' => 'Chọn lại tệp ảnh trước khi gán màu.',
+                ]);
+            }
+
+            $attributeValueId = filled($value) ? (int) $value : null;
+
+            if ($attributeValueId !== null && ! in_array($attributeValueId, $validColorValueIds, true)) {
+                throw ValidationException::withMessages([
+                    "new_image_attribute_value_ids.{$index}" => 'Chỉ có thể chọn màu đang dùng trong biến thể của sản phẩm.',
+                ]);
+            }
+
+            if ($attributeValueId !== null && in_array($attributeValueId, $usedColorValueIds, true)) {
+                throw ValidationException::withMessages([
+                    "new_image_attribute_value_ids.{$index}" => 'Mỗi màu chỉ được liên kết với một ảnh.',
+                ]);
+            }
+
+            if ($attributeValueId !== null) {
+                $usedColorValueIds[] = $attributeValueId;
+            }
+
+            $newImageAttributeValueIds[$index] = $attributeValueId;
+        }
+
+        $product->images()->update([
+            'attribute_value_id' => null,
+            'variant_id' => null,
+        ]);
+
+        foreach ($resolvedExistingMappings as $imageId => $attributeValueId) {
+            if ($attributeValueId !== null) {
+                $product->images()->whereKey($imageId)->update([
+                    'attribute_value_id' => $attributeValueId,
+                ]);
+            }
+        }
+
+        return $newImageAttributeValueIds;
+    }
+
+    private function validatePrimaryImageSelection(Product $product, ProductRequest $request): void
+    {
+        $primaryImageKey = $request->input('primary_image');
+
+        if (! filled($primaryImageKey)) {
             return;
         }
 
-        $hasPrimary = $product->images()->where('is_primary', true)->exists();
+        if (preg_match('/^existing:(\d+)$/', $primaryImageKey, $matches)) {
+            $primaryImageId = (int) $matches[1];
+            $removedImageIds = array_map('intval', (array) $request->input('remove_images', []));
+
+            if (
+                in_array($primaryImageId, $removedImageIds, true)
+                || ! $product->images()->whereKey($primaryImageId)->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'primary_image' => 'Chọn một ảnh hiện có hoặc ảnh vừa tải lên làm ảnh chính.',
+                ]);
+            }
+
+            return;
+        }
+
+        if (preg_match('/^new:(\d+)$/', $primaryImageKey, $matches)) {
+            $uploadedImages = (array) $request->file('images', []);
+
+            if (array_key_exists((int) $matches[1], $uploadedImages)) {
+                return;
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'primary_image' => 'Chọn một ảnh hiện có hoặc ảnh vừa tải lên làm ảnh chính.',
+        ]);
+    }
+
+    private function handleImages(Product $product, ProductRequest $request, array $newImageAttributeValueIds): array
+    {
+        if (! $request->hasFile('images')) {
+            return [];
+        }
+
         $startSort = (int) $product->images()->max('sort_order');
+        $newImageIds = [];
 
         foreach ($request->file('images') as $i => $file) {
             $path = $file->store("products/{$product->id}", 'public');
 
-            $product->images()->create([
+            $image = $product->images()->create([
+                'variant_id' => null,
+                'attribute_value_id' => $newImageAttributeValueIds[$i] ?? null,
                 'url' => $path,
                 'alt' => $product->name,
                 'sort_order' => $startSort + $i + 1,
-                'is_primary' => ! $hasPrimary && $i === 0,
+                'is_primary' => false,
             ]);
+            $newImageIds[$i] = $image->id;
+        }
+
+        return $newImageIds;
+    }
+
+    private function syncPrimaryImage(Product $product, ProductRequest $request, array $newImageIds): void
+    {
+        $primaryImageKey = $request->input('primary_image');
+        $primaryImageId = null;
+
+        if (filled($primaryImageKey)) {
+            if (preg_match('/^existing:(\d+)$/', $primaryImageKey, $matches)) {
+                $primaryImageId = $product->images()->whereKey((int) $matches[1])->value('id');
+            } elseif (preg_match('/^new:(\d+)$/', $primaryImageKey, $matches)) {
+                $primaryImageId = $newImageIds[(int) $matches[1]] ?? null;
+            }
+
+            if ($primaryImageId === null) {
+                throw ValidationException::withMessages([
+                    'primary_image' => 'Chọn một ảnh hiện có hoặc ảnh vừa tải lên làm ảnh chính.',
+                ]);
+            }
+        } else {
+            $primaryImageId = $product->images()
+                ->where('is_primary', true)
+                ->value('id')
+                ?? $product->images()->orderBy('sort_order')->orderBy('id')->value('id');
+        }
+
+        $product->images()->update(['is_primary' => false]);
+
+        if ($primaryImageId !== null) {
+            $product->images()->whereKey($primaryImageId)->update(['is_primary' => true]);
         }
     }
 

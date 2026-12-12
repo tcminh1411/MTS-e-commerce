@@ -17,17 +17,17 @@ class DemoStockSeeder extends Seeder
 
     public function run(): void
     {
-        $warehouses = Warehouse::whereIn('code', ['HN-01', 'HCM-01', 'CT-01'])->pluck('id', 'code');
+        $warehouses = Warehouse::whereIn('code', ['TPHCM-01', 'BD-01', 'CT-01'])->pluck('id', 'code');
 
         if ($warehouses->count() !== 3) {
             throw new RuntimeException('Chạy WarehouseSeeder trước DemoStockSeeder.');
         }
 
-        // Tỷ lệ phân bổ stock cho 3 kho
+        // Tỷ lệ phân bổ tồn cho 3 kho miền Nam
         $distribution = [
-            'HN-01' => 0.6,   // Kho chính 60%
-            'HCM-01' => 0.3,   // 30%
-            'CT-01' => 0.1,   // 10%
+            'TPHCM-01' => 0.5,
+            'BD-01' => 0.3,
+            'CT-01' => 0.2,
         ];
 
         $variants = ProductVariant::all();
@@ -79,6 +79,6 @@ class DemoStockSeeder extends Seeder
             }
         });
 
-        $this->command->info("✅ DemoStockSeeder: chia stock 60/30/10 cho {$totalRows} dòng inventory (".count($variants).' variants).');
+        $this->command->info("✅ DemoStockSeeder: chia stock 50/30/20 cho {$totalRows} dòng inventory (".count($variants).' variants).');
     }
 }

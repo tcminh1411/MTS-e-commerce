@@ -13,7 +13,7 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $admin = User::firstOrCreate(
-            ['email' => 'admin@example.com'],
+            ['email' => 'admin@gmail.com'],
             [
                 'full_name' => 'Quản trị viên',
                 'phone' => '0900000001',

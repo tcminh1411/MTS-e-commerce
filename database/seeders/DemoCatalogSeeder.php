@@ -5,152 +5,217 @@ namespace Database\Seeders;
 use App\Models\Brand;
 use App\Models\Category;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
-// Mục đích: tạo danh mục và thương hiệu demo.
-// Phụ thuộc: không.
 class DemoCatalogSeeder extends Seeder
 {
     public function run(): void
     {
-        // ============ CATEGORIES ============
         $tree = [
-            [
-                'name' => 'Điện thoại', 'slug' => 'dien-thoai',
-                'image_url' => 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=400&h=400&fit=crop&q=80',
+            'Điện thoại & Máy tính bảng' => [
+                'image_url' => 'categories/jN8Vb4BOCnbBk0lLKMEh0AuUDU6EvXqqpBM3eI5V.jpg',
                 'children' => [
-                    ['name' => 'Smartphone', 'slug' => 'smartphone',
-                        'image_url' => 'https://images.unsplash.com/photo-1592286927505-1def25115558?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Điện thoại phổ thông', 'slug' => 'dien-thoai-pho-thong',
-                        'image_url' => 'https://images.unsplash.com/photo-1520923642038-b4259acecbd7?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Điện thoại Gaming', 'slug' => 'dien-thoai-gaming',
-                        'image_url' => 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400&h=400&fit=crop&q=80'],
+                    'Điện thoại di động' => ['dien-thoai', 'Điện thoại phổ thông', 'Smartphone 5G', 'Điện thoại gập', 'Điện thoại Gaming'],
+                    'Máy tính bảng' => ['tablet', 'iPad', 'Máy tính bảng Android', 'Máy đọc sách'],
                 ],
             ],
-            [
-                'name' => 'Laptop', 'slug' => 'laptop',
-                'image_url' => 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400&h=400&fit=crop&q=80',
+            'Laptop & Máy tính' => [
                 'children' => [
-                    ['name' => 'Laptop Gaming', 'slug' => 'laptop-gaming',
-                        'image_url' => 'https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Laptop Văn phòng', 'slug' => 'laptop-van-phong',
-                        'image_url' => 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'MacBook', 'slug' => 'macbook',
-                        'image_url' => 'https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?w=400&h=400&fit=crop&q=80'],
+                    'Laptop theo nhu cầu' => ['laptop', 'Laptop Văn phòng', 'Laptop Gaming', 'Laptop Đồ họa - Kỹ thuật', 'Laptop Mỏng nhẹ', 'MacBook'],
+                    'PC - Máy tính bộ' => ['pc-may-tinh-bo', 'PC Gaming', 'PC Văn phòng', 'PC Đồ họa', 'Mini PC', 'Máy tính đồng bộ'],
+                    'Màn hình máy tính' => ['man-hinh-may-tinh', 'Màn hình Gaming', 'Màn hình Đồ họa', 'Màn hình Văn phòng', 'Màn hình Cong', 'Màn hình Di động'],
                 ],
             ],
-            [
-                'name' => 'Tablet', 'slug' => 'tablet',
-                'image_url' => 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&h=400&fit=crop&q=80',
+            'Linh kiện máy tính' => [
                 'children' => [
-                    ['name' => 'iPad', 'slug' => 'ipad',
-                        'image_url' => 'https://images.unsplash.com/photo-1561154464-82e9adf32764?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Android Tablet', 'slug' => 'android-tablet',
-                        'image_url' => 'https://images.unsplash.com/photo-1585790050230-5dd28404ccb9?w=400&h=400&fit=crop&q=80'],
+                    'Linh kiện cốt lõi' => ['linh-kien-cot-loi', 'CPU', 'Mainboard', 'RAM', 'VGA'],
+                    'Lưu trữ & Nguồn' => ['luu-tru-n-guon', 'Ổ cứng SSD', 'Ổ cứng HDD', 'PSU'],
+                    'Tản nhiệt & Vỏ máy' => ['tan-nhiet-vo-may', 'Case', 'Tản nhiệt khí', 'Tản nhiệt nước AIO', 'Quạt tản nhiệt'],
                 ],
             ],
-            [
-                'name' => 'Phụ kiện', 'slug' => 'phu-kien',
-                'image_url' => 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=400&h=400&fit=crop&q=80',
+            'Thiết bị âm thanh' => [
                 'children' => [
-                    ['name' => 'Tai nghe', 'slug' => 'tai-nghe',
-                        'image_url' => 'https://images.unsplash.com/photo-1487215078519-e21cc028cb29?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Sạc & Cáp', 'slug' => 'sac-cap',
-                        'image_url' => 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Ốp lưng & Bao da', 'slug' => 'op-lung-bao-da',
-                        'image_url' => 'https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Chuột & Bàn phím', 'slug' => 'chuot-ban-phim',
-                        'image_url' => 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400&h=400&fit=crop&q=80'],
+                    'Tai nghe' => ['tai-nghe', 'Tai nghe True Wireless', 'Tai nghe Bluetooth chụp tai', 'Tai nghe có dây', 'Tai nghe Gaming'],
+                    'Loa' => ['loa', 'Loa Bluetooth di động', 'Loa vi tính', 'Loa Soundbar', 'Loa Karaoke xách tay'],
+                    'Micro' => ['micro', 'Micro thu âm - Podcast', 'Micro cài áo không dây'],
                 ],
             ],
-            [
-                'name' => 'Âm thanh', 'slug' => 'am-thanh',
-                'image_url' => 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop&q=80',
+            'Phụ kiện công nghệ' => [
                 'children' => [
-                    ['name' => 'Loa Bluetooth', 'slug' => 'loa-bluetooth',
-                        'image_url' => 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=400&h=400&fit=crop&q=80'],
-                    ['name' => 'Tai nghe True Wireless', 'slug' => 'tws',
-                        'image_url' => 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&h=400&fit=crop&q=80'],
+                    'Phụ kiện di động' => ['phu-kien-di-dong', 'Sạc dự phòng', 'Củ sạc - Cáp sạc', 'Ốp lưng - Bao da', 'Kính cường lực', 'Giá đỡ điện thoại'],
+                    'Phụ kiện Laptop & PC' => ['phu-kien-laptop-pc', 'Chuột máy tính', 'Bàn phím cơ', 'Lót chuột', 'Balo - Túi chống sốc', 'Giá đỡ Laptop', 'Hub USB-C'],
+                    'Thiết bị lưu trữ & Mạng' => ['thiet-bi-luu-tru-mang', 'Thẻ nhớ', 'USB', 'Ổ cứng di động', 'Router Wi-Fi', 'Bộ kích sóng Wi-Fi', 'Thiết bị mạng Mesh'],
                 ],
             ],
-            [
-                'name' => 'Đồng hồ', 'slug' => 'dong-ho',
-                'image_url' => 'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=400&h=400&fit=crop&q=80',
+            'Thiết bị đeo thông minh & Nhà thông minh' => [
                 'children' => [
-                    ['name' => 'Smartwatch', 'slug' => 'smartwatch',
-                        'image_url' => 'https://images.unsplash.com/photo-1579586337278-3befd40fd17a?w=400&h=400&fit=crop&q=80'],
+                    'Thiết bị đeo' => ['wearables', 'Smartwatch', 'Vòng đeo tay thông minh', 'Đồng hồ định vị trẻ em'],
+                    'Nhà thông minh' => ['smart-home', 'Camera an ninh', 'Robot hút bụi', 'Máy lọc không khí', 'Ổ cắm - Công tắc thông minh', 'Khóa cửa thông minh'],
+                ],
+            ],
+            'Thiết bị văn phòng & Gaming Gear' => [
+                'children' => [
+                    'Thiết bị văn phòng' => ['thiet-bi-van-phong', 'Máy in', 'Mực in', 'Máy chiếu', 'Webcam', 'Thiết bị hội nghị'],
+                    'Góc làm việc & Gaming' => ['gaming-gear', 'Ghế Gaming', 'Ghế Công thái học', 'Bàn nâng hạ', 'Controller', 'Máy chơi game Console'],
                 ],
             ],
         ];
 
-        $parentSort = 0;
-        foreach ($tree as $node) {
+        $parentOrder = 10;
+        foreach ($tree as $parentName => $parentNode) {
+            $parentSlug = Str::slug($parentName);
             $parent = Category::updateOrCreate(
-                ['slug' => $node['slug']],
+                ['slug' => $parentSlug],
                 [
-                    'name' => $node['name'],
-                    'image_url' => $node['image_url'],
-                    'sort_order' => $parentSort,
+                    'name' => $parentName,
+                    'image_url' => $parentNode['image_url'] ?? null,
+                    'sort_order' => $parentOrder,
                     'is_active' => true,
-                    'description' => 'Danh mục '.$node['name'],
+                    'description' => 'Danh mục '.$parentName,
                 ]
             );
-            $parentSort += 10;
 
-            $childSort = 0;
-            foreach ($node['children'] as $child) {
-                Category::updateOrCreate(
-                    ['slug' => $child['slug']],
+            $parentOrder += 10;
+            $childOrder = 10;
+            foreach ($parentNode['children'] as $childName => $leafNames) {
+                $childSlug = Str::slug($childName);
+                $child = Category::updateOrCreate(
+                    ['slug' => $childSlug],
                     [
                         'parent_id' => $parent->id,
-                        'name' => $child['name'],
-                        'image_url' => $child['image_url'],
-                        'sort_order' => $childSort,
+                        'name' => $childName,
+                        'sort_order' => $childOrder,
                         'is_active' => true,
-                        'description' => 'Danh mục '.$child['name'],
+                        'description' => 'Danh mục '.$childName,
                     ]
                 );
-                $childSort += 10;
+                $childOrder += 10;
+
+                $leafOrder = 10;
+                $compatibilitySlug = $leafNames[0] ?? null;
+                foreach (array_slice($leafNames, 1) as $leafName) {
+                    $leafSlug = Str::slug($leafName);
+                    if ($leafName === 'Laptop Văn phòng') {
+                        $leafSlug = 'laptop-van-phong';
+                    } elseif ($leafName === 'Laptop Gaming') {
+                        $leafSlug = 'laptop-gaming';
+                    } elseif ($leafName === 'MacBook') {
+                        $leafSlug = 'macbook';
+                    } elseif ($leafName === 'iPad') {
+                        $leafSlug = 'ipad';
+                    } elseif ($leafName === 'Máy tính bảng Android') {
+                        $leafSlug = 'android-tablet';
+                    } elseif ($leafName === 'Smartwatch') {
+                        $leafSlug = 'smartwatch';
+                    } elseif ($leafName === 'Tai nghe True Wireless') {
+                        $leafSlug = 'tws';
+                    } elseif ($leafName === 'Loa Bluetooth di động') {
+                        $leafSlug = 'loa-bluetooth';
+                    } elseif ($leafName === 'Chuột máy tính') {
+                        $leafSlug = 'chuot-ban-phim';
+                    } elseif ($leafName === 'Củ sạc - Cáp sạc') {
+                        $leafSlug = 'sac-cap';
+                    } elseif ($leafName === 'Ốp lưng - Bao da') {
+                        $leafSlug = 'op-lung-bao-da';
+                    } elseif ($leafName === 'Điện thoại phổ thông') {
+                        $leafSlug = 'dien-thoai-pho-thong';
+                    } elseif ($leafName === 'Điện thoại Gaming') {
+                        $leafSlug = 'dien-thoai-gaming';
+                    } elseif ($leafName === 'Smartphone 5G') {
+                        $leafSlug = 'smartphone';
+                    }
+
+                    Category::updateOrCreate(
+                        ['slug' => $leafSlug],
+                        [
+                            'parent_id' => $child->id,
+                            'name' => $leafName,
+                            'sort_order' => $leafOrder,
+                            'is_active' => true,
+                            'description' => 'Danh mục '.$leafName,
+                        ]
+                    );
+                    $leafOrder += 10;
+                }
+
+                if ($compatibilitySlug) {
+                    Category::updateOrCreate(
+                        ['slug' => $compatibilitySlug],
+                        [
+                            'parent_id' => $child->id,
+                            'name' => $childName,
+                            'sort_order' => 0,
+                            'is_active' => true,
+                            'description' => 'Danh mục '.$childName,
+                        ]
+                    );
+                }
             }
         }
 
-        // ============ BRANDS ============
-        $brands = [
-            ['Apple',     'apple',     'https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?w=200&h=100&fit=crop&q=80'],
-            ['Samsung',   'samsung',   'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=200&h=100&fit=crop&q=80'],
-            ['Xiaomi',    'xiaomi',    'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=200&h=100&fit=crop&q=80'],
-            ['OPPO',      'oppo',      'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=200&h=100&fit=crop&q=80'],
-            ['Dell',      'dell',      'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=200&h=100&fit=crop&q=80'],
-            ['Asus',      'asus',      'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=200&h=100&fit=crop&q=80'],
-            ['HP',        'hp',        'https://images.unsplash.com/photo-1541807084-5c52b6b3adef?w=200&h=100&fit=crop&q=80'],
-            ['Lenovo',    'lenovo',    'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=200&h=100&fit=crop&q=80'],
-            ['Logitech',  'logitech',  'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=200&h=100&fit=crop&q=80'],
-            ['Sony',      'sony',      'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=200&h=100&fit=crop&q=80'],
-            ['JBL',       'jbl',       'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=200&h=100&fit=crop&q=80'],
-            ['Anker',     'anker',     'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=200&h=100&fit=crop&q=80'],
-            ['Baseus',    'baseus',    'https://images.unsplash.com/photo-1609592806596-b43bada2f2e3?w=200&h=100&fit=crop&q=80'],
-            ['Realme',    'realme',    'https://images.unsplash.com/photo-1592286927505-1def25115558?w=200&h=100&fit=crop&q=80'],
-            ['Vivo',      'vivo',      'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=200&h=100&fit=crop&q=80'],
-            ['Acer',      'acer',      'https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=200&h=100&fit=crop&q=80'],
-            ['MSI',       'msi',       'https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=200&h=100&fit=crop&q=80'],
-            ['Razer',     'razer',     'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=200&h=100&fit=crop&q=80'],
-            ['Kingston',  'kingston',  'https://images.unsplash.com/photo-1531492746076-161ca9bcad58?w=200&h=100&fit=crop&q=80'],
-            ['SanDisk',   'sandisk',   'https://images.unsplash.com/photo-1531492746076-161ca9bcad58?w=200&h=100&fit=crop&q=80'],
+        $brandFiles = [
+            'Apple' => 'Điện thoại Apple.jpg',
+            'Samsung' => 'Điện thoại Samsung.jpg',
+            'Xiaomi' => 'Điện thoại Xiaomi.jpg',
+            'OPPO' => 'Điện thoại OPPO.jpg',
+            'Huawei' => 'Điện thoại Huawei.jpg',
+            'HONOR' => 'HONOR.jpg',
+            'Lenovo' => 'Lenovo.jpg',
+            'ASUS' => 'Asus.jpg',
+            'Dell' => 'Dell.jpg',
+            'HP' => 'HP.jpg',
+            'Acer' => 'Acer.jpg',
+            'MSI' => 'MSI.jpg',
+            'Logitech' => 'Logitech.jpg',
+            'Razer' => 'Razer_Logo,_symbol,_meaning,_history,_PNG,_brand_logos-world (1).jpg',
+            'Kingston' => 'SanDisk.jpg',
+            'SanDisk' => 'SanDisk.jpg',
+            'JBL' => 'JBL.jpg',
+            'Sony' => 'Sony.jpg',
+            'Anker' => 'Anker.jpg',
+            'Baseus' => 'Baseus.jpg',
+            'Realme' => 'Điện thoại realme.jpg',
+            'Vivo' => 'Điện thoại vivo.jpg',
+            'Havit' => 'Havit.jpg',
         ];
 
-        foreach ($brands as [$name, $slug, $logo]) {
+        foreach ($brandFiles as $name => $file) {
             Brand::updateOrCreate(
-                ['slug' => $slug],
+                ['slug' => Str::slug($name)],
                 [
                     'name' => $name,
-                    'logo_url' => $logo,
+                    'logo_url' => 'brands/'.$file,
                     'description' => 'Thương hiệu '.$name,
                     'is_active' => true,
                 ]
             );
         }
 
-        $this->command->info('✅ DemoCatalogSeeder: '
-            .Category::count().' categories, '
-            .Brand::count().' brands.');
+        Brand::updateOrCreate(
+            ['slug' => 'amazfit'],
+            [
+                'name' => 'Amazfit',
+                'logo_url' => 'products/Đồng hồ thông minh _ Smartwatch giá rẻ, Góp 0_, Có thu cũ/Đồng hồ thông minh Amazfit Active 3 Premium.jpg',
+                'description' => 'Thương hiệu Amazfit',
+                'is_active' => true,
+            ]
+        );
+
+        foreach ([
+            'Nokia',
+            'TP-Link',
+            'Acnos',
+            'Boya',
+        ] as $brandName) {
+            Brand::updateOrCreate(
+                ['slug' => Str::slug($brandName)],
+                [
+                    'name' => $brandName,
+                    'logo_url' => null,
+                    'description' => 'Thương hiệu '.$brandName,
+                    'is_active' => true,
+                ]
+            );
+        }
     }
 }

@@ -2,11 +2,11 @@
 <section>
     <header>
         <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Update Password') }}
+            Cập nhật mật khẩu
         </h2>
 
         <p class="mt-1 text-sm text-gray-600">
-            {{ __('Ensure your account is using a long, random password to stay secure.') }}
+            Hãy sử dụng mật khẩu dài và khó đoán để bảo vệ tài khoản của bạn.
         </p>
     </header>
 
@@ -21,7 +21,7 @@
         <div>
             <x-input-label
                 for="update_password_current_password"
-                :value="__('Current Password')"
+                value="Mật khẩu hiện tại"
             />
             <x-password-input
                 id="update_password_current_password"
@@ -38,7 +38,7 @@
         <div>
             <x-input-label
                 for="update_password_password"
-                :value="__('New Password')"
+                value="Mật khẩu mới"
             />
             <x-password-input
                 id="update_password_password"
@@ -55,7 +55,7 @@
         <div>
             <x-input-label
                 for="update_password_password_confirmation"
-                :value="__('Confirm Password')"
+                value="Xác nhận mật khẩu mới"
             />
             <x-password-input
                 id="update_password_password_confirmation"
@@ -70,17 +70,7 @@
         </div>
 
         <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
-
-            @if (session('status') === 'password-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => (show = false), 2000)"
-                    class="text-sm text-gray-600"
-                >{{ __('Saved.') }}</p>
-            @endif
+            <x-primary-button>Lưu thay đổi</x-primary-button>
         </div>
     </form>
 </section>

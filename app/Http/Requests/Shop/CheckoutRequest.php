@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Shop;
 
+use App\Support\Shipping\ProvinceRegistry;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,25 +28,12 @@ class CheckoutRequest extends FormRequest
             'recipient_phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s]{8,20}$/'],
             'recipient_email' => ['nullable', 'email', 'max:255'],
             'shipping_address' => ['required', 'string', 'max:500'],
+            'province' => ['required', 'string', Rule::in(ProvinceRegistry::all())],
             'shipping_rate_id' => ['required', 'integer', Rule::exists('shipping_rates', 'id')->where('is_active', true)],
             'payment_method' => ['required', Rule::in(['cod', 'vnpay'])],
             'note' => ['nullable', 'string', 'max:500'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
         ];
-    }
-
-    protected function prepareForValidation(): void
-    {
-        if ($this->filled('new_address_line')) {
-            $full = collect([
-                $this->input('new_address_line'),
-                $this->input('new_ward'),
-                $this->input('new_district'),
-                $this->input('new_province'),
-            ])->filter()->implode(', ');
-
-            $this->merge(['shipping_address' => $full]);
-        }
     }
 
     public function messages(): array
@@ -55,6 +43,8 @@ class CheckoutRequest extends FormRequest
             'recipient_phone.required' => 'Vui lòng nhập số điện thoại.',
             'recipient_phone.regex' => 'Số điện thoại không hợp lệ.',
             'shipping_address.required' => 'Vui lòng nhập địa chỉ giao hàng.',
+            'province.required' => 'Vui lòng chọn Tỉnh / Thành phố.',
+            'province.in' => 'Tỉnh / Thành phố không hợp lệ.',
             'shipping_rate_id.required' => 'Vui lòng chọn phương thức vận chuyển.',
             'shipping_rate_id.exists' => 'Phương thức vận chuyển không hợp lệ.',
             'payment_method.required' => 'Vui lòng chọn phương thức thanh toán.',

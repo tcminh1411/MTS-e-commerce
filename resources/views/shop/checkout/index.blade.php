@@ -1,3 +1,12 @@
+@php
+$freeship = $freeship ?? false;
+$bulkyPreview = $bulkyPreview ?? (function () use ($checkoutItems) {
+$tw = (int) $checkoutItems->sum(fn ($i) => $i->quantity * ($i->variant?->weight_gram ?? $i->product?->weight_gram ??
+0));
+return app(\App\Services\ShippingFeeService::class)->bulkyFee($tw);
+})();
+$selectedRate = null;
+@endphp
 {{-- Trang thanh toán đơn hàng. --}}
 @extends ('layouts.storefront')
 
@@ -53,15 +62,15 @@
                     </div>
 
                     {{-- Chọn địa chỉ đã lưu --}}
-                    @if (Auth::check() && $addresses->isNotEmpty())
+                    @if (Auth::check())
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium mb-1">Chọn địa chỉ đã lưu</label>
                         <select id="address-select" class="w-full border rounded px-3 py-2">
                             <option value="">Nhập địa chỉ mới</option>
                             @foreach ($addresses as $addr)
                             <option value="{{ $addr->id }}" data-name="{{ $addr->recipient_name }}"
-                                data-phone="{{ $addr->recipient_phone }}" data-address="{{ $addr->full_address }}"
-                                {{ $defaultAddress?->id === $addr->id ? 'selected' : '' }}>
+                                data-address="{{ $addr->full_address }}" data-province="{{ $addr->resolvedProvince() }}"
+                                {{ old('shipping_address', $defaultAddress?->full_address) === $addr->full_address ? 'selected' : '' }}>
                                 {{ $addr->label ? "[$addr->label] " : '' }}{{ $addr->recipient_name }} -
                                 {{ $addr->full_address }}{{ $addr->is_default ? ' (Mặc định)' : '' }}
                             </option>
@@ -70,43 +79,97 @@
                     </div>
                     @endif
 
-                    {{-- Form tạo nhanh địa chỉ mới ngay tại checkout --}}
+                    @php
+                    $selectedProvince = old('province', Auth::check() ? $defaultAddress?->resolvedProvince() : null);
+                    @endphp
+
+                    {{-- Thêm nhanh địa chỉ: lưu vào tài khoản rồi chọn luôn địa chỉ đó --}}
                     @if (Auth::check())
                     <div class="md:col-span-2">
                         <x-shop.button type="button" id="btn-new-address" variant="ghost" size="sm"
                             class="text-indigo-600 hover:bg-indigo-50">
-                            + Thêm địa chỉ giao hàng mới
+                            <x-icon name="plus" />
+                            Thêm địa chỉ giao hàng mới
                         </x-shop.button>
-                        <div id="new-address-form"
-                            class="hidden mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <input type="text" name="new_address_line" placeholder="Số nhà, tên đường *"
+                        <div id="new-address-form" class="hidden mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium mb-1">Tỉnh / Thành phố
+                                    <span class="text-red-500">*</span></label>
+                                <select id="province-select"
+                                    class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500">
+                                    <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                                    @foreach (\App\Support\Shipping\ProvinceRegistry::all() as $province)
+                                    <option value="{{ $province }}"
+                                        {{ $selectedProvince === $province ? 'selected' : '' }}>
+                                        {{ $province }}
+                                    </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">Quận / Huyện</label>
+                                <input type="text" id="qa-district" placeholder="Quận / Huyện"
+                                    class="w-full border rounded px-3 py-2">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">Phường / Xã</label>
+                                <input type="text" id="qa-ward" placeholder="Phường / Xã"
+                                    class="w-full border rounded px-3 py-2">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-1">Nhãn (không bắt buộc)</label>
+                                <input type="text" id="qa-label" placeholder="Nhà / Công ty"
+                                    class="w-full border rounded px-3 py-2">
+                            </div>
+                            <input type="text" id="qa-address-line" placeholder="Số nhà, tên đường *"
                                 class="border rounded px-3 py-2 md:col-span-2">
-                            <input type="text" name="new_label" placeholder="Nhãn: Nhà / Công ty"
-                                class="border rounded px-3 py-2">
-                            <input type="text" name="new_province" placeholder="Tỉnh / Thành phố"
-                                class="border rounded px-3 py-2">
-                            <input type="text" name="new_district" placeholder="Quận / Huyện"
-                                class="border rounded px-3 py-2">
-                            <input type="text" name="new_ward" placeholder="Phường / Xã"
-                                class="border rounded px-3 py-2">
-                            <label class="text-sm flex items-center gap-2 md:col-span-2"><input type="checkbox"
-                                    name="save_new_address" value="1" checked> Lưu địa chỉ này vào tài khoản</label>
+                            <p id="qa-error" class="hidden text-red-600 text-sm md:col-span-2"></p>
+                            <div class="md:col-span-2">
+                                <x-shop.button type="button" id="btn-save-new-address" size="sm">
+                                    Lưu và dùng địa chỉ này
+                                </x-shop.button>
+                            </div>
                         </div>
                     </div>
                     @endif
 
+                    <input type="hidden" name="province" id="province-input" value="{{ $selectedProvince }}">
+
                     <div class="md:col-span-2">
-                        <label class="block text-sm font-medium mb-1"><div class="md:col-span-2">
+                        @if (Auth::check())
+                        <input id="shipping-address" type="hidden" name="shipping_address"
+                            value="{{ old('shipping_address', $defaultAddress?->full_address) }}" />
+                        @else
                         <label class="block text-sm font-medium mb-1">Địa chỉ giao hàng
                             <span class="text-red-500">*</span></label>
-                        <textarea name="shipping_address" rows="3"
+                        <textarea id="shipping-address" name="shipping_address" rows="3"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
-                            required>{{ old('shipping_address', $defaultAddress?->full_address) }}</textarea>
+                            required>{{ old('shipping_address') }}</textarea>
+                        <div class="mt-3">
+                            <label class="block text-sm font-medium mb-1">Tỉnh / Thành phố
+                                <span class="text-red-500">*</span></label>
+                            <select id="province-select"
+                                class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
+                                required>
+                                <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                                @foreach (\App\Support\Shipping\ProvinceRegistry::all() as $province)
+                                <option value="{{ $province }}" {{ $selectedProvince === $province ? 'selected' : '' }}>
+                                    {{ $province }}
+                                </option>
+                                @endforeach
+                            </select>
+                            <p class="text-xs text-gray-500 mt-1">Phí vận chuyển được tính theo Tỉnh / Thành phố trong
+                                địa chỉ.</p>
+                        </div>
+                        @endif
                         @error ('shipping_address')
                         <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
                         @enderror
+                        @error ('province')
+                        <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
-
+                    <div class="md:col-span-2">
                         <label class="block text-sm font-medium mb-1">Ghi chú</label>
                         <textarea name="note" rows="2"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500">{{ old('note') }}</textarea>
@@ -121,33 +184,25 @@
                 @if ($zones->isEmpty())
                 <p class="text-red-600">Chưa có zone vận chuyển nào active. Vui lòng liên hệ admin.</p>
                 @else
-                <div class="mb-4">
-                    <label class="block text-sm font-medium mb-1">Khu vực</label>
-                    <select id="zone-select" class="w-full border rounded px-3 py-2">
-                        @foreach ($zones as $zone)
-                        <option value="{{ $zone->id }}">
-                            {{ $zone->name }} - {{ implode(', ', $zone->provinces ?? []) }}
-                        </option>
-                        @endforeach
-                    </select>
-                </div>
+                <p id="zone-message" class="text-sm text-gray-600 mb-3"></p>
 
                 <div class="space-y-2" id="rate-list">
                     @foreach ($zones as $zone)
-                    @foreach ($zone->rates as $rate)
-                    <label class="block border rounded-xl p-3 cursor-pointer rate-item hover:bg-gray-50"
-                        data-zone="{{ $zone->id }}" data-fee="{{ $rate->fee }}">
-                        <input type="radio" name="shipping_rate_id" value="{{ $rate->id }}" class="mr-2"
-                            {{ old('shipping_rate_id') == $rate->id ? 'checked' : '' }} />
-                        <span class="font-medium">{{ $rate->name }}</span>
-                        <span class="text-gray-600 ml-2">
-                            - <x-shop.price class="font-normal">{{ number_format($rate->fee, 0, ',', '.') }} ₫</x-shop.price>
-                            @if ($rate->estimated_days_min)
-                            (dự kiến {{ $rate->estimated_days_min }}-{{ $rate->estimated_days_max }} ngày)
-                            @endif
-                        </span>
-                    </label>
-                    @endforeach
+                    <div class="zone-group hidden space-y-2" data-zone="{{ $zone->id }}"
+                        data-zone-name="{{ $zone->name }}">
+                        @foreach ($zone->rates as $rate)
+                        <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
+                            <input type="radio" name="shipping_rate_id" value="{{ $rate->id }}"
+                                data-fee="{{ $rate->fee }}" data-bulky="{{ $bulkyPreview }}" />
+                            <span class="font-medium" style="margin-left:14px;">{{ $rate->name }}</span>
+                            <span class="ml-auto" style="margin-left:auto;">
+                                <span
+                                    class="rate-price font-medium">{{ number_format($rate->fee, 0, ',', '.') }}đ</span>
+                                <span class="rate-freeship hidden font-medium text-green-600">Miễn phí</span>
+                            </span>
+                        </label>
+                        @endforeach
+                    </div>
                     @endforeach
                 </div>
                 @error ('shipping_rate_id')
@@ -166,7 +221,7 @@
                     <span class="font-medium">Thanh toán khi nhận hàng (COD)</span>
                 </label>
 
-                <label class="block border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
+                <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
                     <input type="radio" name="payment_method" value="vnpay" class="mr-2"
                         {{ old('payment_method', 'cod') === 'vnpay' ? 'checked' : '' }} />
                     <span class="font-medium">VNPay</span>
@@ -179,77 +234,100 @@
         </div>
 
         {{-- Cột phải: tóm tắt đơn hàng --}}
-        <div class="lg:col-span-1"><div id="order-box" class="transition-transform duration-300 ease-out will-change-transform">
-            <div class="rounded-xl bg-white p-4 shadow sm:p-6">
-                <x-shop.section-title title="Đơn hàng" class="mb-4" />
+        <div class="lg:col-span-1">
+            <div id="order-box" class="transition-transform duration-300 ease-out will-change-transform">
+                <div class="rounded-xl bg-white p-4 shadow sm:p-6">
+                    <x-shop.section-title title="Đơn hàng" class="mb-4" />
 
-                <div class="space-y-3 mb-4 max-h-64 overflow-y-auto">
-                    @foreach ($checkoutItems as $item)
-                    <div class="flex justify-between text-sm">
-                        <div class="flex-1 pr-2">
-                            <div class="font-medium">
-                                {{ $item->product?->name ?? '(đã xoá)' }}
+                    <div class="space-y-3 mb-4 max-h-64 overflow-y-auto">
+                        @foreach ($checkoutItems as $item)
+                        <div class="flex justify-between text-sm">
+                            <div class="flex-1 pr-2">
+                                <div class="font-medium">
+                                    {{ $item->product?->name ?? '(đã xoá)' }}
+                                </div>
+                                @if ($item->variant)
+                                <div class="text-gray-500">
+                                    {{ $item->variant->getAttribute('name') }}
+                                </div>
+                                @endif
+                                <div class="text-gray-500">
+                                    SL: {{ $item->quantity }}
+                                </div>
                             </div>
-                            @if ($item->variant)
-                            <div class="text-gray-500">
-                                {{ $item->variant->getAttribute('name') }}
-                            </div>
-                            @endif
-                            <div class="text-gray-500">
-                                SL: {{ $item->quantity }}
+                            <div class="font-medium whitespace-nowrap">
+                                <x-shop.price>{{ number_format($item->unit_price * $item->quantity, 0, ',', '.') }} ₫
+                                </x-shop.price>
                             </div>
                         </div>
-                        <div class="font-medium whitespace-nowrap">
-                            <x-shop.price>{{ number_format($item->unit_price * $item->quantity, 0, ',', '.') }} ₫</x-shop.price>
+                        @endforeach
+                    </div>
+
+                    <hr class="my-3" />
+
+                    {{-- Ô nhập mã giảm giá --}}
+                    <div class="mb-4">
+                        <label for="coupon_code" class="block text-sm font-medium mb-1">Mã giảm giá (nếu có)</label>
+                        @auth
+                        <div class="flex gap-2">
+                            <input type="text" name="coupon_code" id="coupon_code" value="{{ old('coupon_code') }}"
+                                placeholder="VD: SALE10" maxlength="50" autocomplete="off"
+                                class="min-w-0 flex-1 border rounded px-3 py-2 uppercase focus:outline-none focus:ring focus:border-indigo-500" />
+                            <x-shop.button type="button" id="check-coupon-button" variant="secondary" size="md">
+                                Kiểm tra
+                            </x-shop.button>
+                        </div>
+                        @else
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                            Vui lòng <a class="font-medium underline" href="{{ route('login') }}">đăng nhập</a>
+                            để sử dụng mã giảm giá.
+                            <input type="hidden" name="coupon_code" value="">
+                        </div>
+                        @endauth
+                        @error ('coupon_code')
+                        <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
+                        @enderror
+                        <p id="coupon-result" class="text-xs text-gray-500 mt-1" aria-live="polite">
+                            Mã sẽ được áp dụng lại khi bạn bấm "Đặt hàng".
+                        </p>
+                    </div>
+
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span>Tạm tính</span>
+                            <x-shop.price id="subtotal-display" class="font-normal">
+                                {{ number_format($subtotal, 0, ',', '.') }} ₫</x-shop.price>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Phí vận chuyển</span>
+                            <span id="shipping-display" class="font-normal text-gray-500">Chọn phương thức</span>
+                        </div>
+                        <div id="discount-row" class="hidden flex justify-between text-red-600">
+                            <span>Giảm giá</span>
+                            <x-shop.price id="discount-display" tone="sale" class="font-normal">0 ₫</x-shop.price>
+                        </div>
+                        <hr />
+                        <div class="flex justify-between text-lg font-bold">
+                            <span>Tổng cộng</span>
+                            <x-shop.price id="total-display" tone="brand" class="text-lg font-bold">
+                                {{ number_format($subtotal, 0, ',', '.') }} ₫
+                            </x-shop.price>
                         </div>
                     </div>
-                    @endforeach
+
+                    <x-shop.button type="submit" size="lg" class="mt-6 w-full">
+                        Đặt hàng
+                    </x-shop.button>
+
+                    <x-shop.button
+                        href="{{ $isBuyNow ? route('products.show', $checkoutItems->first()->product->slug) : route('cart.index') }}"
+                        variant="ghost" size="sm" class="mt-3 w-full">
+                        <x-icons.arrow direction="left" />
+                        <span>{{ $isBuyNow ? 'Quay lại sản phẩm' : 'Quay lại giỏ hàng' }}</span>
+                    </x-shop.button>
                 </div>
-
-                <hr class="my-3" />
-
-                {{-- Ô nhập mã giảm giá --}}
-                <div class="mb-4">
-                    <label for="coupon_code" class="block text-sm font-medium mb-1">Mã giảm giá (nếu có)</label>
-                    <input type="text" name="coupon_code" id="coupon_code" value="{{ old('coupon_code') }}"
-                        placeholder="VD: SALE10" maxlength="50" autocomplete="off"
-                        class="w-full border rounded px-3 py-2 uppercase focus:outline-none focus:ring focus:border-indigo-500" />
-                    @error ('coupon_code')
-                    <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
-                    @enderror
-                    <p class="text-xs text-gray-500 mt-1">Mã sẽ được áp dụng khi bạn bấm "Đặt hàng".</p>
-                </div>
-
-                <div class="space-y-2 text-sm">
-                    <div class="flex justify-between">
-                        <span>Tạm tính</span>
-                        <x-shop.price id="subtotal-display" class="font-normal">{{ number_format($subtotal, 0, ',', '.') }} ₫</x-shop.price>
-                    </div>
-                    <div class="flex justify-between">
-                        <span>Phí vận chuyển</span>
-                        <x-shop.price id="shipping-display" class="font-normal">0 ₫</x-shop.price>
-                    </div>
-                    <hr />
-                    <div class="flex justify-between text-lg font-bold">
-                        <span>Tổng cộng</span>
-                        <x-shop.price id="total-display" tone="brand" class="text-lg font-bold">
-                            {{ number_format($subtotal, 0, ',', '.') }} ₫
-                        </x-shop.price>
-                    </div>
-                </div>
-
-                <x-shop.button type="submit" size="lg" class="mt-6 w-full">
-                    Đặt hàng
-                </x-shop.button>
-
-                <x-shop.button
-                    href="{{ $isBuyNow ? route('products.show', $checkoutItems->first()->product->slug) : route('cart.index') }}"
-                    variant="ghost" size="sm" class="mt-3 w-full">
-                    <x-icons.arrow direction="left" />
-                    <span>{{ $isBuyNow ? 'Quay lại sản phẩm' : 'Quay lại giỏ hàng' }}</span>
-                </x-shop.button>
             </div>
-        </div></div>
+        </div>
     </form>
 </div>
 
@@ -257,44 +335,159 @@
     (function() {
         const form = document.querySelector('form[data-subtotal]');
         const subtotal = form ? parseInt(form.dataset.subtotal, 10) : 0;
-        const zoneSelect = document.getElementById('zone-select');
-        const rateItems = document.querySelectorAll('.rate-item');
+        const provinceSelect = document.getElementById('province-select');
+        const provinceInput = document.getElementById('province-input');
+        const zoneIdByProvince = @json($zoneIdByProvince);
+        const zoneGroups = document.querySelectorAll('.zone-group');
+        const zoneMessage = document.getElementById('zone-message');
         const shipDisplay = document.getElementById('shipping-display');
         const totalDisplay = document.getElementById('total-display');
+        const couponInput = document.getElementById('coupon_code');
+        const couponButton = document.getElementById('check-coupon-button');
+        const couponResult = document.getElementById('coupon-result');
+        const discountRow = document.getElementById('discount-row');
+        const discountDisplay = document.getElementById('discount-display');
+        let couponDiscount = 0;
 
         function formatVnd(n) {
             return n.toLocaleString('vi-VN') + ' ₫';
         }
 
+        // Khu vực suy ra từ tỉnh/thành đã chọn; null nếu tỉnh chưa chọn hoặc chưa có khu vực phục vụ
         function currentZoneId() {
-            return zoneSelect ? String(zoneSelect.value) : null;
+            const province = provinceInput.value;
+            return province && zoneIdByProvince[province] !== undefined ?
+                String(zoneIdByProvince[province]) :
+                null;
+        }
+
+        function isFreeship() {
+            if (subtotal >= 5000000) return true;
+            return subtotal >= 2000000 && provinceInput.value === 'Cần Thơ';
         }
 
         function updateRatesVisibility() {
             const zid = currentZoneId();
-            rateItems.forEach((item) => {
-                const match = item.dataset.zone === zid;
-                item.style.display = match ? '' : 'none';
-                if (!match) {
-                    const radio = item.querySelector('input[type=radio]');
-                    if (radio && radio.checked) radio.checked = false;
-                }
+            zoneGroups.forEach((group) => {
+                const match = group.dataset.zone === zid;
+                group.classList.toggle('hidden', !match);
+                group.querySelectorAll('input[type=radio]').forEach((radio) => {
+                    radio.disabled = !match;
+                    if (!match) radio.checked = false;
+                });
             });
+
+            if (zid !== null) {
+                const zoneGroup = document.querySelector(`.zone-group[data-zone="${zid}"]`);
+                if (zoneGroup && !zoneGroup.querySelector('input[type=radio]:checked')) {
+                    const first = zoneGroup.querySelector('input[type=radio]:not(:disabled)');
+                    if (first) first.checked = true;
+                }
+            }
+
+            const free = isFreeship();
+            document.querySelectorAll('.zone-group .rate-price').forEach(el => el.classList.toggle('hidden', free));
+            document.querySelectorAll('.zone-group .rate-freeship').forEach(el => el.classList.toggle('hidden', !free));
+
+            if (!zoneMessage) return;
+            if (!provinceInput.value) {
+                zoneMessage.textContent = 'Vui lòng chọn Tỉnh / Thành phố để xem phí vận chuyển.';
+            } else if (zid === null) {
+                zoneMessage.textContent = 'Chưa hỗ trợ giao hàng đến Tỉnh / Thành phố này.';
+            } else {
+                const zoneGroup = document.querySelector(`.zone-group[data-zone="${zid}"]`);
+                zoneMessage.textContent = 'Khu vực giao hàng: ' + zoneGroup.dataset.zoneName;
+            }
         }
 
         function updateTotals() {
-            const checked = document.querySelector(
-                'input[name=shipping_rate_id]:checked',
-            );
-            const fee = checked ?
-                parseInt(checked.closest('.rate-item').dataset.fee, 10) :
-                0;
-            shipDisplay.textContent = formatVnd(fee);
-            totalDisplay.textContent = formatVnd(subtotal + fee);
+            const checked = document.querySelector('input[name=shipping_rate_id]:checked');
+            let fee = 0;
+            const free = isFreeship();
+
+            if (free) {
+                shipDisplay.textContent = 'Miễn phí vận chuyển';
+                shipDisplay.className = 'font-normal text-green-600 font-medium';
+            } else if (checked) {
+                fee = parseInt(checked.dataset.fee, 10) + parseInt(checked.dataset.bulky || '0', 10);
+                shipDisplay.textContent = formatVnd(fee);
+                shipDisplay.className = 'font-normal';
+            } else {
+                shipDisplay.textContent = 'Chọn phương thức';
+                shipDisplay.className = 'font-normal text-gray-500';
+            }
+
+            totalDisplay.textContent = formatVnd(Math.max(0, subtotal - couponDiscount + fee));
+            discountRow?.classList.toggle('hidden', couponDiscount <= 0);
+            if (discountDisplay) {
+                discountDisplay.textContent = formatVnd(-couponDiscount);
+            }
         }
 
-        if (zoneSelect) {
-            zoneSelect.addEventListener('change', () => {
+        couponInput?.addEventListener('input', () => {
+            couponDiscount = 0;
+            couponResult.textContent = 'Mã chưa được kiểm tra.';
+            couponResult.className = 'text-xs text-gray-500 mt-1';
+            updateTotals();
+        });
+
+        couponButton?.addEventListener('click', async () => {
+            const code = couponInput?.value.trim();
+            if (!code) {
+                couponDiscount = 0;
+                couponResult.textContent = 'Vui lòng nhập mã giảm giá.';
+                couponResult.className = 'text-xs text-red-600 mt-1';
+                window.notify.warning(couponResult.textContent);
+                updateTotals();
+                couponInput?.focus();
+                return;
+            }
+
+            couponButton.disabled = true;
+            couponButton.textContent = 'Đang kiểm tra...';
+            couponResult.textContent = 'Đang kiểm tra mã...';
+            couponResult.className = 'text-xs text-gray-500 mt-1';
+
+            try {
+                const response = await fetch(@json(route('checkout.check-coupon')), {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': @json(csrf_token()),
+                    },
+                    body: JSON.stringify({
+                        coupon_code: code
+                    }),
+                });
+                const payload = await response.json();
+
+                couponDiscount = payload.ok ? parseInt(payload.discount, 10) || 0 : 0;
+                couponResult.textContent = payload.message;
+                couponResult.className = payload.ok ?
+                    'text-xs text-green-600 mt-1' :
+                    'text-xs text-red-600 mt-1';
+                if (payload.ok) {
+                    window.notify.success(payload.message);
+                } else {
+                    window.notify.error(payload.message);
+                }
+                updateTotals();
+            } catch (error) {
+                couponDiscount = 0;
+                couponResult.textContent = 'Không thể kiểm tra mã lúc này. Vui lòng thử lại.';
+                couponResult.className = 'text-xs text-red-600 mt-1';
+                window.notify.error(couponResult.textContent);
+                updateTotals();
+            } finally {
+                couponButton.disabled = false;
+                couponButton.textContent = 'Kiểm tra';
+            }
+        });
+
+        if (provinceSelect) {
+            provinceSelect.addEventListener('change', () => {
+                provinceInput.value = provinceSelect.value;
                 updateRatesVisibility();
                 updateTotals();
             });
@@ -309,50 +502,165 @@
         // Init
         updateRatesVisibility();
         updateTotals();
-        // --- Địa chỉ: tự điền từ địa chỉ đã lưu / tạo nhanh ---
+        // --- Địa chỉ: chọn địa chỉ đã lưu hoặc thêm nhanh ---
         const addrSelect = document.getElementById('address-select');
         const nameInput = document.querySelector('input[name="recipient_name"]');
-        const phoneInput = document.querySelector('input[name="recipient_phone"]');
-        const addrInput = document.querySelector('textarea[name="shipping_address"]');
+        const addrInput = document.getElementById('shipping-address');
         const btnNew = document.getElementById('btn-new-address');
         const newForm = document.getElementById('new-address-form');
+        const btnSaveNew = document.getElementById('btn-save-new-address');
+        const qaError = document.getElementById('qa-error');
 
-        function fillFromSelected() {
-            if (!addrSelect) return;
-            const opt = addrSelect.options[addrSelect.selectedIndex];
-            if (!opt || !opt.value) return; // Nhập mới: giữ nguyên, không xóa
+        function showNewAddressForm(show) {
+            if (newForm) newForm.classList.toggle('hidden', !show);
+        }
+
+        // Địa chỉ đã lưu: điền tên, địa chỉ, tỉnh từ dữ liệu, ẩn form thêm nhanh
+        function applySelectedAddress() {
+            const opt = addrSelect?.options[addrSelect.selectedIndex];
+            if (!opt || !opt.value) {
+                if (addrInput) addrInput.value = '';
+                if (provinceSelect) provinceInput.value = provinceSelect.value;
+                showNewAddressForm(true);
+                return;
+            }
             if (nameInput) nameInput.value = opt.dataset.name || '';
-            if (phoneInput) phoneInput.value = opt.dataset.phone || '';
             if (addrInput) addrInput.value = opt.dataset.address || '';
+            provinceInput.value = opt.dataset.province || '';
+            showNewAddressForm(false);
         }
-        if (addrSelect) {
-            addrSelect.addEventListener('change', fillFromSelected);
-            fillFromSelected(); // Tự điền địa chỉ mặc định khi load trang
-        }
-        if (btnNew && newForm) {
-            btnNew.addEventListener('click', () => {
-                newForm.classList.toggle('hidden');
-                if (addrSelect) addrSelect.value = ''; // Chuyển sang nhập mới
+
+        function showQuickAddError(message) {
+            window.notify.warning({
+                title: 'Chưa lưu được địa chỉ',
+                message
             });
         }
+
+        function clearQuickAddForm() {
+            ['qa-address-line', 'qa-label', 'qa-district', 'qa-ward'].forEach((id) => {
+                document.getElementById(id).value = '';
+            });
+            qaError.classList.add('hidden');
+        }
+
+        if (addrSelect) {
+            addrSelect.addEventListener('change', () => {
+                applySelectedAddress();
+                updateRatesVisibility();
+                updateTotals();
+            });
+            applySelectedAddress(); // Tự điền địa chỉ mặc định khi load trang
+            updateRatesVisibility();
+            updateTotals();
+        }
+
+        if (btnNew) {
+            btnNew.addEventListener('click', () => {
+                if (addrSelect) addrSelect.value = '';
+                applySelectedAddress();
+                updateRatesVisibility();
+                updateTotals();
+            });
+        }
+
+        if (btnSaveNew) {
+            btnSaveNew.addEventListener('click', async () => {
+                const recipientName = nameInput?.value.trim() ?? '';
+                const addressLine = document.getElementById('qa-address-line').value.trim();
+                const province = provinceSelect.value;
+
+                if (!recipientName) {
+                    showQuickAddError('Vui lòng nhập họ tên người nhận ở phía trên.');
+                    nameInput?.focus();
+                    return;
+                }
+                if (!addressLine) {
+                    showQuickAddError('Vui lòng nhập số nhà, tên đường.');
+                    return;
+                }
+                if (!province) {
+                    showQuickAddError('Vui lòng chọn Tỉnh / Thành phố.');
+                    return;
+                }
+
+                const body = new FormData();
+                body.append('recipient_name', recipientName);
+                body.append('address_line', addressLine);
+                body.append('label', document.getElementById('qa-label').value.trim());
+                body.append('district', document.getElementById('qa-district').value.trim());
+                body.append('ward', document.getElementById('qa-ward').value.trim());
+                body.append('province', province);
+
+                btnSaveNew.disabled = true;
+                qaError.classList.add('hidden');
+                try {
+                    const response = await fetch(@json(route('addresses.store')), {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': @json(csrf_token()),
+                        },
+                        body,
+                    });
+                    const payload = await response.json();
+
+                    if (!response.ok) {
+                        const messages = Object.values(payload.errors ?? {}).flat();
+                        showQuickAddError(messages.join(' ') || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
+                        return;
+                    }
+
+                    const address = payload.address;
+                    const option = document.createElement('option');
+                    option.value = address.id;
+                    option.dataset.name = address.recipient_name;
+                    option.dataset.address = address.full_address;
+                    option.dataset.province = address.province;
+                    option.textContent = (address.label ? `[${address.label}] ` : '') +
+                        `${address.recipient_name} - ${address.full_address}`;
+                    addrSelect.appendChild(option);
+                    addrSelect.value = String(address.id);
+
+                    clearQuickAddForm();
+                    applySelectedAddress();
+                    updateRatesVisibility();
+                    updateTotals();
+                    window.notify.success('Đã lưu địa chỉ mới.');
+                } catch (error) {
+                    showQuickAddError('Không thể lưu địa chỉ lúc này. Vui lòng thử lại.');
+                } finally {
+                    btnSaveNew.disabled = false;
+                }
+            });
+        }
+
         // --- Don hang truot muot theo man hinh, tranh menu ---
         const orderBox = document.getElementById('order-box');
         const orderCol = orderBox ? orderBox.parentElement : null;
-        let targetY = 0, currentY = 0;
+        let targetY = 0,
+            currentY = 0;
+
         function onScrollSmooth() {
-            if (!orderBox || !orderCol || window.innerWidth < 1024) { targetY = 0; return; }
+            if (!orderBox || !orderCol || window.innerWidth < 1024) {
+                targetY = 0;
+                return;
+            }
             const colTop = orderCol.getBoundingClientRect().top + window.scrollY;
             const menuH = 112; // = top-28, tranh menu
             const maxY = orderCol.parentElement.offsetHeight - orderBox.offsetHeight;
             targetY = Math.max(0, Math.min(window.scrollY + menuH - colTop, maxY));
         }
+
         function animateSmooth() {
             currentY += (targetY - currentY) * 0.12;
             if (Math.abs(targetY - currentY) < 0.5) currentY = targetY;
             if (orderBox) orderBox.style.transform = 'translateY(' + currentY + 'px)';
             requestAnimationFrame(animateSmooth);
         }
-        window.addEventListener('scroll', onScrollSmooth, { passive: true });
+        window.addEventListener('scroll', onScrollSmooth, {
+            passive: true
+        });
         window.addEventListener('resize', onScrollSmooth);
         onScrollSmooth();
         animateSmooth();

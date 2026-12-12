@@ -5,67 +5,24 @@ namespace Database\Seeders;
 use App\Models\Banner;
 use Illuminate\Database\Seeder;
 
-// Mục đích: tạo banner minh họa ở các vị trí storefront.
-// Phụ thuộc: không.
 class DemoBannerSeeder extends Seeder
 {
     public function run(): void
     {
-        $data = [
-            [
-                'title' => 'Khuyến mãi iPhone 15 Pro Max - Giảm đến 3 triệu',
-                'image' => 'https://images.unsplash.com/photo-1592286927505-1def25115558?w=1200&h=400&fit=crop&q=80',
-                'link' => '/products?q=iPhone',
-                'position' => 'home_top',
-                'sort_order' => 1,
-                'is_active' => true,
-            ],
-            [
-                'title' => 'MacBook Pro 14 M3 - Trả góp 0%',
-                'image' => 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=1200&h=400&fit=crop&q=80',
-                'link' => '/products?q=MacBook',
-                'position' => 'home_top',
-                'sort_order' => 2,
-                'is_active' => true,
-            ],
-            [
-                'title' => 'Phụ kiện chính hãng - Giảm 20%',
-                'image' => 'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=1200&h=300&fit=crop&q=80',
-                'link' => '/products',
-                'position' => 'home_middle',
-                'sort_order' => 1,
-                'is_active' => true,
-            ],
-            [
-                'title' => 'Laptop gaming - Freeship toàn quốc',
-                'image' => 'https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=1200&h=300&fit=crop&q=80',
-                'link' => '/products?category=laptop',
-                'position' => 'home_middle',
-                'sort_order' => 2,
-                'is_active' => true,
-            ],
-            [
-                'title' => 'Banner ẩn (draft)',
-                'image' => 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=1200&h=300&fit=crop&q=80',
-                'link' => '/products',
-                'position' => 'home_bottom',
-                'sort_order' => 1,
-                'is_active' => false,
-            ],
+        $banners = [
+            ['home_top', 1, 'Ưu đãi công nghệ mùa cao điểm', 'banners/iPhone - Apple (VN)/hero_iphone_18_pro__faygyzbu2yq2_large.jpg', '/products'],
+            ['home_top', 2, 'Galaxy mới - Trả góp 0%', 'banners/Samsung Galaxy Z Fold 8 256GB giá giảm đến 8.5tr, góp 0_/Samsung Galaxy Z Fold8 5G 12GB 256GB - 1.jpg', '/products?q=Samsung'],
+            ['home_middle', 1, 'Laptop, PC và linh kiện chính hãng', 'banners/Samsung Việt Nam/Góc nhìn phía sau của bốn thiết bị thuộc dòng Galaxy S26 với các màu khác nhau, chồng lên nhau theo một góc nghiêng sang trái, với một thiết bị Galaxy S26 Ultra màu Tím Cobalt và S Pen.jpg', '/products'],
+            ['home_middle', 2, 'Thiết bị Xiaomi chính hãng', 'banners/Xiaomi Việt Nam _ Trang web chính thức của Xiaomi/Video Cover Image Xiaomi 18 Pro Series.jpg', '/products?q=Xiaomi'],
+            ['home_bottom', 1, 'Apple Watch & thiết bị đeo thông minh', 'banners/Xiaomi Việt Nam _ Trang web chính thức của Xiaomi/Video Cover Image Xiaomi Watch S5 41mm.jpg', '/products?q=smartwatch'],
+            ['home_bottom', 2, 'Phụ kiện công nghệ giảm tới 30%', 'banners/Samsung Galaxy A08 64GB giá rẻ, tặng bộ sạc 790k/Samsung Galaxy A08 4GB 64GB - 1.jpg', '/products'],
         ];
 
-        foreach ($data as $b) {
+        foreach ($banners as [$position, $sortOrder, $title, $image, $link]) {
             Banner::updateOrCreate(
-                ['position' => $b['position'], 'sort_order' => $b['sort_order']],
-                [
-                    'title' => $b['title'],
-                    'image' => $b['image'],
-                    'link' => $b['link'],
-                    'is_active' => $b['is_active'],
-                ]
+                ['position' => $position, 'sort_order' => $sortOrder],
+                ['title' => $title, 'image' => $image, 'link' => $link, 'is_active' => true]
             );
         }
-
-        $this->command->info('Đã seed '.count($data).' banners.');
     }
 }

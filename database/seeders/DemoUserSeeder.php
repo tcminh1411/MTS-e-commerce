@@ -3,59 +3,47 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Faker\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
-// Mục đích: tạo 30 customer demo với email @demo.local.
-// Phụ thuộc: ProductionSeeder gán role customer.
 class DemoUserSeeder extends Seeder
 {
-    private const CUSTOMER_COUNT = 30;
+    private const CUSTOMER_COUNT = 40;
 
-    /**
-     * Tạo 30 customer demo với email @demo.local.
-     * Idempotent: bỏ qua user đã tồn tại.
-     * Password tất cả: "password".
-     */
     public function run(): void
     {
-        $faker = Factory::create('vi_VN');
+        $names = [
+            'Nguyễn Minh Anh', 'Trần Gia Bảo', 'Lê Thu Hà', 'Phạm Quốc Huy', 'Võ Thanh Tùng',
+            'Đặng Ngọc Lan', 'Hoàng Đức Anh', 'Bùi Thảo My', 'Dương Hữu Phước', 'Lý Khánh Vy',
+        ];
+
         $password = Hash::make('password');
-        $created = 0;
+        $currentMonth = now()->startOfMonth();
 
         for ($i = 1; $i <= self::CUSTOMER_COUNT; $i++) {
-            $email = "customer{$i}@demo.local";
-
-            if (User::where('email', $email)->exists()) {
-                continue;
-            }
-
-            $user = User::create([
-                'full_name' => $faker->name(),
-                'email' => $email,
-                'password' => $password,
-                'email_verified_at' => now(),
-            ]);
-
-            // B4: rải created_at 1..365 ngày trước - dashboard "user mới" có data trải đều
-            $daysAgo = random_int(1, 365);
-            $createdAt = now()->subDays($daysAgo)->setTime(
-                random_int(7, 22), random_int(0, 59), random_int(0, 59)
+            $email = "customer{$i}@gmail.com";
+            $user = User::firstOrCreate(
+                ['email' => $email],
+                [
+                    'full_name' => $names[($i - 1) % count($names)].' '.(($i - 1) % 4 + 1),
+                    'phone' => '09'.str_pad((string) (10000000 + $i), 8, '0', STR_PAD_LEFT),
+                    'password' => $password,
+                    'status' => 'active',
+                    'email_verified_at' => $currentMonth,
+                ]
             );
+            $user->syncRoles('customer');
+
+            $monthOffset = $i <= 20 ? 1 : 0;
+            $createdAt = $currentMonth->copy()->subMonth($monthOffset)->addDays(($i % 28));
+            $createdAt->setTime(random_int(7, 21), random_int(0, 59), 0);
+
             DB::table('users')->where('id', $user->id)->update([
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
                 'email_verified_at' => $createdAt,
             ]);
-            $user->refresh();
-
-            $user->syncRoles('customer');
-
-            $created++;
         }
-
-        $this->command->info("✅ DemoUserSeeder: tạo {$created} users (@demo.local / password).");
     }
 }

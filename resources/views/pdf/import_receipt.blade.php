@@ -28,7 +28,7 @@
     }
 
     .header {
-        border-bottom: 2px solid #4f46e5;
+        border-bottom: 2px solid #c2410c;
         padding-bottom: 8px;
         margin-bottom: 16px;
     }
@@ -46,7 +46,7 @@
     .shop-name {
         font-size: 20pt;
         font-weight: bold;
-        color: #4f46e5;
+        color: #c2410c;
     }
 
     .shop-info {
@@ -61,7 +61,7 @@
 
     .invoice-title h2 {
         font-size: 18pt;
-        color: #4f46e5;
+        color: #c2410c;
     }
 
     .invoice-title .meta {
@@ -80,14 +80,14 @@
         width: 50%;
         vertical-align: top;
         padding: 8px 10px;
-        background: #f7f7fb;
+        background: #fff7ed;
         border: 1px solid #e5e7eb;
         font-size: 10pt;
     }
 
     .info-box .label {
         font-weight: bold;
-        color: #4f46e5;
+        color: #c2410c;
         display: block;
         margin-bottom: 4px;
         font-size: 10pt;
@@ -100,12 +100,12 @@
     }
 
     .items thead th {
-        background: #4f46e5;
+        background: #171717;
         color: #fff;
         padding: 8px 6px;
         text-align: left;
         font-size: 10pt;
-        border: 1px solid #4f46e5;
+        border: 1px solid #171717;
     }
 
     .items tbody td {
@@ -147,10 +147,10 @@
     }
 
     .totals .grand-total td {
-        border-top: 2px solid #4f46e5;
+        border-top: 2px solid #c2410c;
         font-size: 13pt;
         font-weight: bold;
-        color: #4f46e5;
+        color: #c2410c;
         padding-top: 8px;
     }
 
@@ -166,8 +166,8 @@
     .note-box {
         margin-top: 12px;
         padding: 8px 10px;
-        background: #fffbea;
-        border-left: 3px solid #f59e0b;
+        background: #fef9c3;
+        border-left: 3px solid #facc15;
         font-size: 10pt;
     }
 
@@ -207,6 +207,9 @@
         <table>
             <tr>
                 <td>
+                    @if (extension_loaded('gd') && file_exists(public_path('images/logo.png')))
+                        <img src="{{ public_path('images/logo.png') }}" alt="MTS" style="height: 44px; margin-bottom: 4px;" />
+                    @endif
                     <div class="shop-name">MTS</div>
                     <div class="shop-info">
                         Website thương mại điện tử B2C<br />

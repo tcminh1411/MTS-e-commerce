@@ -22,15 +22,19 @@ class DemoUserSeederTest extends TestCase
     {
         $this->seed(DemoUserSeeder::class);
 
-        $count = User::where('email', 'like', '%@demo.local')->count();
+        $count = User::where('email', 'like', '%@gmail.com')->count();
         $this->assertSame(30, $count);
+        $this->assertSame(
+            0,
+            User::where('email', 'like', '%@gmail.com')->whereNull('phone')->count()
+        );
     }
 
     public function test_created_at_spread_across_365_days(): void
     {
         $this->seed(DemoUserSeeder::class);
 
-        $users = User::where('email', 'like', '%@demo.local')
+        $users = User::where('email', 'like', '%@gmail.com')
             ->orderBy('created_at')
             ->get();
 
@@ -59,7 +63,7 @@ class DemoUserSeederTest extends TestCase
     {
         $this->seed(DemoUserSeeder::class);
 
-        $users = User::where('email', 'like', '%@demo.local')->get();
+        $users = User::where('email', 'like', '%@gmail.com')->get();
         foreach ($users as $u) {
             $this->assertNotNull($u->email_verified_at);
             $this->assertTrue(
@@ -82,7 +86,7 @@ class DemoUserSeederTest extends TestCase
         $this->assertSame(
             $originalCreated,
             $fresh->created_at->toDateTimeString(),
-            'User không phải @demo.local không được đụng created_at'
+            'User không phải @gmail.com không được đụng created_at'
         );
     }
 
@@ -90,7 +94,7 @@ class DemoUserSeederTest extends TestCase
     {
         $this->seed(DemoUserSeeder::class);
 
-        $snapshot = User::where('email', 'like', '%@demo.local')
+        $snapshot = User::where('email', 'like', '%@gmail.com')
             ->orderBy('id')
             ->get()
             ->map(fn ($u) => $u->id.'|'.$u->created_at->toDateTimeString())
@@ -98,7 +102,7 @@ class DemoUserSeederTest extends TestCase
 
         $this->seed(DemoUserSeeder::class);
 
-        $after = User::where('email', 'like', '%@demo.local')
+        $after = User::where('email', 'like', '%@gmail.com')
             ->orderBy('id')
             ->get()
             ->map(fn ($u) => $u->id.'|'.$u->created_at->toDateTimeString())
@@ -107,11 +111,24 @@ class DemoUserSeederTest extends TestCase
         $this->assertSame($snapshot, $after, 'Chạy lại không được đổi created_at');
     }
 
+    public function test_existing_demo_users_receive_a_missing_phone_number(): void
+    {
+        User::factory()->create([
+            'email' => 'customer1@demo.local',
+            'phone' => null,
+        ]);
+
+        $this->seed(DemoUserSeeder::class);
+
+        $user = User::where('email', 'customer1@gmail.com')->firstOrFail();
+        $this->assertNotNull($user->phone);
+    }
+
     public function test_at_least_some_users_in_last_30_days(): void
     {
         $this->seed(DemoUserSeeder::class);
 
-        $recent = User::where('email', 'like', '%@demo.local')
+        $recent = User::where('email', 'like', '%@gmail.com')
             ->where('created_at', '>=', now()->subDays(30))
             ->count();
 

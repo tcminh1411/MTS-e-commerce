@@ -83,7 +83,7 @@ class AttributeController extends Controller
         $ownedValueIds = $attribute->values()
             ->whereIn('id', $submittedValueIds)
             ->pluck('id')
-            ->map(fn ($id) => (int) $id)
+            ->map(fn($id) => (int) $id)
             ->all();
 
         if (array_diff($submittedValueIds, $ownedValueIds)) {
@@ -99,12 +99,13 @@ class AttributeController extends Controller
 
             if (trim((string) ($valueData['value'] ?? '')) === '') {
                 throw ValidationException::withMessages([
-                    'values.'.$id.'.value' => 'Vui lòng nhập giá trị hoặc chọn xoá.',
+                    'values.' . $id . '.value' => 'Vui lòng nhập giá trị hoặc chọn xoá.',
                 ]);
             }
         }
 
-        if ($deleteValueIds !== [] && DB::table('variant_attribute_values')
+        if (
+            $deleteValueIds !== [] && DB::table('variant_attribute_values')
             ->whereIn('attribute_value_id', $deleteValueIds)
             ->exists()
         ) {
@@ -145,17 +146,18 @@ class AttributeController extends Controller
             $this->createValues($attribute, $newValues);
         });
 
-        return redirect()->route('admin.attributes.edit', $attribute)
+        return redirect()->route('admin.attributes.index', $attribute)
             ->with('success', 'Đã cập nhật thuộc tính.');
     }
 
     public function destroy(Attribute $attribute): RedirectResponse
     {
-        if ($attribute->productAttributes()->exists()
+        if (
+            $attribute->productAttributes()->exists()
             || DB::table('variant_attribute_values')
-                ->join('attribute_values', 'attribute_values.id', '=', 'variant_attribute_values.attribute_value_id')
-                ->where('attribute_values.attribute_id', $attribute->id)
-                ->exists()
+            ->join('attribute_values', 'attribute_values.id', '=', 'variant_attribute_values.attribute_value_id')
+            ->where('attribute_values.attribute_id', $attribute->id)
+            ->exists()
         ) {
             return redirect()->route('admin.attributes.index')
                 ->with('error', 'Không thể xoá thuộc tính đang được dùng bởi sản phẩm hoặc biến thể.');
@@ -222,10 +224,10 @@ class AttributeController extends Controller
 
         while (Attribute::query()
             ->where('slug', $slug)
-            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->when($ignoreId !== null, fn($query) => $query->where('id', '!=', $ignoreId))
             ->exists()
         ) {
-            $slug = $base.'-'.(++$suffix);
+            $slug = $base . '-' . (++$suffix);
         }
 
         return $slug;
@@ -239,10 +241,10 @@ class AttributeController extends Controller
 
         while ($attribute->values()
             ->where('slug', $slug)
-            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->when($ignoreId !== null, fn($query) => $query->where('id', '!=', $ignoreId))
             ->exists()
         ) {
-            $slug = $base.'-'.(++$suffix);
+            $slug = $base . '-' . (++$suffix);
         }
 
         return $slug;

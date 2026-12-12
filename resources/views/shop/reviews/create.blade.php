@@ -67,9 +67,9 @@
                             />
                             <label
                                 for="star{{ $i }}"
-                                class="flex min-h-10 min-w-10 cursor-pointer items-center justify-center text-gray-300 peer-checked:text-yellow-400 hover:text-yellow-400 [&:has(~label:hover)]:text-yellow-400"
+                                class="flex min-h-10 min-w-10 cursor-pointer items-center justify-center text-gray-300 peer-checked:text-yellow-400 hover:text-yellow-400 [&:hover~label]:text-yellow-400"
                             >
-                                ★
+                                <x-icon name="star" solid class="h-6 w-6" />
                             </label>
                         @endfor
                     </div>

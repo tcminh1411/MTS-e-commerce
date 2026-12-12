@@ -20,6 +20,8 @@ class CartController extends Controller
 
     public function index()
     {
+        session()->forget('checkout.buy_now');
+
         $cart = $this->cart->current();
         $this->cart->refreshPrices($cart);
         $cart->load('items.product.images', 'items.variant');
@@ -30,6 +32,8 @@ class CartController extends Controller
 
     public function store(Request $request)
     {
+        session()->forget('checkout.buy_now');
+
         $data = $request->validate([
             'product_id' => ['required', 'exists:products,id'],
             'variant_id' => ['nullable', 'integer'],
@@ -42,7 +46,8 @@ class CartController extends Controller
         if ($product->product_type === 'simple') {
             $variant = $this->productVariantService->ensureDefaultForSimpleProduct($product);
 
-            if ($variant->status !== 'active'
+            if (
+                $variant->status !== 'active'
                 || (isset($data['variant_id']) && (int) $data['variant_id'] !== $variant->id)
             ) {
                 throw ValidationException::withMessages([

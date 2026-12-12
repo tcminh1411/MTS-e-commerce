@@ -67,7 +67,43 @@ class OrderController extends Controller
         return view('shop.orders.show', [
             'order' => $order,
             'canCancel' => $this->canCustomerCancel($order),
+            'canConfirmReceipt' => $this->canCustomerConfirmReceipt($order),
         ]);
+    }
+
+    public function confirmReceived(Order $order): RedirectResponse
+    {
+        $this->authorizeOrderAccess($order);
+
+        $confirmed = DB::transaction(function () use ($order): bool {
+            $order = Order::query()
+                ->whereKey($order->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+            $this->authorizeOrderAccess($order);
+
+            if (! $this->canCustomerConfirmReceipt($order)) {
+                return false;
+            }
+
+            $order->update(['status' => 'completed']);
+
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'from_status' => 'shipping',
+                'to_status' => 'completed',
+                'note' => 'Khách hàng đã xác nhận đã nhận hàng.',
+                'changed_by_user_id' => Auth::id(),
+            ]);
+
+            return true;
+        });
+
+        if (! $confirmed) {
+            return back()->with('error', 'Chỉ có thể xác nhận đã nhận hàng khi đơn đang giao.');
+        }
+
+        return back()->with('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.')->with('notify_style', 'pill');
     }
 
     public function cancel(Order $order, InventoryService $inventoryService): RedirectResponse
@@ -105,7 +141,7 @@ class OrderController extends Controller
             return back()->with('error', 'Chỉ có thể hủy đơn COD đang chờ xử lý và chưa thanh toán.');
         }
 
-        return back()->with('success', 'Đã hủy đơn hàng '.$order->order_number.'.');
+        return back()->with('success', 'Đã hủy đơn hàng '.$order->order_number.'.')->with('notify_style', 'pill');
     }
 
     private function authorizeOrderAccess(Order $order): void
@@ -126,5 +162,10 @@ class OrderController extends Controller
         return $order->status === 'pending'
             && $order->payment_status === 'unpaid'
             && $order->payment_method === 'cod';
+    }
+
+    private function canCustomerConfirmReceipt(Order $order): bool
+    {
+        return $order->status === 'shipping';
     }
 }

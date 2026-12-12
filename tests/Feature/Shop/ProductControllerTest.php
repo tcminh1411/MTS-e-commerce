@@ -5,6 +5,7 @@ namespace Tests\Feature\Shop;
 use App\Models\Attribute;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -12,6 +13,84 @@ use Tests\TestCase;
 class ProductControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_product_detail_reuses_the_color_image_across_variants_and_falls_back_to_variant_image_url(): void
+    {
+        $product = Product::create([
+            'name' => 'Mapped variant images',
+            'slug' => 'mapped-variant-images',
+            'product_type' => 'variable',
+            'price' => 100000,
+            'status' => 'active',
+        ]);
+        $color = Attribute::create([
+            'name' => 'Màu sắc',
+            'slug' => 'mapped-color',
+            'type' => 'color',
+        ]);
+        $red = $color->values()->create(['value' => 'Red', 'slug' => 'mapped-red']);
+        $blue = $color->values()->create(['value' => 'Blue', 'slug' => 'mapped-blue']);
+        $size = Attribute::create([
+            'name' => 'Size',
+            'slug' => 'mapped-size',
+            'type' => 'select',
+        ]);
+        $small = $size->values()->create(['value' => 'Small', 'slug' => 'mapped-small']);
+        $large = $size->values()->create(['value' => 'Large', 'slug' => 'mapped-large']);
+        $product->productAttributes()->createMany([
+            ['attribute_id' => $color->id, 'is_variation' => true],
+            ['attribute_id' => $size->id, 'is_variation' => true],
+        ]);
+        $redVariant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'MAPPED-RED-SMALL',
+            'name' => 'Red / Small',
+            'price' => 120000,
+            'image_url' => 'https://example.com/red-fallback.jpg',
+            'stock' => 4,
+            'status' => 'active',
+        ]);
+        $redVariant->attributeValues()->sync([$red->id, $small->id]);
+        $redLargeVariant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'MAPPED-RED-LARGE',
+            'name' => 'Red / Large',
+            'price' => 122000,
+            'stock' => 3,
+            'status' => 'active',
+        ]);
+        $redLargeVariant->attributeValues()->sync([$red->id, $large->id]);
+        $blueVariant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'MAPPED-BLUE-SMALL',
+            'name' => 'Blue / Small',
+            'price' => 125000,
+            'image_url' => 'https://example.com/blue.jpg',
+            'stock' => 2,
+            'status' => 'active',
+        ]);
+        $blueVariant->attributeValues()->sync([$blue->id, $small->id]);
+        ProductImage::create([
+            'product_id' => $product->id,
+            'attribute_value_id' => $red->id,
+            'url' => 'products/red.jpg',
+            'alt' => 'Red image',
+            'is_primary' => true,
+        ]);
+
+        $this->get(route('products.show', $product->slug))
+            ->assertOk()
+            ->assertViewHas('variantOptions', function ($variants) use ($redVariant, $redLargeVariant, $blueVariant): bool {
+                $redOption = $variants->firstWhere('id', $redVariant->id);
+                $redLargeOption = $variants->firstWhere('id', $redLargeVariant->id);
+                $blueOption = $variants->firstWhere('id', $blueVariant->id);
+
+                return $redOption['image'] === asset('storage/products/red.jpg')
+                    && $redLargeOption['image'] === asset('storage/products/red.jpg')
+                    && $blueOption['image'] === 'https://example.com/blue.jpg';
+            })
+            ->assertViewHas('colorImages', fn ($images): bool => $images[$red->id] === asset('storage/products/red.jpg'));
+    }
 
     public function test_product_detail_exposes_active_variant_price_stock_and_image_for_selection(): void
     {
@@ -290,8 +369,8 @@ class ProductControllerTest extends TestCase
             ->assertSee('Đánh giá 4.5 trên 5 sao')
             ->assertSee('(8)')
             ->assertSee('Đã bán 42')
-            ->assertSee(asset('storage/Logo.png'))
-            ->assertSee(asset('storage/Favicon.png'));
+            ->assertSee('alt="MTS - Minh Thái Shop"', false)
+            ->assertSee(asset('favicon.png'));
     }
 
     public function test_product_listing_search_includes_products_in_nested_selected_categories(): void

@@ -9,7 +9,6 @@ use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingZone;
-use App\Services\AddressService;
 use App\Services\CartService;
 use App\Services\CouponService;
 use App\Services\OrderService;
@@ -35,8 +34,12 @@ class CheckoutController extends Controller
         private VNPayService $vnpayService,
     ) {}
 
-    public function index(): View|RedirectResponse
+    public function index(Request $request): View|RedirectResponse
     {
+        if ($request->query('from') === 'cart') {
+            session()->forget(self::BUY_NOW_SESSION_KEY);
+        }
+
         $isBuyNow = session()->has(self::BUY_NOW_SESSION_KEY);
 
         if ($isBuyNow) {
@@ -73,7 +76,7 @@ class CheckoutController extends Controller
         }
 
         // Tính subtotal + tổng weight để filter rate
-        $subtotal = (int) $checkoutItems->sum(fn ($i) => $i->unit_price * $i->quantity);
+        $subtotal = (int) $checkoutItems->sum(fn($i) => $i->unit_price * $i->quantity);
         $totalWeightGram = (int) $checkoutItems->sum(function ($i) {
             $w = $i->variant?->weight_gram ?? $i->product?->weight_gram ?? 0;
 
@@ -83,7 +86,7 @@ class CheckoutController extends Controller
         // Chỉ zone active, chỉ rate active + khả dụng cho subtotal & weight hiện tại
         $zones = ShippingZone::active()
             ->with([
-                'rates' => fn ($q) => $q
+                'rates' => fn($q) => $q
                     ->where('is_active', true)
                     ->forSubtotal($subtotal)
                     ->forWeight($totalWeightGram)
@@ -93,10 +96,20 @@ class CheckoutController extends Controller
 
         $user = Auth::user();
 
+        $freeship = $subtotal >= 5_000_000;
+        $bulkyPreview = app(\App\Services\ShippingFeeService::class)->bulkyFee($totalWeightGram);
+        $selectedRate = null;
+
+        // Bản đồ tỉnh/thành => khu vực giao hàng, dùng để hiển thị phí đúng khu vực khi khách chọn tỉnh
+        $zoneIdByProvince = $zones
+            ->flatMap(fn(ShippingZone $zone) => collect($zone->provinces ?? [])
+                ->mapWithKeys(fn(string $province) => [$province => $zone->id]))
+            ->all();
+
         $addresses = Auth::check() ? Auth::user()->addresses : collect();
         $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
 
-        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'user', 'addresses', 'defaultAddress'));
+        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress'));
     }
 
     public function buyNow(Request $request, ProductVariantService $productVariantService): RedirectResponse
@@ -226,7 +239,7 @@ class CheckoutController extends Controller
         ], $result['ok'] ? 200 : 422);
     }
 
-    public function place(CheckoutRequest $request, AddressService $addressService): RedirectResponse
+    public function place(CheckoutRequest $request): RedirectResponse
     {
         $data = $request->validated();
 
@@ -247,16 +260,6 @@ class CheckoutController extends Controller
         }
 
         try {
-            if (Auth::check() && $request->boolean('save_new_address') && ! empty($data['shipping_address'])) {
-                $addressService->saveFromCheckout(Auth::user(), $data, $request->only([
-                    'new_label',
-                    'new_address_line',
-                    'new_ward',
-                    'new_district',
-                    'new_province',
-                ]));
-            }
-
             $order = $this->orderService->placeOrder($data, $buyNowItem);
         } catch (RuntimeException $e) {
             return back()
@@ -266,7 +269,7 @@ class CheckoutController extends Controller
 
         notifyAdmins(
             'Đơn hàng mới',
-            'Đơn #'.$order->id.' vừa được tạo',
+            'Đơn #' . $order->id . ' vừa được tạo',
             route('admin.orders.show', $order),
         );
 
@@ -299,7 +302,8 @@ class CheckoutController extends Controller
         // COD: flow cũ — vào trang success luôn
         return redirect()
             ->route('checkout.success', $order)
-            ->with('success', 'Đặt hàng thành công! Mã đơn: '.$order->order_number);
+            ->with('success', 'Đặt hàng thành công! Mã đơn: ' . $order->order_number)
+            ->with('notify_style', 'tick');
     }
 
     private function resolveBuyNowItem(mixed $buyNowData): ?CartItem
@@ -336,7 +340,7 @@ class CheckoutController extends Controller
             }
 
             $variant = $product->variants
-                ->first(fn ($productVariant) => $productVariant->id === $variantId && $productVariant->status === 'active');
+                ->first(fn($productVariant) => $productVariant->id === $variantId && $productVariant->status === 'active');
 
             if (! $variant || $variant->stock < $quantity) {
                 return null;
