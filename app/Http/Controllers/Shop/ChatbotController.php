@@ -21,7 +21,7 @@ class ChatbotController extends Controller
         ]);
 
         try {
-            $reply = $chat->reply($data['message'], $data['history'] ?? []);
+            $reply = $chat->reply($data['message'], $data['history'] ?? [], $request->user());
 
             return response()->json(['ok' => true, 'reply' => $reply]);
         } catch (\Throwable $e) {
