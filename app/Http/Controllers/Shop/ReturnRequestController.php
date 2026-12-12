@@ -25,6 +25,13 @@ class ReturnRequestController extends Controller
                 ->with('error', 'Chỉ có thể yêu cầu trả hàng khi đơn đã hoàn thành.');
         }
 
+        $completedDate = $order->updated_at;
+
+        if ($completedDate && $completedDate->diffInDays(now()) > 7) {
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Đã quá thời hạn 7 ngày đổi trả cho đơn hàng này.');
+        }
+
         if ($order->returnRequest) {
             return redirect()->route('orders.show', $order)
                 ->with('error', 'Đơn hàng này đã có yêu cầu trả hàng.');

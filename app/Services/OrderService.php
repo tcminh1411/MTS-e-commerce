@@ -23,6 +23,7 @@ class OrderService
     public function __construct(
         private CartService $cartService,
         private CouponService $couponService,
+        private ShippingFeeService $shippingFeeService,
     ) {}
 
     /**
@@ -84,7 +85,7 @@ class OrderService
             }
 
             // Tính subtotal + tổng weight TRƯỚC để validate rate khả dụng
-            $subtotal = (int) $items->sum(fn ($i) => $i->unit_price * $i->quantity);
+            $subtotal = (int) $items->sum(fn($i) => $i->unit_price * $i->quantity);
             $totalWeightGram = (int) $items->sum(function ($i) {
                 $w = $i->variant?->weight_gram ?? $i->product?->weight_gram ?? 0;
 
@@ -107,7 +108,13 @@ class OrderService
                 throw new RuntimeException('Phương thức vận chuyển không khả dụng cho đơn hàng này. Vui lòng chọn lại.');
             }
 
-            $shippingFee = (int) $rate->fee;
+            $shippingCalculation = $this->shippingFeeService->calculate(
+                (string) ($data['province'] ?? ''),
+                $subtotal,
+                $totalWeightGram,
+                (int) $rate->fee,
+            );
+            $shippingFee = $shippingCalculation['fee'];
 
             // Áp dụng coupon (nếu user nhập mã)
             $discount = 0;
@@ -281,7 +288,7 @@ class OrderService
     private function generateOrderNumber(): string
     {
         $date = now()->format('Ymd');
-        $prefix = 'ORD-'.$date.'-';
+        $prefix = 'ORD-' . $date . '-';
 
         DB::table('order_number_sequences')->insertOrIgnore([
             'sequence_date' => $date,
@@ -295,7 +302,7 @@ class OrderService
 
         $lastNumber = (int) $sequence->last_number;
         $latestOrderNumber = Order::query()
-            ->where('order_number', 'like', $prefix.'%')
+            ->where('order_number', 'like', $prefix . '%')
             ->orderByDesc('order_number')
             ->value('order_number');
 
@@ -308,6 +315,6 @@ class OrderService
             ->where('sequence_date', $date)
             ->update(['last_number' => $nextNumber]);
 
-        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

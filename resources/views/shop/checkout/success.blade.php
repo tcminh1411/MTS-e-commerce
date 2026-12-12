@@ -149,8 +149,13 @@
                         Phí vận chuyển:
                     </td>
                     <td class="block text-left md:table-cell md:text-right">
-                        <x-shop.price class="font-normal">{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫
+                        @if ($order->shipping_fee === 0)
+                        <span class="font-medium text-green-600">{{ __('shipping.freeship') }}</span>
+                        @else
+                        <x-shop.price class="font-normal">
+                            {{ number_format($order->shipping_fee, 0, ',', '.') }} ₫
                         </x-shop.price>
+                        @endif
                     </td>
                 </tr>
                 <tr class="grid grid-cols-2 gap-3 text-sm font-bold md:table-row">

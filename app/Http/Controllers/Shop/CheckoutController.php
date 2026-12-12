@@ -92,6 +92,10 @@ class CheckoutController extends Controller
 
         $user = Auth::user();
 
+        $freeship = $subtotal >= 5_000_000;
+        $bulkyPreview = app(\App\Services\ShippingFeeService::class)->bulkyFee($totalWeightGram);
+        $selectedRate = null;
+
         // Bản đồ tỉnh/thành => khu vực giao hàng, dùng để hiển thị phí đúng khu vực khi khách chọn tỉnh
         $zoneIdByProvince = $zones
             ->flatMap(fn (ShippingZone $zone) => collect($zone->provinces ?? [])
