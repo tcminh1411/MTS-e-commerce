@@ -23,7 +23,7 @@ class StockAvailableMail extends Mailable
         $productName = $this->variant->product?->name ?? 'Sản phẩm';
 
         return new Envelope(
-            subject: '✅ '.$productName.' đã có hàng trở lại',
+            subject: 'Thông báo ' . $productName . ' đã có hàng trở lại',
         );
     }
 
