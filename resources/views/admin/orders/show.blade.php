@@ -325,16 +325,23 @@
                         class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm">
                         <option value="">Chọn kho</option>
                         @foreach ($warehouses as $warehouse)
-                        <option value="{{ $warehouse->id }}" @selected ((string) old('warehouse_id')===(string)
-                            $warehouse->id)
-                            >
-                            {{ $warehouse->name }} ({{ $warehouse->code }})
+                        @php
+                        $available = in_array($warehouse->id, $availableWarehouseIds, true);
+                        @endphp
+                        <option value="{{ $warehouse->id }}" @disabled(! $available) @selected($available && (string)
+                            old('warehouse_id')===(string) $warehouse->id)
+                            class="disabled:text-gray-400">
+                            {{ $warehouse->name }} ({{ $warehouse->code }}){{ $available ? '' : ' — Không đủ hàng' }}
                         </option>
                         @endforeach
                     </x-admin.select>
                     @if ($warehouses->isEmpty())
                     <p class="text-red-600 mt-1 text-xs sm:text-sm">
                         Chưa có kho nào đang hoạt động.
+                    </p>
+                    @elseif (empty($availableWarehouseIds) && $itemsMissingVariant->isEmpty())
+                    <p role="status" class="mt-1 text-xs text-amber-700 sm:text-sm">
+                        Không có kho nào đủ hàng cho toàn bộ đơn này.
                     </p>
                     @endif
                     @error ('warehouse_id')

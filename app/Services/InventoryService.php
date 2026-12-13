@@ -22,6 +22,45 @@ use RuntimeException;
 /** Xử lý nghiệp vụ tồn kho dùng chung. */
 class InventoryService
 {
+    /** Chỉ dùng để hiển thị. Khi lưu, deduct() vẫn kiểm tra và khóa tồn kho. */
+    public function availableShippingWarehouseIds(Order $order, Collection $warehouses): array
+    {
+        $order->loadMissing('items.variant');
+        if ($warehouses->isEmpty() || $order->items->isEmpty()
+            || $order->items->contains(fn ($item) => ! $item->variant)) {
+            return [];
+        }
+
+        $required = $order->items->groupBy('variant_id')
+            ->map(fn ($lines) => (int) $lines->sum('quantity'));
+
+        $stock = Inventory::query()
+            ->whereIn('warehouse_id', $warehouses->pluck('id'))
+            ->whereIn('product_variant_id', $required->keys())
+            ->get(['warehouse_id', 'product_variant_id', 'quantity'])
+            ->groupBy('warehouse_id');
+
+        // Phần hàng đã trừ cho chính đơn này chưa được cộng lại vào tồn.
+        $reserved = StockMovement::query()
+            ->where('reference_type', 'order')
+            ->where('reference_id', $order->id)
+            ->whereIn('type', ['out', 'return'])
+            ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as net_quantity')
+            ->groupBy('warehouse_id', 'product_variant_id')
+            ->havingRaw('SUM(quantity) < 0')
+            ->get()
+            ->groupBy('warehouse_id');
+
+        return $warehouses->filter(function ($warehouse) use ($required, $stock, $reserved) {
+            $onHand = $stock->get($warehouse->id, collect())->pluck('quantity', 'product_variant_id');
+            $deducted = $reserved->get($warehouse->id, collect())->pluck('net_quantity', 'product_variant_id');
+
+            return $required->every(fn ($qty, $id) =>
+                (int) $onHand->get($id, 0) + abs((int) $deducted->get($id, 0)) >= $qty
+            );
+        })->pluck('id')->all();
+    }
+
     /**
      * Trừ kho khi chuyển đơn sang đang giao. Idempotent qua các biến động kho.
      */

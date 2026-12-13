@@ -90,7 +90,7 @@ class OrderController extends Controller
 
     /* ==================== SHOW ==================== */
 
-    public function show(Order $order)
+    public function show(Order $order, InventoryService $inventoryService)
     {
         $order->load([
             'user:id,full_name,email',
@@ -99,6 +99,11 @@ class OrderController extends Controller
             'shippingRate',
             'statusHistory' => fn ($q) => $q->with('changedBy:id,full_name')->orderBy('id'),
         ]);
+
+        $warehouses = Warehouse::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'code']);
 
         return view('admin.orders.show', [
             'order' => $order,
@@ -110,10 +115,10 @@ class OrderController extends Controller
             'statuses' => self::STATUSES,
             'availableStatuses' => $this->availableStatuses($order->status),
             'paymentStatuses' => self::PAYMENT_STATUSES,
-            'warehouses' => Warehouse::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name', 'code']),
+            'warehouses' => $warehouses,
+            'availableWarehouseIds' => $order->status === 'confirmed'
+                ? $inventoryService->availableShippingWarehouseIds($order, $warehouses)
+                : $warehouses->pluck('id')->all(),
         ]);
     }
 
