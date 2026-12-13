@@ -58,3 +58,10 @@ docker-compose.override.yml
 *:Zone.Identifier
 *.Zone.Identifier
 repomix-database.md
+
+# Repomix and temporary AI files
+/repomix-*.md
+/repomix-*.xml
+/tests.zip
+/mts-tests.patch
+/demo-user-proposal.patch

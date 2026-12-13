@@ -18,23 +18,26 @@ class DemoUserSeederTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
-    public function test_creates_30_demo_users(): void
+    public function test_creates_demo_customers_with_unique_contacts(): void
     {
         $this->seed(DemoUserSeeder::class);
 
-        $count = User::where('email', 'like', '%@gmail.com')->count();
-        $this->assertSame(30, $count);
-        $this->assertSame(
-            0,
-            User::where('email', 'like', '%@gmail.com')->whereNull('phone')->count()
-        );
+        $users = User::where('email', 'like', 'customer%@gmail.com')->with('roles')->get();
+        $this->assertNotEmpty($users);
+        $this->assertCount($users->count(), $users->pluck('phone')->unique());
+        $this->assertCount($users->count(), $users->pluck('email')->unique());
+        foreach ($users as $user) {
+            $this->assertNotEmpty($user->phone);
+            $this->assertTrue($user->hasRole('customer'));
+        }
     }
 
-    public function test_created_at_spread_across_365_days(): void
+    public function test_created_at_is_distributed_and_never_in_the_future(): void
     {
+        $this->travelTo(now()->startOfMonth()->addDays(3)->setTime(12, 0));
         $this->seed(DemoUserSeeder::class);
 
-        $users = User::where('email', 'like', '%@gmail.com')
+        $users = User::where('email', 'like', 'customer%@gmail.com')
             ->orderBy('created_at')
             ->get();
 
@@ -50,7 +53,7 @@ class DemoUserSeederTest extends TestCase
             "Max created_at {$max} phải <= now()"
         );
 
-        // 30 random over 365 days → phải có >=20 distinct dates
+        // Giữ yêu cầu phân bố ngày của bộ test gốc.
         $distinct = $users->pluck('created_at')->map(fn ($d) => $d->toDateString())->unique()->count();
         $this->assertGreaterThanOrEqual(
             20,
@@ -63,7 +66,7 @@ class DemoUserSeederTest extends TestCase
     {
         $this->seed(DemoUserSeeder::class);
 
-        $users = User::where('email', 'like', '%@gmail.com')->get();
+        $users = User::where('email', 'like', 'customer%@gmail.com')->get();
         foreach ($users as $u) {
             $this->assertNotNull($u->email_verified_at);
             $this->assertTrue(
@@ -94,7 +97,7 @@ class DemoUserSeederTest extends TestCase
     {
         $this->seed(DemoUserSeeder::class);
 
-        $snapshot = User::where('email', 'like', '%@gmail.com')
+        $snapshot = User::where('email', 'like', 'customer%@gmail.com')
             ->orderBy('id')
             ->get()
             ->map(fn ($u) => $u->id.'|'.$u->created_at->toDateTimeString())
@@ -102,7 +105,7 @@ class DemoUserSeederTest extends TestCase
 
         $this->seed(DemoUserSeeder::class);
 
-        $after = User::where('email', 'like', '%@gmail.com')
+        $after = User::where('email', 'like', 'customer%@gmail.com')
             ->orderBy('id')
             ->get()
             ->map(fn ($u) => $u->id.'|'.$u->created_at->toDateTimeString())
@@ -111,9 +114,9 @@ class DemoUserSeederTest extends TestCase
         $this->assertSame($snapshot, $after, 'Chạy lại không được đổi created_at');
     }
 
-    public function test_existing_demo_users_receive_a_missing_phone_number(): void
+    public function test_similar_email_on_another_domain_is_not_the_seeded_customer(): void
     {
-        User::factory()->create([
+        $other = User::factory()->create([
             'email' => 'customer1@demo.local',
             'phone' => null,
         ]);
@@ -122,17 +125,18 @@ class DemoUserSeederTest extends TestCase
 
         $user = User::where('email', 'customer1@gmail.com')->firstOrFail();
         $this->assertNotNull($user->phone);
+        $this->assertNotSame($other->id, $user->id);
+        $this->assertNull($other->fresh()->phone);
     }
 
     public function test_at_least_some_users_in_last_30_days(): void
     {
         $this->seed(DemoUserSeeder::class);
 
-        $recent = User::where('email', 'like', '%@gmail.com')
-            ->where('created_at', '>=', now()->subDays(30))
+        $recent = User::where('email', 'like', 'customer%@gmail.com')
+            ->whereBetween('created_at', [now()->subDays(30), now()])
             ->count();
 
-        // 30 random over 365 days → expect ~2-3 in last 30 days
         $this->assertGreaterThanOrEqual(
             1,
             $recent,

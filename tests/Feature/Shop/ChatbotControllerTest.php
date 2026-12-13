@@ -85,12 +85,21 @@ class ChatbotControllerTest extends TestCase
         $this->mock(ChatService::class)
             ->shouldReceive('reply')
             ->once()
-            ->with('Cần tư vấn sản phẩm', [])
+            ->with('Cần tư vấn sản phẩm', [], null)
             ->andReturn('Mình có thể giúp gì?');
 
         $this->postJson(route('chatbot.reply'), ['message' => 'Cần tư vấn sản phẩm'])
             ->assertOk()
             ->assertJsonPath('reply', 'Mình có thể giúp gì?');
+    }
+
+    public function test_chatbot_passes_the_authenticated_user_to_the_service(): void
+    {
+        $user = \App\Models\User::factory()->create();
+        $this->mock(ChatService::class)->shouldReceive('reply')->once()
+            ->with('Xin chào', [], $user)->andReturn('OK');
+        $this->actingAs($user)->postJson(route('chatbot.reply'), ['message' => 'Xin chào'])
+            ->assertOk()->assertJsonPath('reply', 'OK');
     }
 
     public function test_chatbot_logs_failure_and_returns_generic_error(): void

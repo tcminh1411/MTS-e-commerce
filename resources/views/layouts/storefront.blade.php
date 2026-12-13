@@ -85,9 +85,7 @@
                         @endif
                     </a>
 
-                    @auth
                     <a href="{{ route('orders.index') }}" class="hover:text-indigo-600">Đơn hàng</a>
-                    @endauth
 
                     <a href="{{ route('faq.index') }}" class="hidden md:inline hover:text-indigo-600">FAQ</a>
                     <a href="{{ route('blog.index') }}" class="hover:text-indigo-600">Blog</a>
@@ -181,16 +179,8 @@
                         ({{ $wishlistCount }})
                         @endif
                     </a>
-                    <a href="{{ route('cart.index') }}"
-                        class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Giỏ hàng
-                        @if ($cartCount)
-                        ({{ $cartCount }})
-                        @endif
-                    </a>
-                    @auth
                     <a href="{{ route('orders.index') }}"
                         class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Đơn hàng</a>
-                    @endauth
                     <a href="{{ route('faq.index') }}"
                         class="flex min-h-10 items-center rounded-lg px-3 py-2 text-sm hover:bg-gray-50">FAQ</a>
                     <a href="{{ route('blog.index') }}"

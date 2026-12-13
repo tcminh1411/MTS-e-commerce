@@ -73,7 +73,7 @@ class AttributeControllerTest extends TestCase
         ]);
         $red = $attribute->values()->create(['value' => 'Red', 'slug' => 'red']);
 
-        $this->actingAs($admin)
+        $response = $this->actingAs($admin)
             ->put(route('admin.attributes.update', $attribute), [
                 'name' => 'Màu sắc',
                 'type' => 'color',
@@ -85,9 +85,13 @@ class AttributeControllerTest extends TestCase
                     ['value' => 'Xanh', 'color_code' => '#0000ff'],
                 ],
             ])
-            ->assertRedirect(route('admin.attributes.edit', $attribute))
+            ->assertRedirect()
             ->assertSessionHasNoErrors();
 
+        $this->assertSame(
+            route('admin.attributes.index', [], false),
+            parse_url($response->headers->get('Location'), PHP_URL_PATH)
+        );
         $this->assertSame('Màu sắc', $attribute->fresh()->name);
         $this->assertDatabaseMissing('attribute_values', ['id' => $red->id]);
         $this->assertDatabaseHas('attribute_values', [

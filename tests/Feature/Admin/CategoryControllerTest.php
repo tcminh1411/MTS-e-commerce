@@ -40,7 +40,7 @@ class CategoryControllerTest extends TestCase
             ->get(route('admin.categories.index', ['q' => 'laptop']))
             ->assertOk()
             ->assertSee('Laptop')
-            ->assertDontSee('Điện thoại');
+            ->assertViewHas('categories', fn ($page) => $page->pluck('name')->all() === ['Laptop']);
     }
 
     public function test_create_form_displays_category_options_as_a_hierarchy(): void
@@ -63,9 +63,10 @@ class CategoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.categories.create'))
             ->assertOk()
-            ->assertSee('Điện tử')
-            ->assertSee('--- Điện thoại')
-            ->assertSee('--- --- Android');
+            ->assertSeeTextInOrder(['Điện tử', 'Điện thoại', 'Android'])
+            ->assertViewHas('categories', fn (array $tree) =>
+                collect($tree)->pluck('display_name')->all() === ['Điện tử', '---Điện thoại', '------Android']
+            );
     }
 
     public function test_edit_form_hides_category_and_its_descendants_from_parent_options(): void

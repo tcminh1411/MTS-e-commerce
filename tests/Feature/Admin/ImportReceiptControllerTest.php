@@ -275,8 +275,8 @@ class ImportReceiptControllerTest extends TestCase
         $this->actingAs($warehouseUser)
             ->get(route('admin.import_receipts.show', $draftReceipt))
             ->assertOk()
-            ->assertSee(route('admin.import_receipts.edit', $draftReceipt), false)
-            ->assertSee('inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-indigo-50 px-3 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50', false)
+            ->assertDontSee(route('admin.import_receipts.edit', $completedReceipt), false)
+            ->assertSee('href="'.route('admin.import_receipts.edit', $draftReceipt).'"', false)
             ->assertSee('Sửa', false);
 
         $this->get(route('admin.import_receipts.index'))

@@ -37,7 +37,8 @@ class StockAvailableMailTest extends TestCase
         $mail->assertSeeInHtml('Blue');
         $mail->assertSeeInHtml('3');
         $mail->assertSeeInHtml('PHONE-BLUE');
-        $mail->assertSeeInHtml('90.000 ₫');
+        $text = html_entity_decode(strip_tags($mail->render()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $this->assertMatchesRegularExpression('/(?<![0-9.])90\.000[\s\p{Z}]+₫/u', $text);
         $mail->assertSeeInHtml(url('/products/phone'));
     }
 }

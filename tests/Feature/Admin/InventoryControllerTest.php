@@ -130,9 +130,8 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
-                'product_variant_id' => $variant->id,
                 'type' => 'in',
-                'quantity' => 10,
+                'variants' => [['id' => $variant->id, 'quantity' => 10]],
             ])
             ->assertSessionHasErrors('product_variant_id');
 
@@ -153,9 +152,8 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
-                'product_variant_id' => $variant->id,
                 'type' => 'in',
-                'quantity' => 10,
+                'variants' => [['id' => $variant->id, 'quantity' => 10]],
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -179,13 +177,18 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
-                'product_variant_id' => $variant->id,
                 'type' => 'out',
-                'quantity' => 3,
+                'variants' => [['id' => $variant->id, 'quantity' => 3]],
             ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $this->assertSame(7, Inventory::first()->quantity);
+        $this->assertSame(7, $variant->fresh()->stock);
+        $this->assertDatabaseHas('stock_movements', [
+            'warehouse_id' => $warehouse->id, 'product_variant_id' => $variant->id,
+            'type' => 'out', 'quantity' => -3, 'stock_before' => 10, 'stock_after' => 7,
+        ]);
     }
 
     public function test_export_rejects_when_stock_insufficient(): void
@@ -196,9 +199,8 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
-                'product_variant_id' => $variant->id,
                 'type' => 'out',
-                'quantity' => 5,
+                'variants' => [['id' => $variant->id, 'quantity' => 5]],
             ])
             ->assertSessionHasErrors('quantity');
 
@@ -213,11 +215,11 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
-                'product_variant_id' => $variant->id,
                 'type' => 'adjust',
-                'quantity' => 42,
+                'variants' => [['id' => $variant->id, 'quantity' => 42]],
             ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $this->assertSame(42, Inventory::first()->quantity);
         $this->assertSame(42, $variant->fresh()->stock);
@@ -237,12 +239,68 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
-                'product_variant_id' => $variant->id,
                 'type' => 'in',
-                'quantity' => 10,
-            ]);
+                'variants' => [['id' => $variant->id, 'quantity' => 10]],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
-        Mail::assertSent(StockAvailableMail::class);
+        $this->assertSame(10, $variant->fresh()->stock);
+        Mail::assertSent(StockAvailableMail::class, fn ($mail) =>
+            $mail->hasTo('buyer@example.com') && $mail->variant->is($variant)
+        );
+        Mail::assertSent(StockAvailableMail::class, 1);
+        $this->assertNotNull(StockAlert::where('variant_id', $variant->id)->value('notified_at'));
+    }
+
+    public function test_manual_adjustment_requires_login_and_permission(): void
+    {
+        $url = route('admin.inventories.store');
+        $this->post($url, [])->assertRedirect(route('login'));
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+        $this->actingAs($customer)->post($url, [])->assertForbidden();
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_negative_batch_quantity_is_rejected_before_writing(): void
+    {
+        [$warehouse, $variant] = $this->setupInventory(3);
+        $this->actingAs($this->admin())->post(route('admin.inventories.store'), [
+            'warehouse_id' => $warehouse->id,
+            'type' => 'adjust',
+            'variants' => [['id' => $variant->id, 'quantity' => -1]],
+        ])->assertSessionHasErrors('variants.0.quantity');
+        $this->assertSame(3, $variant->fresh()->stock);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_failed_second_export_rolls_back_the_entire_batch(): void
+    {
+        [$warehouse, $first] = $this->setupInventory(5);
+        $second = $first->replicate();
+        $second->fill(['sku' => 'SECOND-OUT', 'is_default' => false, 'stock' => 1])->save();
+        Inventory::create([
+            'warehouse_id' => $warehouse->id, 'product_variant_id' => $second->id, 'quantity' => 1,
+        ]);
+
+        $this->actingAs($this->admin())->post(route('admin.inventories.store'), [
+            'warehouse_id' => $warehouse->id,
+            'type' => 'out',
+            'variants' => [
+                ['id' => $first->id, 'quantity' => 2],
+                ['id' => $second->id, 'quantity' => 2],
+            ],
+        ])->assertSessionHasErrors('quantity');
+
+        foreach ([$first, $second] as $variant) {
+            $this->assertSame($variant->stock, $variant->fresh()->stock);
+            $this->assertDatabaseHas('inventories', [
+                'warehouse_id' => $warehouse->id, 'product_variant_id' => $variant->id,
+                'quantity' => $variant->stock,
+            ]);
+        }
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     private function admin(): User
