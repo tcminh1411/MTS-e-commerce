@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\BannerRequest;
 use App\Models\Banner;
 use Illuminate\Http\Request;
@@ -13,6 +14,14 @@ class BannerController extends Controller
 {
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'active_state' => ['nullable', 'string', 'in:active,inactive'],
+        ]);
+
+        $columnMap = [
+            4 => 'sort_order',
+        ];
+
         $position = $request->query('position');
         $keyword = trim((string) $request->query('q'));
 
@@ -29,7 +38,8 @@ class BannerController extends Controller
                         ->orWhere('link', 'like', "%{$keyword}%");
                 });
             })
-            ->paginate(15)
+            ->when(isset($extra['active_state']), fn ($q) => $q->where('is_active', $extra['active_state'] === 'active'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap, defaultHasKey: true))->paginate(15)
             ->withQueryString();
 
         $counts = [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\PageRequest;
 use App\Models\Page;
 use Illuminate\Http\Request;
@@ -12,6 +13,15 @@ class PageController extends Controller
 {
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'footer' => ['nullable', 'string', 'in:yes,no'],
+        ]);
+
+        $columnMap = [
+            1 => 'title',
+            5 => 'updated_at',
+        ];
+
         $query = Page::query();
 
         if ($request->filled('q')) {
@@ -26,7 +36,10 @@ class PageController extends Controller
             $query->where('is_active', $request->input('status') === 'active');
         }
 
-        $pages = $query->orderByDesc('updated_at')->paginate(15)->withQueryString();
+        $pages = $query->orderByDesc('updated_at')
+            ->when(isset($extra['footer']), fn ($q) => $q->where('show_in_footer', $extra['footer'] === 'yes'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
 
         return view('admin.pages.index', compact('pages'));
     }

@@ -9,8 +9,7 @@
 
     {{-- ==================== FILTER ==================== --}}
     <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow">
-        <form method="GET" action="{{ route('admin.orders.index') }}"
-            class="grid grid-cols-2 items-end gap-2 sm:gap-3 sm:grid-cols-3 lg:grid-cols-8">
+        <x-admin.filter-panel :fields="['status', 'payment_status', 'payment_method', 'date_from', 'date_to']" placeholder="Mã đơn / SĐT / Tên / Email" search-name="search">
             <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Trạng thái đơn
                 </x-admin.label>
@@ -23,7 +22,6 @@
                     @endforeach
                 </x-admin.select>
             </div>
-
             <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Thanh toán
                 </x-admin.label>
@@ -37,38 +35,10 @@
                     @endforeach
                 </x-admin.select>
             </div>
-
-            <div class="min-w-0 col-span-2 sm:col-span-1 lg:col-span-2">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
-                <x-admin.input type="text" name="search" value="{{ $filters['search'] ?? '' }}"
-                    placeholder="Mã đơn / SĐT / Tên / Email"
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-            </div>
-
-            <div class="min-w-0">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Từ ngày</x-admin.label>
-                <x-admin.input type="date" name="date_from" value="{{ $filters['date_from'] ?? '' }}"
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-            </div>
-
-            <div class="min-w-0">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Đến ngày</x-admin.label>
-                <x-admin.input type="date" name="date_to" value="{{ $filters['date_to'] ?? '' }}"
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-            </div>
-            <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2 col-span-2 sm:col-span-1 lg:col-span-2">
-                <button type="submit"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                    Lọc
-                </button>
-                @if (request()->anyFilled(['status', 'payment_status', 'search', 'date_from', 'date_to']))
-                    <a href="{{ route('admin.orders.index') }}"
-                        class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                        Xóa lọc
-                    </a>
-                @endif
-            </div>
-        </form>
+            <x-admin.list-filter name="payment_method" label="Phương thức" :options="['cod' => 'COD', 'vnpay' => 'VNPay']" />
+            <x-admin.list-filter name="date_from" label="Ngày tạo từ" kind="date" />
+            <x-admin.list-filter name="date_to" label="Đến ngày" kind="date" />
+        </x-admin.filter-panel>
     </div>
 
     {{-- ==================== TABLE ==================== --}}
@@ -87,13 +57,13 @@
                             <x-admin.sort-button label="Tổng tiền" :column="2" />
                         </th>
                         <th class="px-4 py-3 text-center">
-                            <x-admin.sort-button label="Trạng thái" :column="3" />
+                            Trạng thái
                         </th>
                         <th class="px-4 py-3 text-center">
-                            <x-admin.sort-button label="Thanh toán" :column="4" />
+                            Thanh toán
                         </th>
                         <th class="px-4 py-3 text-center">
-                            <x-admin.sort-button label="Ngày tạo" :column="5" />
+                            Ngày tạo
                         </th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\SupplierRequest;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
@@ -11,6 +12,10 @@ class SupplierController extends Controller
 {
     public function index(Request $request)
     {
+        $columnMap = [
+            0 => 'name',
+        ];
+
         $query = Supplier::query();
 
         if ($request->filled('q')) {
@@ -31,7 +36,9 @@ class SupplierController extends Controller
             }
         }
 
-        $suppliers = $query->orderBy('name')->paginate(15)->withQueryString();
+        $suppliers = $query->orderBy('name')
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
 
         return view('admin.suppliers.index', compact('suppliers'));
     }

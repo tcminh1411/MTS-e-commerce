@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\BrandRequest;
 use App\Models\Brand;
 use Illuminate\Http\Request;
@@ -14,6 +15,15 @@ class BrandController extends Controller
 {
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'active_state' => ['nullable', 'string', 'in:active,inactive'],
+        ]);
+
+        $columnMap = [
+            1 => 'name',
+            3 => 'products_count',
+        ];
+
         $keyword = trim((string) $request->query('q'));
 
         $brands = Brand::query()
@@ -25,6 +35,8 @@ class BrandController extends Controller
                 });
             })
             ->orderBy('name')
+            ->when(isset($extra['active_state']), fn ($q) => $q->where('is_active', $extra['active_state'] === 'active'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(20)
             ->withQueryString();
 

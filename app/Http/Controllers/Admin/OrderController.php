@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Warehouse;
@@ -45,17 +46,25 @@ class OrderController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(array_keys(self::STATUSES))],
+            'payment_method' => ['nullable', 'string', 'in:cod,vnpay'],
             'payment_status' => ['nullable', Rule::in(array_keys(self::PAYMENT_STATUSES))],
             'search' => ['nullable', 'string', 'max:100'],
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('date_from'), 'after_or_equal:date_from')],
         ]);
+
+        $columnMap = [
+            0 => 'order_number',
+            1 => 'recipient_name',
+            2 => 'total',
+        ];
+        $columnMap += array_combine($columnMap, $columnMap) + ['id' => 'id'];
 
         $orders = Order::query()
             ->with(['user:id,full_name,email'])
             ->when(! empty($filters['status']), fn ($q) => $q->where('status', $filters['status']))
             ->when(! empty($filters['payment_status']), fn ($q) => $q->where('payment_status', $filters['payment_status']))
-            ->when(! empty($filters['search']), function ($q) use ($filters) {
+            ->when(filled($filters['search'] ?? null), function ($q) use ($filters) {
                 $kw = trim($filters['search']);
                 $q->where(function ($sub) use ($kw) {
                     $sub->where('order_number', 'like', "%{$kw}%")
@@ -64,9 +73,10 @@ class OrderController extends Controller
                         ->orWhere('recipient_email', 'like', "%{$kw}%");
                 });
             })
-            ->when(! empty($filters['date_from']), fn ($q) => $q->whereDate('created_at', '>=', $filters['date_from']))
-            ->when(! empty($filters['date_to']), fn ($q) => $q->whereDate('created_at', '<=', $filters['date_to']))
-            ->latest('id')
+            ->when(! empty($filters['date_from']), fn ($q) => $q->where('created_at', '>=', $filters['date_from'].' 00:00:00'))
+            ->when(! empty($filters['date_to']), fn ($q) => $q->where('created_at', '<', \Carbon\CarbonImmutable::parse($filters['date_to'])->addDay()->startOfDay()))
+            ->when(isset($filters['payment_method']), fn ($q) => $q->where('payment_method', $filters['payment_method']))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(20)
             ->withQueryString();
 

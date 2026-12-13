@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\ProductRequest;
 use App\Models\Attribute;
 use App\Models\Brand;
@@ -24,35 +25,61 @@ class ProductController extends Controller
         $q = Product::with(['category', 'brand'])
             ->withCount('images');
 
-        if ($kw = request('q')) {
+        if (request()->filled('q')) {
+            $kw = trim((string) request('q'));
             $q->where(fn ($x) => $x->where('name', 'like', "%{$kw}%")
                 ->orWhere('sku', 'like', "%{$kw}%"));
         }
 
-        if ($cat = request('category_id')) {
-            // Lấy cả danh mục con, để chọn cha vẫn thấy hàng của con
-            $categoryIds = Category::query()
-                ->where('id', $cat)
-                ->orWhere('parent_id', $cat)
-                ->pluck('id')
-                ->toArray();
-
-            // Nếu cây có nhiều hơn 2 cấp thì dùng đệ quy này thay cho 2 dòng trên:
-            // $categoryIds = Category::treeForSelect() ... // xem ghi chú bên dưới
-
-            $q->whereIn('category_id', $categoryIds);
+        if (request()->filled('category_id')) {
+            $children = Category::query()->get(['id', 'parent_id'])->groupBy('parent_id');
+            $pending = [request()->integer('category_id')];
+            $seen = [];
+            while ($pending !== []) {
+                $id = array_pop($pending);
+                if (isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
+                foreach ($children->get($id, []) as $child) {
+                    $pending[] = $child->id;
+                }
+            }
+            $q->whereIn('category_id', array_keys($seen));
         }
 
         if ($st = request('status')) {
             $q->where('status', $st);
         }
 
-        $products = $q->latest('id')->paginate(15)->withQueryString();
+        $extra = request()->validate([
+            'brand_id' => ['nullable', 'integer', 'min:1'],
+            'min_price' => ['nullable', 'integer', 'min:0', 'max:9999999999999'],
+            'max_price' => ['nullable', 'integer', 'min:0', 'max:9999999999999', \Illuminate\Validation\Rule::when(request()->filled('min_price'), 'gte:min_price')],
+            'stock_state' => ['nullable', 'string', 'in:in,out'],
+        ]);
+        $inStock = fn ($v) => $v->where('status', 'active')->where('stock', '>', 0);
 
-        // CHỖ QUAN TRỌNG: Đổi dòng này
+        $effectivePrice = 'CASE WHEN sale_price < price THEN sale_price ELSE price END';
+        $columnMap = [
+            1 => 'name',
+            4 => fn () => \Illuminate\Support\Facades\DB::raw($effectivePrice),
+        ];
+
+        $products = $q
+            ->when(isset($extra['brand_id']), fn ($q) => $q->where('brand_id', $extra['brand_id']))
+            ->when(isset($extra['min_price']), fn ($q) => $q->whereRaw("($effectivePrice) >= ?", [$extra['min_price']]))
+            ->when(isset($extra['max_price']), fn ($q) => $q->whereRaw("($effectivePrice) <= ?", [$extra['max_price']]))
+            ->when(($extra['stock_state'] ?? null) === 'in', fn ($q) => $q->whereHas('variants', $inStock))
+            ->when(($extra['stock_state'] ?? null) === 'out', fn ($q) => $q->whereDoesntHave('variants', $inStock))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
+
         $categories = Category::treeForSelect();
 
-        return view('admin.products.index', compact('products', 'categories'));
+        $brandOptions = Brand::query()->orderBy('name')->pluck('name', 'id')->all();
+
+        return view('admin.products.index', compact('brandOptions', 'products', 'categories'));
     }
 
     public function create(): View

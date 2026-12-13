@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\CategoryRequest;
 use App\Models\Category;
 use Illuminate\Http\Request;
@@ -14,6 +15,17 @@ class CategoryController extends Controller
 {
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'parent' => ['nullable', 'regex:/^(root|[1-9][0-9]{0,17})$/'],
+            'active_state' => ['nullable', 'string', 'in:active,inactive'],
+        ]);
+
+        $columnMap = [
+            1 => 'name',
+            3 => 'products_count',
+            4 => 'sort_order',
+        ];
+
         $keyword = trim((string) $request->query('q'));
 
         $categories = Category::query()
@@ -25,12 +37,17 @@ class CategoryController extends Controller
                         ->orWhere('slug', 'like', "%{$keyword}%");
                 });
             })
-            ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderBy('sort_order')->orderBy('name')
+            ->when(($extra['parent'] ?? null) === 'root', fn ($q) => $q->whereNull('parent_id'))
+            ->when(isset($extra['parent']) && $extra['parent'] !== 'root', fn ($q) => $q->where('parent_id', $extra['parent']))
+            ->when(isset($extra['active_state']), fn ($q) => $q->where('is_active', $extra['active_state'] === 'active'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.categories.index', compact('categories', 'keyword'));
+        $parentOptions = ['root' => 'Không có cha'] + collect(Category::treeForSelect())->pluck('display_name', 'id')->all();
+
+        return view('admin.categories.index', compact('parentOptions', 'categories', 'keyword'));
     }
 
     public function create()

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 
@@ -14,9 +15,25 @@ class WarehouseController extends Controller
      */
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'active_state' => ['nullable', 'string', 'in:active,inactive'],
+        ]);
+
+        $columnMap = [
+            1 => 'name',
+            4 => 'products_count',
+        ];
+
         $keyword = trim((string) $request->input('q'));
 
         $warehouses = Warehouse::query()
+            ->addSelect([
+                'products_count' => \App\Models\Product::query()
+                    ->selectRaw('COUNT(DISTINCT products.id)')
+                    ->join('product_variants', 'product_variants.product_id', '=', 'products.id')
+                    ->join('inventories', 'inventories.product_variant_id', '=', 'product_variants.id')
+                    ->whereColumn('inventories.warehouse_id', 'warehouses.id'),
+            ])
             ->when($keyword !== '', function ($query) use ($keyword) {
                 $query->where(function ($q) use ($keyword) {
                     $q->where('name', 'like', "%{$keyword}%")
@@ -25,7 +42,8 @@ class WarehouseController extends Controller
             })
             ->withCount('inventories')
             ->orderBy('id')
-            ->paginate(15)
+            ->when(isset($extra['active_state']), fn ($q) => $q->where('is_active', $extra['active_state'] === 'active'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap, defaultHasKey: true))->paginate(15)
             ->withQueryString();
 
         return view('admin.warehouses.index', compact('warehouses', 'keyword'));

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Post;
 use App\Models\PostCategory;
 use Illuminate\Http\Request;
@@ -14,6 +15,17 @@ class PostController extends Controller
 {
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', \Illuminate\Validation\Rule::when(request()->filled('date_from'), 'after_or_equal:date_from')],
+        ]);
+
+        $columnMap = [
+            2 => 'title',
+            5 => 'view_count',
+            6 => 'published_at',
+        ];
+
         $query = Post::with('category');
 
         if ($request->filled('q')) {
@@ -32,7 +44,11 @@ class PostController extends Controller
             $query->where('post_category_id', $request->input('category'));
         }
 
-        $posts = $query->orderByDesc('updated_at')->paginate(15)->withQueryString();
+        $posts = $query->orderByDesc('updated_at')
+            ->when(isset($extra['date_from']), fn ($q) => $q->where('published_at', '>=', $extra['date_from'].' 00:00:00'))
+            ->when(isset($extra['date_to']), fn ($q) => $q->where('published_at', '<', \Carbon\CarbonImmutable::parse($extra['date_to'])->addDay()->startOfDay()))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
         $categories = PostCategory::ordered()->get();
 
         return view('admin.posts.index', compact('posts', 'categories'));

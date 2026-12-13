@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,15 @@ class UserController extends Controller
 
     public function index(Request $request): View
     {
+        $extra = request()->validate([
+            'account_status' => ['nullable', 'string', 'in:active,inactive'],
+            'role' => ['nullable', 'string', 'max:125'],
+        ]);
+
+        $columnMap = [
+            0 => 'full_name',
+        ];
+
         $type = $request->query('type', 'admin');
         abort_unless(is_string($type) && in_array($type, ['admin', 'user'], true), 404);
 
@@ -50,9 +60,19 @@ class UserController extends Controller
                 });
             });
 
-        $users = $usersQuery->orderByDesc('id')->paginate(15)->withQueryString();
+        $users = $usersQuery
+            ->when(isset($extra['account_status']), fn ($q) => $q->where('status', $extra['account_status']))
+            ->when(isset($extra['role']), fn ($q) => $q->whereHas('roles', fn ($roles) => $roles->where('roles.name', $extra['role'])->where('guard_name', 'web')))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
 
-        return view('admin.users.index', compact('users', 'type', 'keyword'));
+        $roleOptions = Role::query()->where('guard_name', 'web')
+            ->when($type === 'admin',
+                fn ($roles) => $roles->whereIn('name', self::ADMIN_ACCOUNT_ROLES),
+                fn ($roles) => $roles->whereNotIn('name', self::ADMIN_ACCOUNT_ROLES))
+            ->orderBy('name')->pluck('name', 'name')->all();
+
+        return view('admin.users.index', compact('roleOptions', 'users', 'type', 'keyword'));
     }
 
     public function create(): View

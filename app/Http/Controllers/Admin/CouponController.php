@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Coupon;
@@ -18,7 +19,25 @@ class CouponController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Coupon::query()->withCount('usages')->latest('id');
+        $extra = request()->validate([
+            'discount_type' => ['nullable', 'string', 'in:fixed,percent'],
+            'quota' => ['nullable', 'string', 'in:exhausted,available'],
+        ]);
+
+        $columnMap = [
+            1 => 'code',
+            3 => 'value',
+            5 => 'used_count',
+            6 => 'starts_at',
+        ];
+
+        $query = Coupon::query()->withCount('usages')
+            ->when(isset($extra['discount_type']), fn ($q) => $q->where('type', $extra['discount_type']))
+            ->when(($extra['quota'] ?? null) === 'exhausted', fn ($q) => $q
+                ->whereNotNull('usage_limit')->whereColumn('used_count', '>=', 'usage_limit'))
+            ->when(($extra['quota'] ?? null) === 'available', fn ($q) => $q
+                ->where(fn ($sub) => $sub->whereNull('usage_limit')->orWhereColumn('used_count', '<', 'usage_limit')))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap));
 
         // Filter theo trạng thái
         $status = $request->input('status');

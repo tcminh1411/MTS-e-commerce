@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\ImportReceiptRequest;
 use App\Models\ImportReceipt;
 use App\Models\Inventory;
@@ -22,6 +23,18 @@ class ImportReceiptController extends Controller
 
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'warehouse_id' => ['nullable', 'integer', 'min:1'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', \Illuminate\Validation\Rule::when(request()->filled('date_from'), 'after_or_equal:date_from')],
+        ]);
+
+        $columnMap = [
+            0 => 'code',
+            3 => 'total',
+            5 => 'created_at',
+        ];
+
         $query = ImportReceipt::with(['supplier:id,name', 'warehouse:id,name', 'creator:id,full_name'])
             ->withCount('details');
 
@@ -41,10 +54,17 @@ class ImportReceiptController extends Controller
             $query->where('supplier_id', $request->input('supplier'));
         }
 
-        $receipts = $query->latest('id')->paginate(15)->withQueryString();
+        $receipts = $query
+            ->when(isset($extra['warehouse_id']), fn ($q) => $q->where('warehouse_id', $extra['warehouse_id']))
+            ->when(isset($extra['date_from']), fn ($q) => $q->where('created_at', '>=', $extra['date_from'].' 00:00:00'))
+            ->when(isset($extra['date_to']), fn ($q) => $q->where('created_at', '<', \Carbon\CarbonImmutable::parse($extra['date_to'])->addDay()->startOfDay()))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
 
-        return view('admin.import_receipts.index', compact('receipts', 'suppliers'));
+        $warehouseOptions = Warehouse::query()->orderBy('name')->pluck('name', 'id')->all();
+
+        return view('admin.import_receipts.index', compact('warehouseOptions', 'receipts', 'suppliers'));
     }
 
     public function create()

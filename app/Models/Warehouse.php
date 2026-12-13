@@ -29,4 +29,16 @@ class Warehouse extends Model
     {
         return $this->hasMany(StockMovement::class);
     }
+
+    public function variants()
+    {
+        return $this->hasManyThrough(
+            \App\Models\ProductVariant::class,
+            \App\Models\Inventory::class,
+            'warehouse_id',
+            'id',
+            'id',
+            'product_variant_id'
+        );
+    }
 }

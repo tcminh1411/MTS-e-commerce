@@ -9,17 +9,8 @@
 
     {{-- FILTER --}}
     <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow">
-        <form method="GET" action="{{ route('admin.orders.returns.index') }}"
-            class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-12">
-            <div class="min-w-0 lg:col-span-5">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Tìm theo mã đơn
-                </x-admin.label>
-                <x-admin.input type="text" name="search" value="{{ request('search') }}"
-                    placeholder="VD: ORD-20261009-0001"
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-            </div>
-
-            <div class="min-w-0 lg:col-span-3">
+        <x-admin.filter-panel :fields="['status', 'date_from', 'date_to']" placeholder="VD: ORD-20261009-0001" search-name="search">
+            <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Trạng thái
                 </x-admin.label>
                 <x-admin.select name="status" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
@@ -31,19 +22,9 @@
                     @endforeach
                 </x-admin.select>
             </div>
-            <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2 col-span-2 lg:col-span-4">
-                <button type="submit"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                    Lọc
-                </button>
-                @if (request()->anyFilled(['search', 'status']))
-                    <a href="{{ route('admin.orders.returns.index') }}"
-                        class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                        Xóa lọc
-                    </a>
-                @endif
-            </div>
-        </form>
+            <x-admin.list-filter name="date_from" label="Ngày yêu cầu từ" kind="date" />
+            <x-admin.list-filter name="date_to" label="Đến ngày" kind="date" />
+        </x-admin.filter-panel>
     </div>
 
     {{-- TABLE --}}
@@ -57,10 +38,10 @@
                     </th>
                     <th class="px-4 py-3">Khách hàng</th>
                     <th class="px-4 py-3 text-right">
-                        <x-admin.sort-button label="Tổng đơn" :column="3" />
+                        Tổng đơn
                     </th>
                     <th class="px-4 py-3">
-                        <x-admin.sort-button label="Trạng thái" :column="4" />
+                        Trạng thái
                     </th>
                     <th class="px-4 py-3">
                         <x-admin.sort-button label="Ngày yêu cầu" :column="5" />

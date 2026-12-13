@@ -197,6 +197,8 @@ window.addEventListener('pagehide', () => {
 });
 
 document.addEventListener('submit', (event) => {
+        // Skip GET filter forms - không chặn filter server-side
+        if ((event.target.method || '').toLowerCase() === 'get') return;
     const form = event.target;
 
     if (!(form instanceof HTMLFormElement) || event.defaultPrevented) {

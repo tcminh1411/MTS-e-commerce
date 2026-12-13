@@ -13,53 +13,14 @@
         </h2>
     </div>
 
-    <form method="GET" action="{{ route('admin.reviews.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        <div class="min-w-0 lg:col-span-3">
-            <x-admin.label for="review-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm
-            </x-admin.label>
-            <x-admin.input type="text" name="q" value="{{ $search }}" placeholder="Tìm theo sản phẩm / user..."
-                id="review-search"
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-        </div>
-        @if ($visibility)
-        <x-admin.input type="hidden" name="visibility" value="{{ $visibility }}" />
-        @endif
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Tìm
-            </button>
-            @if (request()->anyFilled(['q']))
-                <a href="{{ route('admin.reviews.index', $visibility ? ['visibility' => $visibility] : []) }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
-
-    {{-- Filter tabs --}}
-    <div class="grid grid-cols-3 gap-2 text-xs
-            [&>a]:flex [&>a]:items-center [&>a]:justify-center [&>a]:text-center
-            sm:flex sm:flex-wrap sm:items-center sm:text-sm">
-        @php
-        $tabs = [
-        '' => ['all', 'Tất cả'],
-        'visible' => ['visible', 'Đang hiển thị'],
-        'hidden' => ['hidden', 'Đã ẩn'],
-        ];
-        @endphp
-        @foreach ($tabs as $key => [$countKey, $label])
-        @php $active = ($visibility ?? '') === $key; @endphp
-        <a href="{{ route('admin.reviews.index', array_filter(['visibility' => $key ?: null, 'q' => $search ?: null])) }}"
-            class="px-3 py-1.5 rounded-full border {{ $active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
-            {{ $label }}
-            <span class="ml-1 {{ $active ? 'text-indigo-100' : 'text-gray-500' }} text-xs sm:text-sm">
-                ({{ $counts[$countKey] }})
-            </span>
-        </a>
-        @endforeach
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['visibility', 'rating', 'date_from', 'date_to']" placeholder="Tìm theo sản phẩm / user..." input-id="review-search">
+            <x-admin.list-filter name="visibility" label="Hiển thị"
+                :options="['visible' => 'Đang hiện ('.$counts['visible'].')', 'hidden' => 'Đã ẩn ('.$counts['hidden'].')']" />
+            <x-admin.list-filter name="rating" label="Số sao" :options="['5' => '5 sao', '4' => '4 sao', '3' => '3 sao', '2' => '2 sao', '1' => '1 sao']" />
+            <x-admin.list-filter name="date_from" label="Ngày đánh giá từ" kind="date" />
+            <x-admin.list-filter name="date_to" label="Đến ngày" kind="date" />
+        </x-admin.filter-panel>
     </div>
 
     {{-- Table --}}
@@ -85,17 +46,17 @@
                     <tr>
                         <th class="px-3 py-2">#</th>
                         <th class="px-3 py-2">
-                            <x-admin.sort-button label="Sản phẩm" :column="1" />
+                            Sản phẩm
                         </th>
                         <th class="px-3 py-2">
-                            <x-admin.sort-button label="Người viết" :column="2" />
+                            Người viết
                         </th>
                         <th class="px-3 py-2">
                             <x-admin.sort-button label="Sao" :column="3" />
                         </th>
                         <th class="px-3 py-2">Nội dung</th>
                         <th class="px-3 py-2">
-                            <x-admin.sort-button label="Hiển thị" :column="5" />
+                            Hiển thị
                         </th>
                         <th class="px-3 py-2">Hành động</th>
                     </tr>

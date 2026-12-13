@@ -166,7 +166,16 @@ class DashboardController extends Controller
         // ===== 6. LOW STOCK =====
         $lowStocks = Inventory::whereColumn('quantity', '<=', 'low_stock_threshold')
             ->whereHas('variant.product')->with(['variant.product', 'warehouse'])
-            ->orderBy('quantity')->limit(10)->get();
+            ->orderBy('quantity')->orderBy('id')->limit(10)->get();
+
+        // Keep the same ten lowest stock entries when sorting their display.
+        if (in_array($request->query('sort'), ['0', 0], true)) {
+            $lowStocks = $lowStocks->sortBy(
+                fn ($item) => $item->variant?->product?->name ?? '',
+                SORT_NATURAL | SORT_FLAG_CASE,
+                $request->query('direction') !== 'asc'
+            )->values();
+        }
 
         return view('admin.dashboard', compact(
             'period',

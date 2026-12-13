@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\FaqRequest;
 use App\Models\Faq;
 use Illuminate\Http\Request;
@@ -15,6 +16,14 @@ class FaqController extends Controller
      */
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'active_state' => ['nullable', 'string', 'in:active,inactive'],
+        ]);
+
+        $columnMap = [
+            0 => 'sort_order',
+        ];
+
         $search = trim((string) $request->query('q'));
         $category = $request->query('category');
 
@@ -31,7 +40,9 @@ class FaqController extends Controller
             $query->where('category', $category);
         }
 
-        $faqs = $query->paginate(15)->withQueryString();
+        $faqs = $query
+            ->when(isset($extra['active_state']), fn ($q) => $q->where('is_active', $extra['active_state'] === 'active'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap, defaultHasKey: true))->paginate(15)->withQueryString();
 
         $counts = [
             'all' => Faq::count(),

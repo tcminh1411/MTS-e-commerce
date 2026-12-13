@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\Warehouse;
@@ -14,6 +15,19 @@ class InventoryController extends Controller
 {
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'stock_state' => ['nullable', 'string', 'in:out,low,ok'],
+        ]);
+
+        $columnMap = [
+            1 => fn () => \App\Models\ProductVariant::query()->select('product_variants.sku')->whereColumn('product_variants.id', 'inventories.product_variant_id'),
+            3 => fn () => \App\Models\Product::query()
+                ->select('products.name')
+                ->join('product_variants', 'product_variants.product_id', '=', 'products.id')
+                ->whereColumn('product_variants.id', 'inventories.product_variant_id'),
+            4 => 'quantity',
+        ];
+
         $warehouseId = $request->input('warehouse_id');
         $keyword = trim((string) $request->input('q'));
 
@@ -32,9 +46,12 @@ class InventoryController extends Controller
                         });
                 });
             })
-            ->orderBy('warehouse_id')
-            ->orderBy('id')
-            ->paginate(20)
+            ->orderBy('warehouse_id')->orderBy('id')
+            ->when(($extra['stock_state'] ?? null) === 'out', fn ($q) => $q->where('quantity', '<=', 0))
+            ->when(($extra['stock_state'] ?? null) === 'low', fn ($q) => $q
+                ->where('quantity', '>', 0)->whereColumn('quantity', '<=', 'low_stock_threshold'))
+            ->when(($extra['stock_state'] ?? null) === 'ok', fn ($q) => $q->where('quantity', '>', 0)->whereColumn('quantity', '>', 'low_stock_threshold'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap, defaultHasKey: true))->paginate(20)
             ->withQueryString();
 
         return view('admin.inventories.index', compact('inventories', 'warehouses', 'warehouseId', 'keyword'));

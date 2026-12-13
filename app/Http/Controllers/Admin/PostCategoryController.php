@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\PostCategory;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,12 @@ class PostCategoryController extends Controller
 {
     public function index(Request $request)
     {
+        $columnMap = [
+            1 => 'name',
+            3 => 'posts_count',
+            4 => 'sort_order',
+        ];
+
         $query = PostCategory::withCount('posts');
 
         if ($request->filled('q')) {
@@ -26,7 +33,9 @@ class PostCategoryController extends Controller
             $query->where('is_active', $request->input('status') === 'active');
         }
 
-        $categories = $query->ordered()->paginate(15)->withQueryString();
+        $categories = $query->ordered()
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
 
         return view('admin.post_categories.index', compact('categories'));
     }
