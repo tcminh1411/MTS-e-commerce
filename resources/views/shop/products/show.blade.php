@@ -85,6 +85,7 @@ init() {
             groups.get(option.groupId).values.set(option.valueId, {
                 id: option.valueId,
                 label: option.label,
+                swatch: option.swatch,
             });
         }
     }
@@ -119,6 +120,9 @@ init() {
     }
 },
 
+variantStyle(variant) {
+    return variant.options.find(option => option.swatch)?.swatch || {};
+},
 get selectedVariant() {
     return this.variants.find(variant => variant.id === this.selectedVariantId) ?? null;
 },
@@ -251,7 +255,7 @@ selectVariant(id) {
         <p class="text-sm text-gray-700 mb-5">{{ $product->short_description }}</p>
 
         <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <form method="POST" action="{{ route('cart.store') }}" class="flex w-full flex-col gap-2 sm:grid sm:grid-cols-[80px_minmax(0,1fr)_minmax(0,1fr)] sm:flex-1">
+            <form method="POST" action="{{ route('cart.store') }}" class="grid w-full min-w-0 grid-cols-2 gap-2 sm:grid-cols-[80px_minmax(0,1fr)_minmax(0,1fr)] sm:flex-1">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}" />
                 @if ($variantOptions->isNotEmpty())
@@ -259,7 +263,7 @@ selectVariant(id) {
                 @endif
 
                 @if ($variantOptions->isNotEmpty())
-                <div class="mb-2 w-full space-y-4 sm:col-span-3">
+                <div class="col-span-2 mb-2 w-full min-w-0 space-y-4 sm:col-span-3">
                     <template x-if="useGroups">
                         <div class="space-y-4">
                             <template x-for="group in groups" :key="group.id">
@@ -267,17 +271,17 @@ selectVariant(id) {
                                     <legend class="mb-2 text-sm font-semibold text-gray-800"
                                         x-text="group.name"></legend>
 
-                                    <div class="grid gap-2"
-                                        x-bind:style="{ gridTemplateColumns: `repeat(${Math.min(group.values.length, 4)}, minmax(0, 1fr))` }">
+                                    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] gap-2">
                                         <template x-for="value in group.values" :key="value.id">
                                             <x-shop.button type="button" variant="secondary" size="sm"
                                                 x-on:click="pick(group.id, value.id)"
                                                 x-bind:disabled="!canPick(group.id, value.id)"
+                                                x-bind:style="value.swatch || {}"
                                                 x-bind:aria-pressed="chosen[group.id] === value.id"
                                                 x-bind:class="chosen[group.id] === value.id
                                                 ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                                 : 'border-gray-300 bg-white text-gray-700'"
-                                                class="min-h-11 border px-4 enabled:hover:border-indigo-500 disabled:opacity-40"
+                                                class="min-w-0 aria-pressed:ring-2 aria-pressed:ring-indigo-600 aria-pressed:ring-offset-2 min-h-11 border !px-1 py-2 [overflow-wrap:anywhere] enabled:hover:border-indigo-500 disabled:opacity-40"
                                                 x-text="value.label"></x-shop.button>
                                         </template>
                                     </div>
@@ -290,15 +294,16 @@ selectVariant(id) {
                         <fieldset>
                             <legend class="mb-2 text-sm font-semibold">Phân loại</legend>
                             <div class="grid gap-2"
-                                x-bind:style="{ gridTemplateColumns: `repeat(${Math.min(variants.length, 4)}, minmax(0, 1fr))` }">
+                                x-bind:style="{ gridTemplateColumns: `repeat(${Math.min(variants.length, 2)}, minmax(0, 1fr))` }">
                                 <template x-for="variant in variants" :key="variant.id">
                                     <x-shop.button type="button" variant="secondary" size="sm"
                                         x-on:click="selectVariant(variant.id)"
+                                        x-bind:style="variantStyle(variant)"
                                         x-bind:aria-pressed="selectedVariantId === variant.id"
                                         x-bind:class="selectedVariantId === variant.id
                                         ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                         : 'border-gray-300 text-gray-700'"
-                                        class="min-h-11 border px-4 disabled:opacity-40"
+                                        class="min-w-0 aria-pressed:ring-2 aria-pressed:ring-indigo-600 aria-pressed:ring-offset-2 min-h-11 border !px-1 py-2 [overflow-wrap:anywhere] disabled:opacity-40"
                                         x-text="variant.name"></x-shop.button>
                                 </template>
                             </div>
@@ -309,13 +314,13 @@ selectVariant(id) {
 
                 <input type="number" name="quantity" value="1" min="1" max="99" x-model.number="quantity"
                     x-bind:max="99"
-                    x-bind:disabled="!canAddToCart" class="h-10 w-full rounded-lg border px-3 text-center text-sm sm:col-span-1" />
+                    x-bind:disabled="!canAddToCart" class="col-span-2 h-10 w-full rounded-lg border px-3 text-center text-sm sm:col-span-1" />
                 <x-shop.button type="submit" size="sm" x-bind:disabled="!canAddToCart"
-                    class="w-full whitespace-nowrap sm:col-span-1">
+                    class="min-h-11 w-full min-w-0 whitespace-nowrap !px-1 sm:col-span-1">
                     Thêm vào giỏ
                 </x-shop.button>
                 <x-shop.button type="submit" formaction="{{ route('checkout.buy-now') }}"
-                    x-bind:disabled="!canBuyNow" size="sm" class="w-full whitespace-nowrap sm:col-span-1 disabled:bg-gray-300 disabled:text-gray-600">
+                    x-bind:disabled="!canBuyNow" size="sm" class="min-h-11 w-full min-w-0 whitespace-nowrap !px-1 sm:col-span-1 disabled:bg-gray-300 disabled:text-gray-600">
                     Mua ngay
                 </x-shop.button>
             </form>

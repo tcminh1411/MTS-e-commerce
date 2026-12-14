@@ -28,7 +28,7 @@ class ProductControllerTest extends TestCase
             'slug' => 'mapped-color',
             'type' => 'color',
         ]);
-        $red = $color->values()->create(['value' => 'Red', 'slug' => 'mapped-red']);
+        $red = $color->values()->create(['value' => 'Red', 'slug' => 'mapped-red', 'color_code' => '#FF0000']);
         $blue = $color->values()->create(['value' => 'Blue', 'slug' => 'mapped-blue']);
         $size = Attribute::create([
             'name' => 'Size',
@@ -78,6 +78,10 @@ class ProductControllerTest extends TestCase
             'is_primary' => true,
         ]);
 
+        $this->assertSame(asset('storage/products/red.jpg'), $product->thumbnailFor($redLargeVariant));
+        $this->assertSame('https://example.com/blue.jpg', $product->thumbnailFor($blueVariant));
+        $this->assertSame(asset('storage/products/red.jpg'), $product->thumbnailFor(null));
+
         $this->get(route('products.show', $product->slug))
             ->assertOk()
             ->assertViewHas('variantOptions', function ($variants) use ($redVariant, $redLargeVariant, $blueVariant): bool {
@@ -85,11 +89,31 @@ class ProductControllerTest extends TestCase
                 $redLargeOption = $variants->firstWhere('id', $redLargeVariant->id);
                 $blueOption = $variants->firstWhere('id', $blueVariant->id);
 
-                return $redOption['image'] === asset('storage/products/red.jpg')
+                $swatch = collect($redOption['options'])->firstWhere('groupType', 'color')['swatch'];
+
+                return $swatch['backgroundColor'] === '#FF0000'
+                    && $swatch['color'] === '#000000'
+                    && $redOption['image'] === asset('storage/products/red.jpg')
                     && $redLargeOption['image'] === asset('storage/products/red.jpg')
                     && $blueOption['image'] === 'https://example.com/blue.jpg';
             })
             ->assertViewHas('colorImages', fn ($images): bool => $images[$red->id] === asset('storage/products/red.jpg'));
+    }
+
+    public function test_swatch_contrast_and_invalid_color_fallback(): void
+    {
+        $color = new Attribute(['type' => 'color']);
+        $value = $color->values()->make();
+        $value->setRelation('attribute', $color);
+        foreach (['#ffffff' => '#000000', '#111827' => '#ffffff', '#FFFF00' => '#000000'] as $bg => $fg) {
+            $value->color_code = $bg;
+            $this->assertSame($fg, $value->swatch()['color']);
+        }
+        $value->color_code = 'invalid';
+        $this->assertNull($value->swatch());
+        $value->color_code = '#334455';
+        $color->type = 'select';
+        $this->assertNull($value->swatch());
     }
 
     public function test_product_detail_exposes_active_variant_price_stock_and_image_for_selection(): void

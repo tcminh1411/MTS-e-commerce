@@ -93,7 +93,8 @@ class OrderController extends Controller
     {
         $order->load([
             'user:id,full_name,email',
-            'items.variant',
+            'items.product.images',
+            'items.variant.attributeValues.attribute',
             'shippingZone',
             'shippingRate',
             'statusHistory' => fn ($q) => $q->with('changedBy:id,full_name')->orderBy('id'),

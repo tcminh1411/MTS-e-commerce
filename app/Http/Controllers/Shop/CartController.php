@@ -22,8 +22,8 @@ class CartController extends Controller
         session()->forget('checkout.buy_now');
 
         $cart = $this->cart->current();
+        $cart->loadMissing('items.product.images', 'items.variant.attributeValues.attribute');
         $this->cart->refreshPrices($cart);
-        $cart->load('items.product.images', 'items.variant');
         $hasInsufficientStock = $this->cart->hasInsufficientStock($cart);
 
         return view('shop.cart.index', compact('cart', 'hasInsufficientStock'));

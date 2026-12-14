@@ -7,7 +7,6 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
@@ -91,9 +90,6 @@ class ProductController extends Controller
                 ->where('status', 'active')
                 ->with([
                     'attributeValues.attribute',
-                    'images' => fn ($images) => $images
-                        ->orderByDesc('is_primary')
-                        ->orderBy('sort_order'),
                 ]),
             'reviews' => fn ($q) => $q->where('is_visible', true)
                 ->with('user')->latest(),
@@ -103,17 +99,6 @@ class ProductController extends Controller
             ->firstOrFail();
 
         $variantOptions = $product->variants->map(function ($variant) use ($product) {
-            $colorValue = $variant->attributeValues
-                ->first(fn ($value) => $value->attribute->type === 'color');
-            $image = $colorValue
-                ? $product->images->firstWhere('attribute_value_id', $colorValue->id)?->url
-                : null;
-            $image ??= $variant->images->first()?->url
-                ?? $variant->image_url;
-            if ($image && ! Str::startsWith($image, ['http://', 'https://'])) {
-                $image = asset('storage/'.$image);
-            }
-
             return [
                 'id' => (int) $variant->id,
                 'options' => $variant->attributeValues->map(fn ($value) => [
@@ -122,6 +107,7 @@ class ProductController extends Controller
                     'groupType' => $value->attribute->type,
                     'valueId' => (int) $value->id,
                     'label' => $value->value,
+                    'swatch' => $value->swatch(),
                 ])->values()->all(),
                 'name' => $variant->display_name,
                 'price' => (float) $variant->price,
@@ -135,12 +121,13 @@ class ProductController extends Controller
                 'stock' => (int) $variant->stock,
                 'sku' => $variant->sku ?: $product->sku,
                 'weightGram' => $variant->weight_gram ?? $product->weight_gram,
-                'image' => $image,
+                'image' => $product->variantImageUrl($variant),
                 'isDefault' => $variant->is_default,
             ];
         })->values();
         $colorImages = $product->images
             ->whereNotNull('attribute_value_id')
+            ->unique('attribute_value_id')
             ->mapWithKeys(fn ($image) => [$image->attribute_value_id => $image->url])
             ->all();
 

@@ -62,8 +62,8 @@ class CheckoutController extends Controller
                     ->with('error', 'Giỏ hàng đang trống, vui lòng thêm sản phẩm trước khi thanh toán.');
             }
 
+            $cart->loadMissing(['items.product.images', 'items.variant.attributeValues.attribute']);
             $this->cartService->refreshPrices($cart);
-            $cart->loadMissing(['items.product', 'items.variant']);
 
             if ($this->cartService->hasInsufficientStock($cart)) {
                 return redirect()
@@ -321,7 +321,7 @@ class CheckoutController extends Controller
 
         $product = Product::query()
             ->active()
-            ->with('variants.attributeValues')
+            ->with(['images', 'variants.attributeValues.attribute'])
             ->find($productId);
 
         if (! $product) {
@@ -372,7 +372,7 @@ class CheckoutController extends Controller
             abort_unless($allowed, 403, 'Bạn không có quyền xem đơn này.');
         }
 
-        $order->load(['items', 'shippingZone', 'statusHistory']);
+        $order->load(['items.product.images', 'items.variant.attributeValues.attribute', 'shippingZone', 'statusHistory']);
 
         return view('shop.checkout.success', compact('order'));
     }

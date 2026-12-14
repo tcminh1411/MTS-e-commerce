@@ -57,9 +57,9 @@
                     </td>
                     <td data-card-field="photo" class="block min-w-0 px-0 py-0 md:table-cell md:px-4 md:py-3">
                         <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hình ảnh</span>
-                        @if ($inv->variant?->product?->thumbnail)
+                        @if ($photo = $inv->variant?->product?->thumbnailFor($inv->variant))
                         <img
-                        src="{{ $inv->variant?->product?->thumbnail }}"
+                        src="{{ $photo }}"
                         alt="{{ $inv->variant?->product?->name ?? 'Sản phẩm' }}"
                         loading="lazy"
                         class="h-12 w-12 rounded-lg object-cover"

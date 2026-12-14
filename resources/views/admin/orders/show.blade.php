@@ -165,6 +165,8 @@
                         <td
                             class="col-span-3 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0">
                             <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
+                            <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
+                                alt="" loading="lazy" class="float-left mr-2 mb-1 h-12 w-12 rounded-lg border border-gray-100 bg-white object-contain" />
                             <div class="font-medium">
                                 {{ $item->product_name }}
                             </div>

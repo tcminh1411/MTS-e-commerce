@@ -55,7 +55,8 @@ class OrderController extends Controller
         $this->authorizeOrderAccess($order);
 
         $order->load([
-            'items',
+            'items.product.images',
+            'items.variant.attributeValues.attribute',
             'reviews',
             'shippingZone',
             'shippingRate',
