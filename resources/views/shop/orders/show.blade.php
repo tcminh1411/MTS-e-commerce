@@ -186,6 +186,8 @@
                     @foreach ($order->items as $item)
                         <tr class="grid grid-cols-2 gap-x-3 gap-y-2 border-b py-3 last:border-0 md:table-row md:py-0">
                             <td class="col-span-2 block py-0 md:table-cell md:py-2">
+                                <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
+                                    alt="" loading="lazy" class="float-left mr-2 mb-1 h-11 w-11 rounded-lg border border-gray-100 bg-white object-contain" />
                                 <div class="break-words font-medium leading-tight">
                                     {{ $item->product_name }}
                                 </div>

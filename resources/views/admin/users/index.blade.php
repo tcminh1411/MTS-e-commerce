@@ -15,51 +15,32 @@
     </div>
 
     <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <a href="{{ route('admin.users.index', ['type' => 'admin']) }}"
+        <a href="{{ route('admin.users.index', ['type' => 'admin'] + request()->only(['q', 'sort', 'direction', 'account_status'])) }}"
             class="rounded-lg sm:rounded-xl px-1 sm:px-4 py-2 font-medium flex items-center justify-center text-center {{ $type === 'admin' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50' }} text-xs sm:text-sm">
             Tài khoản quản trị
         </a>
-        <a href="{{ route('admin.users.index', ['type' => 'user']) }}"
+        <a href="{{ route('admin.users.index', ['type' => 'user'] + request()->only(['q', 'sort', 'direction', 'account_status'])) }}"
             class="rounded-lg sm:rounded-xl px-1 sm:px-4 py-2 font-medium flex items-center justify-center text-center {{ $type === 'user' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50' }} text-xs sm:text-sm">
             Tài khoản người dùng
         </a>
     </div>
 
-    <form method="GET" action="{{ route('admin.users.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        <x-admin.input type="hidden" name="type" value="{{ $type }}" />
-        <div class="min-w-0 lg:col-span-3">
-            <x-admin.label for="account-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
-            <x-admin.input id="account-search" type="text" name="q" value="{{ $keyword }}"
-                placeholder="Tên, email hoặc số điện thoại..."
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-            @error ('q')
-            <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
-            @enderror
-        </div>
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Tìm
-            </button>
-            @if (request()->anyFilled(['q']))
-                <a href="{{ route('admin.users.index', ['type' => $type]) }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['account_status', 'role']" placeholder="Tên, email hoặc số điện thoại..." input-id="account-search" :account-type="$type">
+            <x-admin.list-filter name="account_status" label="Trạng thái" :options="['active' => 'Hoạt động', 'inactive' => 'Đã khóa']" />
+            <x-admin.list-filter name="role" label="Vai trò" :options="$roleOptions" />
+        </x-admin.filter-panel>
+    </div>
 
     <div class="overflow-visible bg-transparent">
         <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
             <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                 <tr>
                     <th class="px-4 py-3 text-left"><x-admin.sort-button label="Họ tên" :column="0" /></th>
-                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Email" :column="1" /></th>
+                    <th class="px-4 py-3 text-left">Email</th>
                     <th class="px-4 py-3 text-left">Điện thoại</th>
                     <th class="px-4 py-3 text-left">Vai trò</th>
-                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
+                    <th class="px-4 py-3 text-center">Trạng thái</th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>

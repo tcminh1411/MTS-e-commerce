@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách kho hàng trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Kho hàng')
 @section ('page_title', 'Kho hàng')
@@ -8,26 +7,11 @@
     <x-admin.list-page-header title="Danh sách kho hàng" :count="$warehouses->total()"
         :create-href="route('admin.warehouses.create')" create-label="Thêm kho" />
 
-    <form method="GET" action="{{ route('admin.warehouses.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        <div class="min-w-0 lg:col-span-3">
-            <x-admin.label for="warehouse-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
-            <x-admin.input id="warehouse-search" type="text" name="q" value="{{ $keyword }}" placeholder="Tên hoặc mã kho..."
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-        </div>
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Tìm
-            </button>
-            @if (request()->anyFilled(['q']))
-                <a href="{{ route('admin.warehouses.index') }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['active_state']" placeholder="Tên hoặc mã kho..." input-id="warehouse-search">
+            <x-admin.list-filter name="active_state" label="Trạng thái" :options="['active' => 'Hoạt động', 'inactive' => 'Ngừng hoạt động']" />
+        </x-admin.filter-panel>
+    </div>
 
     <div class="overflow-visible bg-transparent">
         <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
@@ -38,7 +22,7 @@
                     <th class="px-4 py-3 text-left">Điện thoại</th>
                     <th class="px-4 py-3 text-left">Địa chỉ</th>
                     <th class="px-4 py-3 text-center"><x-admin.sort-button label="Số SP" :column="4" /></th>
-                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="5" /></th>
+                    <th class="px-4 py-3 text-center">Trạng thái</th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>
@@ -58,7 +42,7 @@
                         {{ $w->address ?: '-' }}
                     </td>
                     <td data-card-field="count" data-card-line="" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số SP</span>
-                        {{ $w->inventories_count }}
+                        {{ $w->products_count }}
                     </td>
                     <td data-card-field="state" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         <span

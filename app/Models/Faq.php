@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-/** Đại diện dữ liệu câu hỏi thường gặp và các quan hệ liên quan. */
 class Faq extends Model
 {
     use HasFactory;
@@ -23,8 +22,6 @@ class Faq extends Model
         'sort_order' => 'integer',
     ];
 
-    // ===== Scopes =====
-
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
@@ -34,8 +31,6 @@ class Faq extends Model
     {
         return $query->orderBy('sort_order')->orderBy('id');
     }
-
-    // ===== Helpers =====
 
     /**
      * Danh sách category cố định (dùng cho dropdown form).

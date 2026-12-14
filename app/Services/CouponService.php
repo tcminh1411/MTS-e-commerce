@@ -9,7 +9,6 @@ use App\Models\Order;
 use App\Models\User;
 use RuntimeException;
 
-/** Xử lý nghiệp vụ mã giảm giá dùng chung. */
 class CouponService
 {
     /**

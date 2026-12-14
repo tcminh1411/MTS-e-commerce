@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đại diện dữ liệu lượt sử dụng mã giảm giá và các quan hệ liên quan. */
 class CouponUsage extends Model
 {
     protected $fillable = [

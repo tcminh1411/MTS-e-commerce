@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách danh mục bài viết trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Danh mục blog')
@@ -9,56 +8,32 @@
         <x-admin.list-page-header title="Danh sách danh mục blog" :count="$categories->total()"
             :create-href="route('admin.post_categories.create')" create-label="Thêm danh mục blog" />
 
-        <form
-            method="GET"
-            class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-12 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4"
-        >
-            <div class="min-w-0 lg:col-span-5">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
-                    >Tìm kiếm</x-admin.label>
-                <x-admin.input
-                    type="text"
-                    name="q"
-                    value="{{ request('q') }}"
-                    placeholder="Tên hoặc slug..."
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2"
-                />
-            </div>
-            <div class="min-w-0 lg:col-span-3">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
-                    >Trạng thái</x-admin.label>
-                <x-admin.select
-                    name="status"
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7"
-                >
-                    <option value="">Tất cả</option>
-                    <option
-                        value="active"
-                        {{ request('status') === 'active' ? 'selected' : '' }}
+        <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+            <x-admin.filter-panel :fields="['status']" placeholder="Tên hoặc slug...">
+                <div class="min-w-0">
+                    <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
+                        >Trạng thái</x-admin.label>
+                    <x-admin.select
+                        name="status"
+                        class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7"
                     >
-                        Đang hiển thị
-                    </option>
-                    <option
-                        value="inactive"
-                        {{ request('status') === 'inactive' ? 'selected' : '' }}
-                    >
-                        Đang ẩn
-                    </option>
-                </x-admin.select>
-            </div>
-            <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2 col-span-2 lg:col-span-4">
-                <button type="submit"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                    Lọc
-                </button>
-                @if (request()->anyFilled(['q', 'status']))
-                    <a href="{{ route('admin.post_categories.index') }}"
-                        class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                        Xóa lọc
-                    </a>
-                @endif
-            </div>
-        </form>
+                        <option value="">Tất cả</option>
+                        <option
+                            value="active"
+                            {{ request('status') === 'active' ? 'selected' : '' }}
+                        >
+                            Đang hiển thị
+                        </option>
+                        <option
+                            value="inactive"
+                            {{ request('status') === 'inactive' ? 'selected' : '' }}
+                        >
+                            Đang ẩn
+                        </option>
+                    </x-admin.select>
+                </div>
+            </x-admin.filter-panel>
+        </div>
 
         <div class="overflow-visible bg-transparent">
             <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
@@ -69,7 +44,7 @@
                         <th class="px-4 py-3 text-left">Slug</th>
                         <th class="px-4 py-3 text-center"><x-admin.sort-button label="Số bài" :column="3" /></th>
                         <th class="px-4 py-3 text-center"><x-admin.sort-button label="Thứ tự" :column="4" /></th>
-                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="5" /></th>
+                        <th class="px-4 py-3 text-center">Trạng thái</th>
                         <th class="px-4 py-3 text-right">Hành động</th>
                     </tr>
                 </thead>

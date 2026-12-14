@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đại diện dữ liệu cảnh báo tồn kho và các quan hệ liên quan. */
 class StockAlert extends Model
 {
     protected $fillable = [

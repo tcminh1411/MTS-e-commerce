@@ -10,7 +10,6 @@ use App\Services\ProductVariantService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-/** Xử lý các yêu cầu liên quan đến giỏ hàng. */
 class CartController extends Controller
 {
     public function __construct(
@@ -23,8 +22,8 @@ class CartController extends Controller
         session()->forget('checkout.buy_now');
 
         $cart = $this->cart->current();
+        $cart->loadMissing('items.product.images', 'items.variant.attributeValues.attribute');
         $this->cart->refreshPrices($cart);
-        $cart->load('items.product.images', 'items.variant');
         $hasInsufficientStock = $this->cart->hasInsufficientStock($cart);
 
         return view('shop.cart.index', compact('cart', 'hasInsufficientStock'));

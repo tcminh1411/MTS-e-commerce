@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách sản phẩm trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('page_title', 'Sản phẩm')
 
@@ -7,49 +6,37 @@
     <x-admin.list-page-header title="Danh sách sản phẩm" :count="$products->total()"
         :create-href="route('admin.products.create')" create-label="Thêm sản phẩm" />
 
-    <form method="GET" action="{{ route('admin.products.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        <div class="min-w-0">
-            <x-admin.label for="product-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
-            <x-admin.input id="product-search" name="q" value="{{ request('q') }}" placeholder="Tên hoặc SKU..."
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-        </div>
-        <div class="min-w-0">
-            <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Danh mục</x-admin.label>
-            <x-admin.select name="category_id" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
-                <option value="">Tất cả</option>
-                @foreach ($categories as $c)
-                <option value="{{ $c->id }}" @selected (request('category_id')==$c->id)
-                    >
-                    {{ $c->display_name }}
-                </option>
-                @endforeach
-            </x-admin.select>
-        </div>
-        <div class="min-w-0">
-            <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Trạng thái</x-admin.label>
-            <x-admin.select name="status" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
-                <option value="">Tất cả</option>
-                @foreach (['draft' => 'Nháp', 'active' => 'Đang bán', 'inactive' => 'Ẩn'] as $k => $v)
-                <option value="{{ $k }}" @selected (request('status')===$k)>
-                    {{ $v }}
-                </option>
-                @endforeach
-            </x-admin.select>
-        </div>
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Lọc
-            </button>
-            @if (request()->anyFilled(['q', 'category_id', 'status']))
-                <a href="{{ route('admin.products.index') }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['category_id', 'status', 'brand_id', 'min_price', 'max_price', 'stock_state']" placeholder="Tên hoặc SKU..." input-id="product-search">
+            <div class="min-w-0">
+                <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Danh mục</x-admin.label>
+                <x-admin.select name="category_id" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
+                    <option value="">Tất cả</option>
+                    @foreach ($categories as $c)
+                    <option value="{{ $c->id }}" @selected (request('category_id')==$c->id)
+                        >
+                        {{ $c->display_name }}
+                    </option>
+                    @endforeach
+                </x-admin.select>
+            </div>
+            <div class="min-w-0">
+                <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Trạng thái</x-admin.label>
+                <x-admin.select name="status" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
+                    <option value="">Tất cả</option>
+                    @foreach (['draft' => 'Nháp', 'active' => 'Đang bán', 'inactive' => 'Ẩn'] as $k => $v)
+                    <option value="{{ $k }}" @selected (request('status')===$k)>
+                        {{ $v }}
+                    </option>
+                    @endforeach
+                </x-admin.select>
+            </div>
+            <x-admin.list-filter name="brand_id" label="Thương hiệu" :options="$brandOptions" />
+            <x-admin.list-filter name="min_price" label="Giá từ (₫)" kind="number" />
+            <x-admin.list-filter name="max_price" label="Giá đến (₫)" kind="number" />
+            <x-admin.list-filter name="stock_state" label="Tồn kho" :options="['in' => 'Còn hàng', 'out' => 'Hết hàng']" />
+        </x-admin.filter-panel>
+    </div>
 
     <div class="overflow-visible bg-transparent">
         <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
@@ -57,10 +44,10 @@
                 <tr>
                     <th class="px-4 py-3 text-left">Ảnh</th>
                     <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên / SKU" :column="1" /></th>
-                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Danh mục" :column="2" /></th>
-                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Thương hiệu" :column="3" /></th>
+                    <th class="px-4 py-3 text-left">Danh mục</th>
+                    <th class="px-4 py-3 text-left">Thương hiệu</th>
                     <th class="px-4 py-3 text-right"><x-admin.sort-button label="Giá" :column="4" /></th>
-                    <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="5" /></th>
+                    <th class="px-4 py-3 text-center">Trạng thái</th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>

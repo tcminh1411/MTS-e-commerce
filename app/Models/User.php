@@ -11,7 +11,6 @@ use Illuminate\Support\Collection;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Traits\HasRoles;
 
-/** Đại diện dữ liệu tài khoản người dùng và các quan hệ liên quan. */
 class User extends Authenticatable
 {
     use HasFactory, Notifiable, SoftDeletes;
@@ -55,6 +54,16 @@ class User extends Authenticatable
         }
 
         return str_starts_with($v, 'http') ? $v : asset('storage/'.$v);
+    }
+
+    public function canOpenAdminMenu(): bool
+    {
+        return $this->canAny([
+            'dashboard.view', 'product.view', 'inventory.view', 'import-receipt.view',
+            'order.view', 'order.refund', 'category.view', 'brand.view', 'attribute.view',
+            'coupon.view', 'user.view', 'review.manage', 'content.manage',
+            'warehouse.manage', 'supplier.manage',
+        ]);
     }
 
     public function isAdmin(): bool

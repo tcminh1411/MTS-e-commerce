@@ -19,7 +19,7 @@ class ImportReceiptService
 {
     public function __construct(private InventoryService $inventory) {}
 
-    // ========== Tạo / sửa / xoá (chỉ draft) ==========
+    // Chỉ tạo, sửa hoặc xóa phiếu nháp.
 
     public function create(array $data, User $user): ImportReceipt
     {
@@ -94,8 +94,6 @@ class ImportReceiptService
         });
     }
 
-    // ========== Confirm ==========
-
     public function confirm(ImportReceipt $receipt, User $user): ImportReceipt
     {
         $receipt = DB::transaction(function () use ($receipt, $user) {
@@ -132,8 +130,7 @@ class ImportReceiptService
         return $receipt;
     }
 
-    // ========== Cancel (hủy phiếu đã completed) ==========
-    //
+    // Hủy phiếu đã hoàn tất.
     // LƯU Ý: chưa tính lại cost_price sau khi hủy. Nếu sau này cần chính xác
     // giá vốn, phải replay toàn bộ import + adjust theo thứ tự thời gian.
     // Với nghiệp vụ demo hiện tại, chỉ đảo tồn kho là đủ.
@@ -180,8 +177,6 @@ class ImportReceiptService
             return $receipt->fresh('details');
         });
     }
-
-    // ========== Internals ==========
 
     protected function syncDetails(ImportReceipt $receipt, array $rows): void
     {

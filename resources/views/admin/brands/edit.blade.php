@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện chỉnh sửa thương hiệu trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Chỉnh sửa thương hiệu')
 @section ('page_title', 'Chỉnh sửa thương hiệu')

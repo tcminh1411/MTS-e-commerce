@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Attribute;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -17,18 +18,28 @@ class AttributeController extends Controller
 {
     public function index(Request $request): View
     {
+        $extra = request()->validate([
+            'kind' => ['nullable', 'string', 'in:select,color'],
+        ]);
+
+        $columnMap = [
+            1 => 'name',
+            5 => 'products_count',
+        ];
+
         $keyword = trim((string) $request->query('q'));
 
         $attributes = Attribute::query()
-            ->withCount(['values', 'productAttributes'])
+            ->withCount(['values', 'productAttributes', 'products'])
             ->when($keyword !== '', function ($query) use ($keyword) {
                 $query->where(function ($query) use ($keyword) {
                     $query->where('name', 'like', "%{$keyword}%")
                         ->orWhere('slug', 'like', "%{$keyword}%");
                 });
             })
-            ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderBy('sort_order')->orderBy('name')
+            ->when(isset($extra['kind']), fn ($q) => $q->where('type', $extra['kind']))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(20)
             ->withQueryString();
 

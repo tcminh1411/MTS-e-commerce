@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến yêu cầu trả hàng. */
 class ReturnRequestController extends Controller
 {
     /**
@@ -65,13 +64,20 @@ class ReturnRequestController extends Controller
             'reason.max' => 'Lý do tối đa 2000 ký tự.',
         ]);
 
-        ReturnRequest::create([
+        $returnRequest = ReturnRequest::create([
             'order_id' => $order->id,
             'user_id' => Auth::id() ?: $order->user_id,
             'reason' => $data['reason'],
             'status' => 'pending',
             'requested_at' => now(),
         ]);
+
+        notifyAdmins(
+            'Yêu cầu trả hàng',
+            'Đơn '.$order->order_number.' có yêu cầu trả hàng mới.',
+            route('admin.orders.returns.show', $returnRequest),
+            'order.refund',
+        );
 
         return redirect()->route('orders.show', $order)
             ->with('success', 'Đã gửi yêu cầu trả hàng. Chúng tôi sẽ xử lý trong thời gian sớm nhất.');

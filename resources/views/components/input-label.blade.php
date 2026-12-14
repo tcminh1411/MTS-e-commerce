@@ -1,4 +1,3 @@
-{{-- Component giao diện nhãn trường nhập. --}}
 @props (['value'])
 
 <label

@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới danh mục bài viết trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Thêm danh mục blog')

@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện chỉnh sửa trang tĩnh trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Chỉnh sửa trang')

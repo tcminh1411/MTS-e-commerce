@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Warehouse;
@@ -14,7 +15,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Xử lý các yêu cầu liên quan đến đơn hàng. */
 class OrderController extends Controller
 {
     /** Các trạng thái hợp lệ của đơn hàng */
@@ -45,17 +45,25 @@ class OrderController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(array_keys(self::STATUSES))],
+            'payment_method' => ['nullable', 'string', 'in:cod,vnpay'],
             'payment_status' => ['nullable', Rule::in(array_keys(self::PAYMENT_STATUSES))],
             'search' => ['nullable', 'string', 'max:100'],
-            'date_from' => ['nullable', 'date'],
-            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('date_from'), 'after_or_equal:date_from')],
         ]);
+
+        $columnMap = [
+            0 => 'order_number',
+            1 => 'recipient_name',
+            2 => 'total',
+        ];
+        $columnMap += array_combine($columnMap, $columnMap) + ['id' => 'id'];
 
         $orders = Order::query()
             ->with(['user:id,full_name,email'])
             ->when(! empty($filters['status']), fn ($q) => $q->where('status', $filters['status']))
             ->when(! empty($filters['payment_status']), fn ($q) => $q->where('payment_status', $filters['payment_status']))
-            ->when(! empty($filters['search']), function ($q) use ($filters) {
+            ->when(filled($filters['search'] ?? null), function ($q) use ($filters) {
                 $kw = trim($filters['search']);
                 $q->where(function ($sub) use ($kw) {
                     $sub->where('order_number', 'like', "%{$kw}%")
@@ -64,9 +72,10 @@ class OrderController extends Controller
                         ->orWhere('recipient_email', 'like', "%{$kw}%");
                 });
             })
-            ->when(! empty($filters['date_from']), fn ($q) => $q->whereDate('created_at', '>=', $filters['date_from']))
-            ->when(! empty($filters['date_to']), fn ($q) => $q->whereDate('created_at', '<=', $filters['date_to']))
-            ->latest('id')
+            ->when(! empty($filters['date_from']), fn ($q) => $q->where('created_at', '>=', $filters['date_from'].' 00:00:00'))
+            ->when(! empty($filters['date_to']), fn ($q) => $q->where('created_at', '<', \Carbon\CarbonImmutable::parse($filters['date_to'])->addDay()->startOfDay()))
+            ->when(isset($filters['payment_method']), fn ($q) => $q->where('payment_method', $filters['payment_method']))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(20)
             ->withQueryString();
 
@@ -80,15 +89,21 @@ class OrderController extends Controller
 
     /* ==================== SHOW ==================== */
 
-    public function show(Order $order)
+    public function show(Order $order, InventoryService $inventoryService)
     {
         $order->load([
             'user:id,full_name,email',
-            'items.variant',
+            'items.product.images',
+            'items.variant.attributeValues.attribute',
             'shippingZone',
             'shippingRate',
             'statusHistory' => fn ($q) => $q->with('changedBy:id,full_name')->orderBy('id'),
         ]);
+
+        $warehouses = Warehouse::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'code']);
 
         return view('admin.orders.show', [
             'order' => $order,
@@ -100,20 +115,21 @@ class OrderController extends Controller
             'statuses' => self::STATUSES,
             'availableStatuses' => $this->availableStatuses($order->status),
             'paymentStatuses' => self::PAYMENT_STATUSES,
-            'warehouses' => Warehouse::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name', 'code']),
+            'warehouses' => $warehouses,
+            'availableWarehouseIds' => $order->status === 'confirmed'
+                ? $inventoryService->availableShippingWarehouseIds($order, $warehouses)
+                : $warehouses->pluck('id')->all(),
         ]);
     }
 
     private function availableStatuses(string $currentStatus): array
     {
-        $nextStatus = self::NEXT_STATUSES[$currentStatus] ?? null;
+        $nextStatus = auth()->user()->can('order.update') ? (self::NEXT_STATUSES[$currentStatus] ?? null) : null;
+        $cancel = auth()->user()->can('order.cancel') ? 'cancelled' : null;
 
         return array_filter(
             self::STATUSES,
-            fn (string $key): bool => in_array($key, [$currentStatus, $nextStatus, 'cancelled'], true),
+            fn (string $key): bool => in_array($key, [$currentStatus, $nextStatus, $cancel], true),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -126,6 +142,9 @@ class OrderController extends Controller
         InventoryService $inventoryService,
         OrderService $orderService,
     ) {
+        $permission = $request->input('to_status') === 'cancelled' ? 'order.cancel' : 'order.update';
+        abort_unless($request->user()->can($permission), 403);
+
         $data = $request->validate([
             'to_status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'warehouse_id' => [
@@ -197,6 +216,7 @@ class OrderController extends Controller
             'Cập nhật trạng thái đơn hàng',
             'Đơn #'.$order->id.' chuyển sang trạng thái: '.self::STATUSES[$data['to_status']],
             route('admin.orders.show', $order),
+            'order.view',
         );
 
         return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');

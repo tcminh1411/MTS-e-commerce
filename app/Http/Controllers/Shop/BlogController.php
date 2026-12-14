@@ -7,7 +7,6 @@ use App\Models\Post;
 use App\Models\PostCategory;
 use Illuminate\Http\Request;
 
-/** Xử lý các yêu cầu liên quan đến bài viết blog. */
 class BlogController extends Controller
 {
     public function index(Request $request)

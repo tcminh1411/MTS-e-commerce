@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,15 @@ class UserController extends Controller
 
     public function index(Request $request): View
     {
+        $extra = request()->validate([
+            'account_status' => ['nullable', 'string', 'in:active,inactive'],
+            'role' => ['nullable', 'string', 'max:125'],
+        ]);
+
+        $columnMap = [
+            0 => 'full_name',
+        ];
+
         $type = $request->query('type', 'admin');
         abort_unless(is_string($type) && in_array($type, ['admin', 'user'], true), 404);
 
@@ -50,9 +60,19 @@ class UserController extends Controller
                 });
             });
 
-        $users = $usersQuery->orderByDesc('id')->paginate(15)->withQueryString();
+        $users = $usersQuery
+            ->when(isset($extra['account_status']), fn ($q) => $q->where('status', $extra['account_status']))
+            ->when(isset($extra['role']), fn ($q) => $q->whereHas('roles', fn ($roles) => $roles->where('roles.name', $extra['role'])->where('guard_name', 'web')))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
+            ->paginate(15)->withQueryString();
 
-        return view('admin.users.index', compact('users', 'type', 'keyword'));
+        $roleOptions = Role::query()->where('guard_name', 'web')
+            ->when($type === 'admin',
+                fn ($roles) => $roles->whereIn('name', self::ADMIN_ACCOUNT_ROLES),
+                fn ($roles) => $roles->whereNotIn('name', self::ADMIN_ACCOUNT_ROLES))
+            ->orderBy('name')->pluck('name', 'name')->all();
+
+        return view('admin.users.index', compact('roleOptions', 'users', 'type', 'keyword'));
     }
 
     public function create(): View
@@ -80,6 +100,7 @@ class UserController extends Controller
 
         $role = $roles->firstWhere('name', $data['role']);
         abort_if($role === null, 404);
+        $this->authorizeGrants($role->permissions);
 
         $user = DB::transaction(function () use ($data, $role): User {
             $user = User::create([
@@ -100,6 +121,7 @@ class UserController extends Controller
 
     public function edit(Request $request, User $user): View
     {
+        $this->authorizeTarget($user);
         $isAdminAccount = $this->isAdminAccount($user);
         $isPrimaryAdmin = $user->hasRole('admin');
         $type = $isAdminAccount ? 'admin' : 'user';
@@ -118,6 +140,7 @@ class UserController extends Controller
                 ->where('guard_name', 'web')
                 ->orderBy('name')
                 ->get()
+                ->filter(fn ($permission) => $request->user()->can($permission->name))
                 ->groupBy(fn (Permission $permission): string => Str::before($permission->name, '.'));
 
             $defaultRolePermissions = $user->getRoleDefaultPermissions();
@@ -149,6 +172,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $this->authorizeTarget($user);
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:191', Rule::unique('users', 'email')->ignore($user->id)],
@@ -177,6 +201,8 @@ class UserController extends Controller
 
     public function updatePermissions(Request $request, User $user): RedirectResponse
     {
+        $this->authorizeTarget($user);
+        abort_if($user->is($request->user()), 403);
         abort_unless($this->isAdminAccount($user) && ! $user->hasRole('admin'), 403);
 
         $data = $request->validate([
@@ -192,6 +218,7 @@ class UserController extends Controller
 
         DB::transaction(function () use ($data, $user): void {
             if ($data['mode'] === 'role') {
+                $this->authorizeGrants($user->getRoleDefaultPermissions());
                 $user->syncPermissions([]);
                 $user->permissions_override = false;
                 $user->save();
@@ -204,6 +231,7 @@ class UserController extends Controller
                 ->whereIn('id', $data['permissions'] ?? [])
                 ->get();
 
+            $this->authorizeGrants($permissions);
             $user->syncPermissions($permissions);
             $user->permissions_override = true;
             $user->save();
@@ -219,6 +247,8 @@ class UserController extends Controller
 
     public function updateRole(Request $request, User $user): RedirectResponse
     {
+        $this->authorizeTarget($user);
+        abort_if($user->is($request->user()), 403);
         abort_unless($this->isAdminAccount($user) && ! $user->hasRole('admin'), 403);
 
         $roles = $this->availableRoles();
@@ -233,6 +263,7 @@ class UserController extends Controller
 
         $role = $roles->firstWhere('name', $data['role']);
         abort_if($role === null, 404);
+        $this->authorizeGrants($role->permissions);
 
         DB::transaction(function () use ($role, $user): void {
             $user->syncRoles($role);
@@ -247,6 +278,20 @@ class UserController extends Controller
             ->with('success', 'Đã gán vai trò và quyền mặc định.');
     }
 
+    private function authorizeTarget(User $target): void
+    {
+        if (! Auth::user()->hasRole('admin')) {
+            abort_if($target->hasRole('admin'), 403);
+            $this->authorizeGrants($target->getAllPermissions());
+        }
+    }
+
+    private function authorizeGrants(Collection $permissions): void
+    {
+        $actor = Auth::user();
+        abort_unless($permissions->every(fn ($permission) => $actor->can($permission->name)), 403);
+    }
+
     private function availableRoles(): Collection
     {
         $query = Role::query()
@@ -257,7 +302,10 @@ class UserController extends Controller
             $query->where('name', '!=', 'admin');
         }
 
-        return $query->orderBy('name')->get();
+        $actor = Auth::user();
+
+        return $query->with('permissions')->orderBy('name')->get()
+            ->filter(fn ($role) => $role->permissions->every(fn ($permission) => $actor->can($permission->name)));
     }
 
     private function isAdminAccount(User $user): bool

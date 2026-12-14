@@ -16,7 +16,6 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
-/** Xử lý các yêu cầu liên quan đến biến thể sản phẩm. */
 class ProductVariantController extends Controller
 {
     public function store(Request $request, Product $product): RedirectResponse

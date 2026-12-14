@@ -5,7 +5,6 @@ namespace App\Services;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/** Xử lý nghiệp vụ AI tư vấn dùng chung. */
 class AIService
 {
     public function generateProductDescription(string $productName, string $categoryName): string

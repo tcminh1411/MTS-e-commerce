@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới bài viết trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Thêm bài viết')

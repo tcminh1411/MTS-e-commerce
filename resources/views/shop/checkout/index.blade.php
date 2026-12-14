@@ -242,7 +242,9 @@ $selectedRate = null;
                     <div class="space-y-3 mb-4 max-h-64 overflow-y-auto">
                         @foreach ($checkoutItems as $item)
                         <div class="flex justify-between text-sm">
-                            <div class="flex-1 pr-2">
+                            <div class="min-w-0 flex-1 break-words pr-2">
+                                <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
+                                    alt="" loading="lazy" class="float-left mr-2 mb-1 h-11 w-11 rounded-lg border border-gray-100 bg-white object-contain" />
                                 <div class="font-medium">
                                     {{ $item->product?->name ?? '(đã xoá)' }}
                                 </div>

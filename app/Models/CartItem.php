@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** Đại diện dữ liệu sản phẩm trong giỏ hàng và các quan hệ liên quan. */
 class CartItem extends Model
 {
     protected $fillable = ['cart_id', 'product_id', 'variant_id', 'quantity', 'unit_price'];

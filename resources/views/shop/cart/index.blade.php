@@ -35,7 +35,7 @@
                     {{-- Sản phẩm --}}
                     <td class="col-span-2 block min-w-0 pr-9 md:table-cell md:px-4 md:py-3">
                         <div class="flex min-w-0 items-center gap-3">
-                            <img src="{{ $item->product?->thumbnail ?? asset('images/product-placeholder.svg') }}"
+                            <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
                                 alt="{{ $item->product?->name ?? 'Sản phẩm đã xóa' }}" loading="lazy" decoding="async"
                                 class="h-12 w-12 shrink-0 rounded object-cover sm:h-14 sm:w-14" />
 

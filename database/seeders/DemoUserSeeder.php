@@ -19,7 +19,8 @@ class DemoUserSeeder extends Seeder
         ];
 
         $password = Hash::make('password');
-        $currentMonth = now()->startOfMonth();
+        $now = now();
+        $currentMonth = $now->copy()->startOfMonth();
 
         for ($i = 1; $i <= self::CUSTOMER_COUNT; $i++) {
             $email = "customer{$i}@gmail.com";
@@ -35,9 +36,17 @@ class DemoUserSeeder extends Seeder
             );
             $user->syncRoles('customer');
 
+            if (! $user->wasRecentlyCreated) {
+                continue;
+            }
+
             $monthOffset = $i <= 20 ? 1 : 0;
             $createdAt = $currentMonth->copy()->subMonth($monthOffset)->addDays(($i % 28));
             $createdAt->setTime(random_int(7, 21), random_int(0, 59), 0);
+
+            if ($createdAt->gt($now)) {
+                $createdAt = $now->copy();
+            }
 
             DB::table('users')->where('id', $user->id)->update([
                 'created_at' => $createdAt,

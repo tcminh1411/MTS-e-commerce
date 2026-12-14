@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến đơn hàng. */
 class OrderController extends Controller
 {
     /**
@@ -56,7 +55,8 @@ class OrderController extends Controller
         $this->authorizeOrderAccess($order);
 
         $order->load([
-            'items',
+            'items.product.images',
+            'items.variant.attributeValues.attribute',
             'reviews',
             'shippingZone',
             'shippingRate',

@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** Đại diện dữ liệu biến thể sản phẩm và các quan hệ liên quan. */
 class ProductVariant extends Model
 {
     use SoftDeletes;

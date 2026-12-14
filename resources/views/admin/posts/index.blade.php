@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách bài viết trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Bài viết')
@@ -9,70 +8,48 @@
         <x-admin.list-page-header title="Danh sách bài viết blog" :count="$posts->total()"
             :create-href="route('admin.posts.create')" create-label="Thêm bài viết" />
 
-        <form
-            method="GET"
-            class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4"
-        >
-            <div class="min-w-0">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
-                    >Tìm kiếm</x-admin.label>
-                <x-admin.input
-                    type="text"
-                    name="q"
-                    value="{{ request('q') }}"
-                    placeholder="Tiêu đề hoặc slug..."
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2"
-                />
-            </div>
-            <div class="min-w-0">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
-                    >Danh mục</x-admin.label>
-                <x-admin.select
-                    name="category"
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7"
-                >
-                    <option value="">Tất cả</option>
-                    @foreach ($categories as $cat)
-                        <option
-                            value="{{ $cat->id }}"
-                            {{ (int) request('category') === $cat->id ? 'selected' : '' }}
-                        >
-                            {{ $cat->name }}
-                        </option>
-                    @endforeach
-                </x-admin.select>
-            </div>
-            <div class="min-w-0">
-                <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
-                    >Trạng thái</x-admin.label>
-                <x-admin.select
-                    name="status"
-                    class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7"
-                >
-                    <option value="">Tất cả</option>
-                    @foreach (\App\Models\Post::STATUSES as $value => $label)
-                        <option
-                            value="{{ $value }}"
-                            {{ request('status') === $value ? 'selected' : '' }}
-                        >
-                            {{ $label }}
-                        </option>
-                    @endforeach
-                </x-admin.select>
-            </div>
-            <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
-                <button type="submit"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                    Lọc
-                </button>
-                @if (request()->anyFilled(['q', 'category', 'status']))
-                    <a href="{{ route('admin.posts.index') }}"
-                        class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                        Xóa lọc
-                    </a>
-                @endif
-            </div>
-        </form>
+        <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+            <x-admin.filter-panel :fields="['category', 'status', 'date_from', 'date_to']" placeholder="Tiêu đề hoặc slug...">
+                <div class="min-w-0">
+                    <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
+                        >Danh mục</x-admin.label>
+                    <x-admin.select
+                        name="category"
+                        class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7"
+                    >
+                        <option value="">Tất cả</option>
+                        @foreach ($categories as $cat)
+                            <option
+                                value="{{ $cat->id }}"
+                                {{ (int) request('category') === $cat->id ? 'selected' : '' }}
+                            >
+                                {{ $cat->name }}
+                            </option>
+                        @endforeach
+                    </x-admin.select>
+                </div>
+                <div class="min-w-0">
+                    <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm"
+                        >Trạng thái</x-admin.label>
+                    <x-admin.select
+                        name="status"
+                        class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7"
+                    >
+                        <option value="">Tất cả</option>
+                        @foreach (\App\Models\Post::STATUSES as $value => $label)
+                            <option
+                                value="{{ $value }}"
+                                {{ request('status') === $value ? 'selected' : '' }}
+                            >
+                                {{ $label }}
+                            </option>
+                        @endforeach
+                    </x-admin.select>
+                </div>
+                <x-admin.list-filter name="date_from" label="Ngày đăng từ" kind="date" />
+                <x-admin.list-filter name="date_to" label="Đến ngày" kind="date" />
+            </x-admin.filter-panel>
+        </div>
 
         <div class="overflow-visible bg-transparent">
             <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
@@ -82,7 +59,7 @@
                         <th class="px-4 py-3 text-left">Thumbnail</th>
                         <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tiêu đề" :column="2" /></th>
                         <th class="px-4 py-3 text-left">Danh mục</th>
-                        <th class="px-4 py-3 text-center"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
+                        <th class="px-4 py-3 text-center">Trạng thái</th>
                         <th class="px-4 py-3 text-center"><x-admin.sort-button label="Views" :column="5" /></th>
                         <th class="px-4 py-3 text-left"><x-admin.sort-button label="Ngày đăng" :column="6" /></th>
                         <th class="px-4 py-3 text-right">Hành động</th>

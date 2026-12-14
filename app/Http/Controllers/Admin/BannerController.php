@@ -3,16 +3,24 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Http\Requests\Admin\BannerRequest;
 use App\Models\Banner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
-/** Xử lý các yêu cầu liên quan đến banner quảng cáo. */
 class BannerController extends Controller
 {
     public function index(Request $request)
     {
+        $extra = request()->validate([
+            'active_state' => ['nullable', 'string', 'in:active,inactive'],
+        ]);
+
+        $columnMap = [
+            4 => 'sort_order',
+        ];
+
         $position = $request->query('position');
         $keyword = trim((string) $request->query('q'));
 
@@ -29,7 +37,8 @@ class BannerController extends Controller
                         ->orWhere('link', 'like', "%{$keyword}%");
                 });
             })
-            ->paginate(15)
+            ->when(isset($extra['active_state']), fn ($q) => $q->where('is_active', $extra['active_state'] === 'active'))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap, defaultHasKey: true))->paginate(15)
             ->withQueryString();
 
         $counts = [
@@ -92,8 +101,6 @@ class BannerController extends Controller
 
         return back()->with('success', 'Đã xoá banner #'.$banner->id.'.');
     }
-
-    // ===== Helpers =====
 
     /**
      * Trả về giá trị cuối cùng cho cột `image`:

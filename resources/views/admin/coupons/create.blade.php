@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới mã giảm giá trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Thêm mã giảm giá')
 @section ('page_title', 'Thêm mã giảm giá')

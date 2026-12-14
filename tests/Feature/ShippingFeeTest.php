@@ -2,17 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\ShippingRate;
 use App\Models\ShippingZone;
 use App\Models\User;
+use App\Services\CartService;
 use App\Services\OrderService;
+use App\Services\ShippingFeeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class OrderShippingIntegrationTest extends TestCase
+class ShippingFeeTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -60,6 +61,26 @@ class OrderShippingIntegrationTest extends TestCase
         $this->assertSame(1_100_000, $order->total);
     }
 
+    public function test_shipping_thresholds_and_bulky_surcharges(): void
+    {
+        $service = app(ShippingFeeService::class);
+        foreach ([
+            ['Hà Nội', 2_000_000, 2_999, 0, false],
+            ['Hà Nội', 2_000_000, 3_000, 30_000, false],
+            ['Hà Nội', 4_999_999, 9_999, 30_000, false],
+            ['Hà Nội', 4_999_999, 10_000, 60_000, false],
+            ['Hà Nội', 5_000_000, 10_000, 0, true],
+            ['Cần Thơ', 1_999_999, 10_000, 60_000, false],
+            ['Cần Thơ', 2_000_000, 10_000, 0, true],
+        ] as [$province, $subtotal, $grams, $bulky, $free]) {
+            $base = $free ? 0 : 40_000;
+            $this->assertSame([
+                'fee' => $base + $bulky,
+                'breakdown' => ['base' => $base, 'bulky' => $bulky, 'freeship' => $free],
+            ], $service->calculate($province, $subtotal, $grams, 40_000), "$province / $subtotal / $grams");
+        }
+    }
+
     private function makeFixture(int $baseFee, int $weightGram): array
     {
         $user = User::factory()->create();
@@ -101,13 +122,7 @@ class OrderShippingIntegrationTest extends TestCase
 
     private function addToCart(ProductVariant $variant, int $qty, int $unitPrice): void
     {
-        $cart = app(\App\Services\CartService::class)->current();
-        \App\Models\CartItem::create([
-            'cart_id' => $cart->id,
-            'product_id' => $variant->product_id,
-            'variant_id' => $variant->id,
-            'quantity' => $qty,
-            'unit_price' => $unitPrice,
-        ]);
+        $variant->update(['price' => $unitPrice]);
+        app(CartService::class)->add($variant->product, $variant, $qty);
     }
 }

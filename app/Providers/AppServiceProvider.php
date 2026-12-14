@@ -9,17 +9,10 @@ use Illuminate\Support\ServiceProvider;
 /** Đăng ký view composer và dịch vụ dùng chung của ứng dụng. */
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         View::composer('layouts.storefront', function ($view) {

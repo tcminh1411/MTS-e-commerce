@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
-/** Xử lý các yêu cầu liên quan đến cảnh báo tồn kho. */
 class StockAlertController extends Controller
 {
     public function store(Request $request, Product $product): RedirectResponse

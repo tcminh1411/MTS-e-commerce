@@ -284,6 +284,8 @@ class ProductControllerTest extends TestCase
             'type' => 'color',
         ]);
 
+        $value = $attribute->values()->create(['value' => 'Blue', 'slug' => 'blue']);
+
         $this->actingAs($admin)
             ->post(route('admin.products.store'), [
                 'name' => 'Product with attributes',
@@ -292,11 +294,17 @@ class ProductControllerTest extends TestCase
                 'status' => 'active',
                 'attribute_ids' => [$attribute->id],
                 'variation_attribute_ids' => [$attribute->id],
+                'variants' => [[
+                    'sku' => 'ATTR-BLUE', 'name' => 'Blue', 'price' => 120000,
+                    'attribute_value_ids' => [$value->id],
+                ]],
             ])
             ->assertRedirect(route('admin.products.index'))
             ->assertSessionHasNoErrors();
 
         $product = Product::where('sku', 'ATTR-PRODUCT')->firstOrFail();
+        $variant = $product->variants()->where('sku', 'ATTR-BLUE')->sole();
+        $this->assertTrue($variant->attributeValues()->whereKey($value->id)->exists());
         $this->assertDatabaseHas('product_attributes', [
             'product_id' => $product->id,
             'attribute_id' => $attribute->id,
@@ -333,11 +341,15 @@ class ProductControllerTest extends TestCase
             ->get(route('admin.products.edit', $product))
             ->assertOk()
             ->assertSee('name="attribute_ids[]"', false)
-            ->assertSee('name="attribute_values[]"', false)
-            ->assertSee('x-model.number="assignedIds"', false)
-            ->assertSee('x-for="attribute in selectedVariationAttributes"', false)
             ->assertSee('name="variation_attribute_ids[]"', false)
-            ->assertSee('data-auto-variant-name', false)
+            ->assertSee('data-existing-variants=', false)
+            ->assertSee('[attribute_value_ids][]', false)
+            ->assertViewHas('assignedAttributeSettings', fn ($settings) =>
+                ($settings[$attribute->id]['is_variation'] ?? false) === true
+            )
+            ->assertViewHas('existingVariants', fn ($rows) =>
+                collect($rows)->firstWhere('id', $variant->id)['attribute_value_ids'] === [$value->id]
+            )
             ->assertSee('Blue');
     }
 
@@ -419,6 +431,10 @@ class ProductControllerTest extends TestCase
                 'sku' => $product->sku,
                 'price' => 100000,
                 'status' => 'active',
+                'variants' => [[
+                    'id' => $variant->id, 'sku' => $variant->sku, 'name' => $variant->name,
+                    'price' => (int) $variant->price, 'attribute_value_ids' => [$value->id],
+                ]],
             ])
             ->assertSessionHasErrors([
                 'attribute_ids' => 'Không thể bỏ thuộc tính đang được dùng bởi biến thể.',
@@ -1312,8 +1328,10 @@ class ProductControllerTest extends TestCase
         $editResponse = $this->actingAs($admin)
             ->get(route('admin.products.edit', $product))
             ->assertOk();
-        $editResponse->assertSee(route('admin.products.variants.update', [$product, $variant]))
-            ->assertSee('Sửa');
+        $editResponse->assertSee('Lưu sản phẩm')
+            ->assertViewHas('existingVariants', fn ($rows) =>
+                collect($rows)->firstWhere('id', $variant->id)['sku'] === 'EDIT-OLD'
+            );
 
         $this->actingAs($admin)
             ->put(route('admin.products.variants.update', [$product, $variant]), [
@@ -1555,7 +1573,9 @@ class ProductControllerTest extends TestCase
         $editResponse = $this->actingAs($admin)
             ->get(route('admin.products.edit', $product))
             ->assertOk();
-        $editResponse->assertSee('data-delete-variant="'.$variant->id.'"', false)
+        $editResponse->assertViewHas('existingVariants', fn ($rows) =>
+            collect($rows)->pluck('id')->all() === [$variant->id]
+        )
             ->assertDontSee('value="DELETE"', false);
 
         $this->actingAs($admin)
@@ -1564,13 +1584,18 @@ class ProductControllerTest extends TestCase
 
         $this->assertModelExists($variant);
 
+        $this->delete(route('admin.products.variants.destroy', [$product, $variant]))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertSoftDeleted($variant);
+        $this->assertFalse($product->variants()->exists());
+
         $this->actingAs($admin)
             ->put(route('admin.products.update', $product), [
                 'name' => $product->name,
                 'sku' => $product->sku,
                 'price' => 100000,
                 'status' => 'active',
-                'delete_variant_ids' => [$variant->id],
             ])
             ->assertRedirect(route('admin.products.index'))
             ->assertSessionHasNoErrors();

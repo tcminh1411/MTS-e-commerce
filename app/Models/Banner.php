@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-/** Đại diện dữ liệu banner quảng cáo và các quan hệ liên quan. */
 class Banner extends Model
 {
     use HasFactory;
@@ -30,8 +29,6 @@ class Banner extends Model
         'sort_order' => 'integer',
     ];
 
-    // ===== Scopes =====
-
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
@@ -46,8 +43,6 @@ class Banner extends Model
     {
         return $query->where('position', $position);
     }
-
-    // ===== Accessors =====
 
     /**
      * Trả URL ảnh — giống pattern ProductImage.

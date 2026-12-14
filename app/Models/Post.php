@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-/** Đại diện dữ liệu bài viết và các quan hệ liên quan. */
 class Post extends Model
 {
     public const STATUS_DRAFT = 'draft';

@@ -14,7 +14,6 @@ use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến đặt lại mật khẩu. */
 class NewPasswordController extends Controller
 {
     /**

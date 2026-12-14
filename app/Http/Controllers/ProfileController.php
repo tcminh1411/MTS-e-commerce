@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến hồ sơ người dùng. */
 class ProfileController extends Controller
 {
     /**

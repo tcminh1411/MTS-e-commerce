@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện chỉnh sửa câu hỏi thường gặp trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Chỉnh sửa FAQ')

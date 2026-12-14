@@ -43,6 +43,11 @@
                                 hiện đã <strong style="color: #c2410c;">có hàng</strong>.
                             </p>
 
+                            @if ($photo = $variant->product?->thumbnailFor($variant))
+                            <img src="{{ $photo }}" alt="{{ $variant->product->name }}" width="120"
+                                style="display: block; max-width: 100%; height: auto; margin: 16px auto;">
+                            @endif
+
                             <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"
                                 style="width: 100%; margin: 20px 0; border-collapse: collapse;">
                                 <tr>

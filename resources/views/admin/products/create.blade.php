@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới sản phẩm trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Thêm sản phẩm')
 @section ('page_title', 'Thêm sản phẩm')

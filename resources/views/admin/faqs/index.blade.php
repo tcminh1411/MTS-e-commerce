@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách câu hỏi thường gặp trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'FAQ')
@@ -10,37 +9,22 @@
         :create-href="route('admin.faqs.create')" create-label="Thêm FAQ" />
 
     {{-- Filter --}}
-    <form method="GET" action="{{ route('admin.faqs.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-12 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        <div class="min-w-0 lg:col-span-5">
-            <x-admin.label for="faq-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
-            <x-admin.input type="text" name="q" value="{{ $search }}" placeholder="Tìm câu hỏi / câu trả lời..." id="faq-search"
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-        </div>
-        <div class="min-w-0 lg:col-span-3">
-            <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Danh mục</x-admin.label>
-            <x-admin.select name="category" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
-                <option value="">Tất cả danh mục</option>
-                @foreach (\App\Models\Faq::categories() as $key => $label)
-                <option value="{{ $key }}" @selected ($category===$key)>
-                    {{ $label }}
-                </option>
-                @endforeach
-            </x-admin.select>
-        </div>
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2 col-span-2 lg:col-span-4">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Tìm
-            </button>
-            @if (request()->anyFilled(['q', 'category']))
-                <a href="{{ route('admin.faqs.index') }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['category', 'active_state']" placeholder="Tìm câu hỏi / câu trả lời..." input-id="faq-search">
+            <div class="min-w-0">
+                <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Danh mục</x-admin.label>
+                <x-admin.select name="category" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
+                    <option value="">Tất cả danh mục</option>
+                    @foreach (\App\Models\Faq::categories() as $key => $label)
+                    <option value="{{ $key }}" @selected ($category===$key)>
+                        {{ $label }}
+                    </option>
+                    @endforeach
+                </x-admin.select>
+            </div>
+            <x-admin.list-filter name="active_state" label="Hiển thị" :options="['active' => 'Đang hiện', 'inactive' => 'Đang ẩn']" />
+        </x-admin.filter-panel>
+    </div>
 
     <div class="text-gray-500 text-xs sm:text-sm">
         Hiển thị:
@@ -61,7 +45,7 @@
                 <thead class="hidden md:table-header-group bg-gray-50 text-left uppercase text-gray-500 text-xs sm:text-sm">
                     <tr>
                         <th class="px-3 py-2 w-20 text-center"><x-admin.sort-button label="Sort" :column="0" /></th>
-                        <th class="px-3 py-2"><x-admin.sort-button label="Câu hỏi" :column="1" /></th>
+                        <th class="px-3 py-2">Câu hỏi</th>
                         <th class="px-3 py-2 w-48">Danh mục</th>
                         <th class="px-3 py-2 w-32 text-center">
                             Hiển thị

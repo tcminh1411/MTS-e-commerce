@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách banner trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Banner')
@@ -9,55 +8,11 @@
     <x-admin.list-page-header title="Danh sách banner" :count="$banners->total()"
         :create-href="route('admin.banners.create')" create-label="Thêm banner" />
 
-    <form method="GET" action="{{ route('admin.banners.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        @if ($position)
-        <x-admin.input type="hidden" name="position" value="{{ $position }}" />
-        @endif
-        <div class="min-w-0 lg:col-span-3">
-            <x-admin.label for="banner-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm
-            </x-admin.label>
-            <x-admin.input id="banner-search" type="text" name="q" value="{{ $keyword }}"
-                placeholder="Tiêu đề hoặc liên kết..."
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-        </div>
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Tìm
-            </button>
-            @if (request()->anyFilled(['q']))
-                <a href="{{ route('admin.banners.index', $position ? ['position' => $position] : []) }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
-
-    {{-- Filter tabs --}}
-    <div class="grid grid-cols-3 gap-2 text-xs
-            [&>a]:flex [&>a]:items-center [&>a]:justify-center [&>a]:text-center
-            sm:flex sm:flex-wrap sm:items-center sm:text-sm">
-        <a href="{{ route('admin.banners.index', array_filter(['q' => $keyword ?: null])) }}"
-            class="px-3 py-1.5 rounded-full border {{ !$position ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
-            Tất cả
-            <span class="ml-1 opacity-75 text-xs sm:text-sm">({{ $counts['all'] }})</span>
-        </a>
-        @foreach (\App\Models\Banner::POSITIONS as $key => $label)
-        @php $active = $position === $key; @endphp
-        <a href="{{ route('admin.banners.index', array_filter(['position' => $key, 'q' => $keyword])) }}"
-            class="px-3 py-1.5 rounded-full border {{ $active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
-            {{ $label }}
-        </a>
-        @endforeach
-    </div>
-
-    <div class="flex items-center justify-start gap-1 text-gray-500 text-xs sm:text-sm">
-        Hiển thị:
-        <span class=" font-semibold text-green-700">{{ $counts['active'] }}</span>
-        · Ẩn:
-        <span class="font-semibold text-gray-700">{{ $counts['inactive'] }}</span>
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['position', 'active_state']" placeholder="Tiêu đề hoặc liên kết..." input-id="banner-search">
+            <x-admin.list-filter name="position" label="Vị trí" :options="\App\Models\Banner::POSITIONS" />
+            <x-admin.list-filter name="active_state" label="Hiển thị" :options="['active' => 'Đang hiện ('.$counts['active'].')', 'inactive' => 'Đang ẩn ('.$counts['inactive'].')']" />
+        </x-admin.filter-panel>
     </div>
 
     {{-- Table --}}
@@ -75,10 +30,10 @@
                         <th class="px-3 py-2 w-16">#</th>
                         <th class="px-3 py-2 w-44">Ảnh</th>
                         <th class="px-3 py-2 w-64">
-                            <x-admin.sort-button label="Tiêu đề / Link" :column="2" />
+                            Tiêu đề / Link
                         </th>
                         <th class="px-3 py-2 w-32 text-center">
-                            <x-admin.sort-button label="Vị trí" :column="3" />
+                            Vị trí
                         </th>
                         <th class="px-3 py-2 w-12 text-center">
                             <x-admin.sort-button label="Sort" :column="4" />

@@ -50,3 +50,7 @@ docker-compose.override.yml
 # Windows Zone.Identifier từ WSL
 *:Zone.Identifier
 *.Zone.Identifier
+
+/tests.zip
+/mts-tests.patch
+/demo-user-proposal.patch

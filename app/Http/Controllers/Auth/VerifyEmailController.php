@@ -7,7 +7,6 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
 
-/** Xử lý các yêu cầu liên quan đến xác minh email. */
 class VerifyEmailController extends Controller
 {
     /**

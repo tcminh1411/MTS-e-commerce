@@ -9,7 +9,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến danh sách yêu thích. */
 class WishlistController extends Controller
 {
     public function index(): View

@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** Đại diện dữ liệu sản phẩm và các quan hệ liên quan. */
 class Product extends Model
 {
     use HasFactory, SoftDeletes;
@@ -108,6 +107,40 @@ class Product extends Model
         }
 
         return $this->primaryImage()->value('url');
+    }
+
+    /** Dùng cùng bộ ảnh đã tải cho mọi biến thể của sản phẩm. */
+    public function variantImageUrl(?ProductVariant $variant): ?string
+    {
+        if (! $variant || (int) $variant->product_id !== (int) $this->id) {
+            return null;
+        }
+
+        $color = $variant->attributeValues->first(fn ($value) => $value->attribute?->type === 'color');
+        if ($color) {
+            $mapped = $this->images->firstWhere('attribute_value_id', $color->id);
+            if ($mapped) {
+                return $mapped->url;
+            }
+        }
+
+        $images = $this->images->where('variant_id', $variant->id);
+        $image = $images->firstWhere('is_primary', true) ?? $images->first();
+        if ($image) {
+            return $image->url;
+        }
+
+        $url = $variant->image_url;
+        if (! $url) {
+            return null;
+        }
+
+        return preg_match('~^https?://~i', $url) ? $url : asset('storage/'.ltrim($url, '/'));
+    }
+
+    public function thumbnailFor(?ProductVariant $variant): ?string
+    {
+        return $this->variantImageUrl($variant) ?? $this->thumbnail;
     }
 
     public function variants()

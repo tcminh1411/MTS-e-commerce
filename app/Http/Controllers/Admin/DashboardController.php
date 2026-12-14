@@ -15,7 +15,6 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        // ===== 0. LỌC THỜI GIAN =====
         $period = $request->input('period', 'this_month');
         $today = Carbon::today();
 
@@ -39,10 +38,9 @@ class DashboardController extends Controller
             [$startDate, $endDate] = [$endDate, $startDate];
         }
 
-        // ===== QUY TẮC: chỉ đơn completed + đã thanh toán =====
+        // Chỉ tính doanh thu từ đơn đã hoàn tất và đã thanh toán.
         $paidValues = ['paid', 'completed'];
 
-        // ===== 1. KPI - khai báo trước để compact không bao giờ lỗi =====
         $totalRevenue = 0;
         $totalCogs = 0;
         $totalProfit = 0;
@@ -70,7 +68,7 @@ class DashboardController extends Controller
             ->whereBetween('placed_at', [$startDate, $endDate])
             ->count();
 
-        // Giá vốn theo product_id - chỉ dùng product_id + quantity, không đụng product_variant_id
+        // Tính giá vốn bình quân gia quyền theo sản phẩm, gộp các biến thể từ phiếu nhập đã hoàn tất.
         $costMapByProduct = ImportReceiptDetail::whereHas('receipt', fn ($q) => $q->where('status', 'completed'))
             ->join('product_variants', 'product_variants.id', '=', 'import_receipt_details.product_variant_id')
             ->selectRaw('product_variants.product_id, SUM(import_receipt_details.quantity * import_receipt_details.unit_cost) / NULLIF(SUM(import_receipt_details.quantity), 0) as avg_cost')
@@ -93,7 +91,6 @@ class DashboardController extends Controller
 
         $totalUsers = User::whereBetween('created_at', [$startDate, $endDate])->count();
 
-        // ===== 2. DOANH THU + LỢI NHUẬN THEO NGÀY =====
         $days = $startDate->copy()->diffInDays($endDate) + 1;
         // Nếu chọn Năm nay thì gộp theo tháng, không vẽ 365 điểm
         $groupByMonth = $days > 62;
@@ -128,7 +125,6 @@ class DashboardController extends Controller
             }
         }
 
-        // ===== 3. ĐƠN THEO STATUS =====
         $statusRaw = Order::whereBetween('placed_at', [$startDate, $endDate])
             ->selectRaw('status, COUNT(*) as c')->groupBy('status')->pluck('c', 'status');
         $statusMap = ['pending' => 'Chờ xử lý', 'confirmed' => 'Đã xác nhận', 'shipping' => 'Đang giao', 'completed' => 'Hoàn thành', 'cancelled' => 'Đã hủy'];
@@ -137,14 +133,12 @@ class DashboardController extends Controller
             $statusData[] = (int) ($statusRaw[$k] ?? 0);
         }
 
-        // ===== 4. TOP 5 =====
         $topProducts = OrderItem::selectRaw('product_name, SUM(quantity) as total_qty')
             ->whereHas('order', fn ($q) => $q->where('status', 'completed')->whereIn('payment_status', $paidValues)->whereBetween('placed_at', [$startDate, $endDate]))
             ->groupBy('product_name')->orderByDesc('total_qty')->limit(5)->get();
         $topProductsLabels = $topProducts->pluck('product_name')->all();
         $topProductsData = $topProducts->pluck('total_qty')->map(fn ($v) => (int) $v)->all();
 
-        // ===== 5. USER MỚI =====
         if ($groupByMonth) {
             $userRaw = User::whereBetween('created_at', [$startDate, $endDate])
                 ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as d, COUNT(*) as c')->groupBy('d')->pluck('c', 'd');
@@ -163,10 +157,18 @@ class DashboardController extends Controller
             }
         }
 
-        // ===== 6. LOW STOCK =====
         $lowStocks = Inventory::whereColumn('quantity', '<=', 'low_stock_threshold')
             ->whereHas('variant.product')->with(['variant.product', 'warehouse'])
-            ->orderBy('quantity')->limit(10)->get();
+            ->orderBy('quantity')->orderBy('id')->limit(10)->get();
+
+        // Keep the same ten lowest stock entries when sorting their display.
+        if (in_array($request->query('sort'), ['0', 0], true)) {
+            $lowStocks = $lowStocks->sortBy(
+                fn ($item) => $item->variant?->product?->name ?? '',
+                SORT_NATURAL | SORT_FLAG_CASE,
+                $request->query('direction') !== 'asc'
+            )->values();
+        }
 
         return view('admin.dashboard', compact(
             'period',

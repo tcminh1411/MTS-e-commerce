@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form danh mục bài viết trong trang quản trị. --}}
 @php
     $isEdit = isset($category) && $category->exists;
     $action = $isEdit ? route('admin.post_categories.update', $category) : route('admin.post_categories.store');

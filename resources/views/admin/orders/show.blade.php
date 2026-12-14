@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện chi tiết đơn hàng trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('page_title', 'Đơn ' . $order->order_number)
 @section ('title', 'Chi tiết đơn hàng')
@@ -166,6 +165,8 @@
                         <td
                             class="col-span-3 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0">
                             <span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span>
+                            <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
+                                alt="" loading="lazy" class="float-left mr-2 mb-1 h-12 w-12 rounded-lg border border-gray-100 bg-white object-contain" />
                             <div class="font-medium">
                                 {{ $item->product_name }}
                             </div>
@@ -293,6 +294,7 @@
         {{-- Form đổi trạng thái --}}
         <div id="order-status" class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 scroll-mt-16">
             <h2 class="font-semibold mb-3">Cập nhật trạng thái</h2>
+            @if (count($availableStatuses) > 1)
             <form method="POST" action="{{ route('admin.orders.updateStatus', $order) }}"
                 x-data="{ toStatus: @js(old('to_status', $order->status)) }">
                 @csrf
@@ -325,16 +327,23 @@
                         class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm">
                         <option value="">Chọn kho</option>
                         @foreach ($warehouses as $warehouse)
-                        <option value="{{ $warehouse->id }}" @selected ((string) old('warehouse_id')===(string)
-                            $warehouse->id)
-                            >
-                            {{ $warehouse->name }} ({{ $warehouse->code }})
+                        @php
+                        $available = in_array($warehouse->id, $availableWarehouseIds, true);
+                        @endphp
+                        <option value="{{ $warehouse->id }}" @disabled(! $available) @selected($available && (string)
+                            old('warehouse_id')===(string) $warehouse->id)
+                            class="disabled:text-gray-400">
+                            {{ $warehouse->name }} ({{ $warehouse->code }}){{ $available ? '' : ' — Không đủ hàng' }}
                         </option>
                         @endforeach
                     </x-admin.select>
                     @if ($warehouses->isEmpty())
                     <p class="text-red-600 mt-1 text-xs sm:text-sm">
                         Chưa có kho nào đang hoạt động.
+                    </p>
+                    @elseif (empty($availableWarehouseIds) && $itemsMissingVariant->isEmpty())
+                    <p role="status" class="mt-1 text-xs text-amber-700 sm:text-sm">
+                        Không có kho nào đủ hàng cho toàn bộ đơn này.
                     </p>
                     @endif
                     @error ('warehouse_id')
@@ -355,6 +364,9 @@
                     Cập nhật
                 </button>
             </form>
+            @else
+            <p>{{ $statuses[$order->status] ?? $order->status }}</p>
+            @endif
         </div>
 
         {{-- Form đổi payment status --}}

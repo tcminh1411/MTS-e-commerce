@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách nhà cung cấp trong trang quản trị. --}}
 @extends('layouts.admin')
 @section ('page_title', 'Nhà cung cấp')
 
@@ -7,44 +6,28 @@
     <x-admin.list-page-header title="Danh sách nhà cung cấp" :count="$suppliers->total()"
         :create-href="route('admin.suppliers.create')" create-label="Thêm nhà cung cấp" />
 
-    <form method="GET" action="{{ route('admin.suppliers.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-12 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        <div class="min-w-0 lg:col-span-5">
-            <x-admin.label for="supplier-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm</x-admin.label>
-            <x-admin.input id="supplier-search" name="q" value="{{ request('q') }}" placeholder="Tên, MST, SĐT hoặc email"
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-        </div>
-        <div class="min-w-0 lg:col-span-3">
-            <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Trạng thái</x-admin.label>
-            <x-admin.select name="status" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
-                <option value="">Tất cả</option>
-                <option value="active" @selected(request('status')==='active' )>Đang hoạt động</option>
-                <option value="inactive" @selected(request('status')==='inactive' )>Ngừng hoạt động</option>
-            </x-admin.select>
-        </div>
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2 col-span-2 lg:col-span-4">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Lọc
-            </button>
-            @if (request()->anyFilled(['q', 'status']))
-                <a href="{{ route('admin.suppliers.index') }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['status']" placeholder="Tên, MST, SĐT hoặc email" input-id="supplier-search">
+            <div class="min-w-0">
+                <x-admin.label class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Trạng thái</x-admin.label>
+                <x-admin.select name="status" class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-7">
+                    <option value="">Tất cả</option>
+                    <option value="active" @selected(request('status')==='active' )>Đang hoạt động</option>
+                    <option value="inactive" @selected(request('status')==='inactive' )>Ngừng hoạt động</option>
+                </x-admin.select>
+            </div>
+        </x-admin.filter-panel>
+    </div>
 
     <div class="overflow-visible bg-transparent">
         <x-admin.table class="w-full md:min-w-full text-xs sm:text-sm">
             <thead class="hidden md:table-header-group bg-gray-50 text-gray-600">
                 <tr>
                     <th class="px-4 py-3 text-left"><x-admin.sort-button label="Tên nhà cung cấp" :column="0" /></th>
-                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="MST" :column="1" /></th>
-                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Liên hệ" :column="2" /></th>
+                    <th class="px-4 py-3 text-left">MST</th>
+                    <th class="px-4 py-3 text-left">Liên hệ</th>
                     <th class="px-4 py-3 text-left">Địa chỉ</th>
-                    <th class="px-4 py-3 text-left"><x-admin.sort-button label="Trạng thái" :column="4" /></th>
+                    <th class="px-4 py-3 text-left">Trạng thái</th>
                     <th class="px-4 py-3 text-right">Hành động</th>
                 </tr>
             </thead>

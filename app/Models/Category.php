@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** Đại diện dữ liệu danh mục sản phẩm và các quan hệ liên quan. */
 class Category extends Model
 {
     use HasFactory, SoftDeletes;

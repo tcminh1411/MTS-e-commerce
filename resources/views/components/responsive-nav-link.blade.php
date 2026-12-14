@@ -1,4 +1,3 @@
-{{-- Component giao diện liên kết điều hướng responsive. --}}
 @props (['active'])
 
 @php

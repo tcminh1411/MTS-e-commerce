@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đại diện yêu cầu trả hàng và các quan hệ liên quan. */
 class ReturnRequest extends Model
 {
     protected $fillable = [

@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới thương hiệu trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Thêm thương hiệu')
 @section ('page_title', 'Thêm thương hiệu')

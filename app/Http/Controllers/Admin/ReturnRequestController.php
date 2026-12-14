@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\AdminSort;
 use App\Models\Order;
 use App\Models\ReturnRequest;
 use App\Services\InventoryService;
@@ -12,16 +13,27 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến yêu cầu trả hàng. */
 class ReturnRequestController extends Controller
 {
     public function index(Request $request): View
     {
+        $extra = request()->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', \Illuminate\Validation\Rule::when(request()->filled('date_from'), 'after_or_equal:date_from')],
+        ]);
+
+        $columnMap = [
+            1 => fn () => \App\Models\Order::query()->select('orders.order_number')->whereColumn('orders.id', 'return_requests.order_id'),
+            5 => 'requested_at',
+        ];
+
         $query = ReturnRequest::with([
             'order:id,order_number,total,user_id',
             'user:id,full_name,email',
         ])
-            ->latest('id');
+            ->when(isset($extra['date_from']), fn ($q) => $q->where('requested_at', '>=', $extra['date_from'].' 00:00:00'))
+            ->when(isset($extra['date_to']), fn ($q) => $q->where('requested_at', '<', \Carbon\CarbonImmutable::parse($extra['date_to'])->addDay()->startOfDay()))
+            ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap));
 
         if ($request->filled('status') && array_key_exists($request->status, ReturnRequest::STATUSES)) {
             $query->where('status', $request->status);
@@ -117,6 +129,10 @@ class ReturnRequestController extends Controller
         try {
             $updated = DB::transaction(function () use ($returnRequest, $inventoryService): bool {
                 $returnRequest = ReturnRequest::query()
+            ->addSelect([
+                'order_number' => \App\Models\Order::query()->select('order_number')->whereColumn('orders.id', 'return_requests.order_id')->limit(1),
+                'order_total'  => \App\Models\Order::query()->select('total')->whereColumn('orders.id', 'return_requests.order_id')->limit(1),
+            ])
                     ->whereKey($returnRequest->getKey())
                     ->lockForUpdate()
                     ->firstOrFail();

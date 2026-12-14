@@ -7,7 +7,6 @@ use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Product;
 
-/** Xử lý các yêu cầu liên quan đến trang chủ. */
 class HomeController extends Controller
 {
     public function index()

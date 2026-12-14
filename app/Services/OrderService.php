@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-/** Xử lý nghiệp vụ đơn hàng dùng chung. */
 class OrderService
 {
     public function __construct(

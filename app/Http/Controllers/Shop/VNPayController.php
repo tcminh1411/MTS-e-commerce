@@ -11,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-/** Xử lý các yêu cầu liên quan đến thanh toán VNPay. */
 class VNPayController extends Controller
 {
     public function __construct(

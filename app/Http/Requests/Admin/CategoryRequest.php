@@ -5,7 +5,6 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** Kiểm tra dữ liệu đầu vào cho danh mục sản phẩm. */
 class CategoryRequest extends FormRequest
 {
     public function authorize(): bool

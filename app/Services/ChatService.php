@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
-/** Xử lý nghiệp vụ tư vấn trực tuyến dùng chung. */
 class ChatService
 {
     public function reply(string $message, array $history = [], ?User $user = null): string

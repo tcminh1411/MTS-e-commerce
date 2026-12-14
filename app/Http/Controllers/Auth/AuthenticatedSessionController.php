@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến phiên đăng nhập. */
 class AuthenticatedSessionController extends Controller
 {
     /**

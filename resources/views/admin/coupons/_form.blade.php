@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form mã giảm giá trong trang quản trị. --}}
 @php $isEdit = $coupon->exists; @endphp
 @php
     $selectedCategories = old('condition_categories', $selectedCategories ?? []) ?? [];

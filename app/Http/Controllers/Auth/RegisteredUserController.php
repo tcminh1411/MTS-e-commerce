@@ -14,7 +14,6 @@ use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến đăng ký tài khoản. */
 class RegisteredUserController extends Controller
 {
     /**

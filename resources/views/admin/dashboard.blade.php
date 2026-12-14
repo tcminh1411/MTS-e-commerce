@@ -13,11 +13,14 @@
 {{-- ===== BỘ LỌC ===== --}}
 <form method="GET"
     class="mb-3 flex flex-col items-stretch gap-3 rounded-lg sm:rounded-xl bg-white px-3 py-3 shadow-sm sm:mb-6 sm:px-4 md:flex-row md:flex-wrap md:items-center">
+    <x-admin.sort-fields />
     <x-admin.input type="hidden" name="period" value="custom" />
 
+    <div class="grid grid-cols-2 gap-2 md:contents [&>div]:min-w-0 [&_input]:min-w-0">
     <x-admin.date-filter-field label="Từ ngày" name="from" value="{{ $startDate->format('Y-m-d') }}" />
 
     <x-admin.date-filter-field label="Đến ngày" name="to" value="{{ $endDate->format('Y-m-d') }}" />
+    </div>
 
     <button
         class="h-10 w-full rounded-lg sm:rounded-xl bg-gray-900 px-5 font-medium text-white md:w-auto text-xs sm:text-sm min-h-10 sm:w-auto hover:bg-gray-800 transition-colors">Lọc</button>

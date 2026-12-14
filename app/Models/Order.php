@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-/** Đại diện dữ liệu đơn hàng và các quan hệ liên quan. */
 class Order extends Model
 {
     use HasFactory;

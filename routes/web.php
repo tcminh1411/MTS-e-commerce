@@ -59,7 +59,7 @@ Route::get('/dashboard', function () {
     /** @var User|null $user */
     $user = Auth::user();
 
-    if ($user && $user->hasRole('admin')) {
+    if ($user && $user->hasRole('admin') && $user->can('dashboard.view')) {
         return redirect()->route('admin.dashboard');
     }
 
@@ -81,6 +81,10 @@ Route::get('/dashboard', function () {
 
     if ($user && $user->can('order.view')) {
         return redirect()->route('admin.orders.index');
+    }
+
+    if ($user && $user->can('order.refund')) {
+        return redirect()->route('admin.orders.returns.index');
     }
 
     if ($user && $user->can('category.view')) {
@@ -337,7 +341,7 @@ Route::middleware(['auth'])
             });
             Route::get('/{order}', [OrderController::class, 'show'])->middleware('permission:order.view')->name('show');
             Route::get('/{order}/invoice', [InvoiceController::class, 'download'])->middleware('permission:order.view')->name('invoice');
-            Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->middleware('permission:order.update')->name('updateStatus');
+            Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->middleware('permission:order.update|order.cancel')->name('updateStatus');
             Route::patch('/{order}/payment-status', [OrderController::class, 'updatePaymentStatus'])->middleware('permission:order.refund')->name('updatePaymentStatus');
         });
 
@@ -428,11 +432,14 @@ Route::middleware(['auth'])
         Route::post('import_receipts/{import_receipt}/cancel', [ImportReceiptController::class, 'cancel'])
             ->middleware('permission:import-receipt.cancel')->name('import_receipts.cancel');
 
-        Route::post('/notifications/read-all', function () {
-            auth()->user()->unreadNotifications->markAsRead();
-
-            return back();
-        })->name('notifications.read-all');
+        Route::prefix('notifications')->name('notifications.')
+            ->middleware('role:admin|staff|sales|catalog|warehouse')
+            ->controller(\App\Http\Controllers\Admin\NotificationController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('read-all', 'readAll')->name('read-all');
+                Route::post('{id}/read', 'read')->whereUuid('id')->name('read');
+            });
     });
 
 require __DIR__.'/auth.php';

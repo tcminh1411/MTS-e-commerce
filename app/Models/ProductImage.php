@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đại diện dữ liệu hình ảnh sản phẩm và các quan hệ liên quan. */
 class ProductImage extends Model
 {
     protected $fillable = [

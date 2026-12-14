@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới banner trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Thêm banner')

@@ -69,7 +69,7 @@
         </div>
     </form>
 
-    @if ($isAdminAccount)
+    @if ($isAdminAccount && auth()->user()->can('role.update') && ! auth()->user()->is($user))
     <section class="space-y-3 sm:space-y-6 rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow-sm">
         <div>
             <h3 class="font-semibold text-gray-800 text-base sm:text-xl">Quyền quản trị</h3>

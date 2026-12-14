@@ -1,4 +1,3 @@
-{{-- Component giao diện lỗi nhập liệu. --}}
 @props (['messages'])
 
 @if ($messages)

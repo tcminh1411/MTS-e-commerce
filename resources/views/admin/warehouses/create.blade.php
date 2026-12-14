@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới kho hàng trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Thêm kho')
 @section ('page_title', 'Thêm kho')

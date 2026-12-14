@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách mã giảm giá trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Mã giảm giá')
@@ -9,56 +8,13 @@
     <x-admin.list-page-header title="Danh sách mã giảm giá" :count="$counts['all']"
         :create-href="route('admin.coupons.create')" create-label="Thêm mã giảm giá" />
 
-    <form method="GET" action="{{ route('admin.coupons.index') }}"
-        class="grid grid-cols-2 items-end gap-2 sm:gap-3 lg:grid-cols-4 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
-        @if ($status)
-        <x-admin.input type="hidden" name="status" value="{{ $status }}" />
-        @endif
-        <div class="min-w-0 lg:col-span-3">
-            <x-admin.label for="coupon-search" class="mb-1 block font-medium text-gray-600 text-xs sm:text-sm">Tìm kiếm
-            </x-admin.label>
-            <x-admin.input id="coupon-search" type="text" name="q" value="{{ request('q') }}"
-                placeholder="Mã hoặc tên..."
-                class="h-10 w-full min-w-0 rounded-lg border border-gray-300 pl-2 py-1.5 text-sm focus:border-indigo-500 focus:ring-indigo-500 sm:rounded-xl pr-2" />
-        </div>
-        <div class="grid min-w-0 grid-flow-col auto-cols-fr gap-2">
-            <button type="submit"
-                class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700">
-                Tìm
-            </button>
-            @if (request()->anyFilled(['q']))
-                <a href="{{ route('admin.coupons.index', $status ? ['status' => $status] : []) }}"
-                    class="inline-flex min-h-10 w-full min-w-0 items-center justify-center rounded-lg px-1 py-1.5 text-xs font-medium sm:rounded-xl sm:text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
-                    Xóa lọc
-                </a>
-            @endif
-        </div>
-    </form>
-
-    {{-- Filter tabs --}}
-    <div class="grid grid-cols-3 gap-2 text-xs
-            [&>a]:flex [&>a]:items-center [&>a]:justify-center [&>a]:text-center
-            sm:flex sm:flex-wrap sm:items-center sm:text-sm">
-        @php
-        $tabs = [
-        '' => ['all', 'Tất cả'],
-        'active' => ['active', 'Đang chạy'],
-        'inactive' => ['inactive', 'Đã tắt'],
-        'expired' => [null, 'Hết hạn'],
-        'upcoming' => [null, 'Sắp chạy'],
-        ];
-        @endphp
-        @foreach ($tabs as $key => [$countKey, $label])
-        @php $isActive = ($status ?? '') === $key; @endphp
-        <a href="{{ route('admin.coupons.index', array_filter(['status' => $key ?: null, 'q' => request('q') ?: null])) }}"
-            class="px-3 py-1.5 rounded-full border {{ $isActive ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
-            {{ $label }}
-            @if ($countKey)
-            <span
-                class="ml-1 {{ $isActive ? 'text-indigo-100' : 'text-gray-500' }} text-xs sm:text-sm">({{ $counts[$countKey] }})</span>
-            @endif
-        </a>
-        @endforeach
+    <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
+        <x-admin.filter-panel :fields="['status', 'discount_type', 'quota']" placeholder="Mã hoặc tên..." input-id="coupon-search">
+            <x-admin.list-filter name="status" label="Trạng thái"
+                :options="['active' => 'Đang chạy ('.$counts['active'].')', 'inactive' => 'Đã tắt ('.$counts['inactive'].')', 'expired' => 'Hết hạn', 'upcoming' => 'Sắp chạy']" />
+            <x-admin.list-filter name="discount_type" label="Loại giảm" :options="['fixed' => 'Số tiền', 'percent' => 'Phần trăm']" />
+            <x-admin.list-filter name="quota" label="Lượt dùng" :options="['exhausted' => 'Hết lượt', 'available' => 'Còn lượt']" />
+        </x-admin.filter-panel>
     </div>
 
     {{-- Table --}}
@@ -78,7 +34,7 @@
                             <x-admin.sort-button label="Mã" :column="1" />
                         </th>
                         <th class="px-3 py-2">
-                            <x-admin.sort-button label="Tên" :column="2" />
+                            Tên
                         </th>
                         <th class="px-3 py-2 w-40">
                             <x-admin.sort-button label="Giá trị" :column="3" />
@@ -93,7 +49,7 @@
                             <x-admin.sort-button label="Thời gian" :column="6" />
                         </th>
                         <th class="px-3 py-2 w-20 text-center">
-                            <x-admin.sort-button label="Bật" :column="7" />
+                            Bật
                         </th>
                         <th class="px-3 py-2 w-40">Hành động</th>
                     </tr>

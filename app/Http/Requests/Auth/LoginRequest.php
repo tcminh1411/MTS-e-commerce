@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/** Kiểm tra dữ liệu đầu vào cho login. */
 class LoginRequest extends FormRequest
 {
     /**

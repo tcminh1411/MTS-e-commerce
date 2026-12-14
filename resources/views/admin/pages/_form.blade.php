@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form trang tĩnh trong trang quản trị. --}}
 @php
     $isEdit = isset($page) && $page->exists;
     $action = $isEdit ? route('admin.pages.update', $page) : route('admin.pages.store');

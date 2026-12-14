@@ -27,6 +27,77 @@ class OrderStatusTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
+    public function test_shipping_selector_disables_warehouses_missing_any_required_quantity(): void
+    {
+        $order = $this->makeOrderWithItem('confirmed');
+        $item = $order->items->first();
+        $item->replicate()->save(); // Hai dòng cùng biến thể, mỗi dòng cần 2 sản phẩm.
+        $other = $this->makeOrderWithItem()->items->first();
+        $other->replicate()->fill(['order_id' => $order->id])->save();
+
+        $enough = $this->makeWarehouse('WH-OK');
+        $short = $this->makeWarehouse('WH-SHORT');
+        $missing = $this->makeWarehouse('WH-MISSING');
+        $off = $this->makeWarehouse('WH-OFF');
+        $off->update(['is_active' => false]);
+        $this->makeInventory($enough, $item->variant, 4);
+        $this->makeInventory($enough, $other->variant, 2);
+        $this->makeInventory($short, $item->variant, 3);
+        $this->makeInventory($short, $other->variant, 2);
+        $this->makeInventory($missing, $item->variant, 10);
+
+        $response = $this->actingAs($this->admin())
+            ->withSession(['_old_input' => ['warehouse_id' => $short->id]])
+            ->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('availableWarehouseIds', [$enough->id])
+            ->assertDontSee('WH-OFF')
+            ->assertSee('Không đủ hàng');
+
+        $dom = new \DOMDocument();
+        $dom->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new \DOMXPath($dom);
+        foreach ([$enough, $short, $missing] as $warehouse) {
+            $option = $xpath->query("//select[@id='warehouse-id']/option[@value='{$warehouse->id}']")->item(0);
+            $this->assertNotNull($option);
+            $this->assertSame($warehouse->id !== $enough->id, $option->hasAttribute('disabled'));
+            $this->assertFalse($option->hasAttribute('selected'));
+        }
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_shipping_selector_warns_when_no_warehouse_can_fulfil_the_order(): void
+    {
+        $order = $this->makeOrderWithItem('confirmed');
+        $warehouse = $this->makeWarehouse('WH-EMPTY');
+        $this->makeInventory($warehouse, $order->items->first()->variant, 0);
+        $this->actingAs($this->admin())->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('availableWarehouseIds', [])
+            ->assertSee('Không có kho nào đủ hàng cho toàn bộ đơn này.');
+    }
+
+    public function test_shipping_selector_counts_only_this_orders_existing_reservation(): void
+    {
+        $order = $this->makeOrderWithItem('confirmed');
+        $other = $this->makeOrderWithItem();
+        $variant = $order->items->first()->variant;
+        $reserved = $this->makeWarehouse('WH-RESERVED');
+        $taken = $this->makeWarehouse('WH-TAKEN');
+        foreach ([[$reserved, $order], [$taken, $other]] as [$warehouse, $owner]) {
+            $this->makeInventory($warehouse, $variant, 0);
+            StockMovement::create([
+                'warehouse_id' => $warehouse->id, 'product_variant_id' => $variant->id,
+                'type' => 'out', 'quantity' => -2, 'stock_before' => 2, 'stock_after' => 0,
+                'reference_type' => 'order', 'reference_id' => $owner->id,
+            ]);
+        }
+        $this->actingAs($this->admin())->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertViewHas('availableWarehouseIds', [$reserved->id])
+            ->assertDontSee('Không có kho nào đủ hàng cho toàn bộ đơn này.');
+    }
+
     public function test_admin_selects_warehouse_when_shipping_order_and_stock_is_deducted_there(): void
     {
         $admin = $this->admin();

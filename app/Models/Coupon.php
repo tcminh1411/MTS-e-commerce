@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Đại diện dữ liệu mã giảm giá và các quan hệ liên quan. */
 class Coupon extends Model
 {
     protected $fillable = [
