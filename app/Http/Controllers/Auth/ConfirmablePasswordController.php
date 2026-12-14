@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến xác nhận mật khẩu. */
 class ConfirmablePasswordController extends Controller
 {
     /**

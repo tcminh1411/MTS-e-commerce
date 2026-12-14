@@ -11,7 +11,6 @@ use Illuminate\Support\Collection;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Traits\HasRoles;
 
-/** Đại diện dữ liệu tài khoản người dùng và các quan hệ liên quan. */
 class User extends Authenticatable
 {
     use HasFactory, Notifiable, SoftDeletes;

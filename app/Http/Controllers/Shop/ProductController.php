@@ -9,7 +9,6 @@ use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
-/** Xử lý các yêu cầu liên quan đến sản phẩm. */
 class ProductController extends Controller
 {
     public function index(Request $request)

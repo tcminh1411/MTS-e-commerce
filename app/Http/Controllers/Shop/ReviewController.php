@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
-/** Xử lý các yêu cầu liên quan đến đánh giá sản phẩm. */
 class ReviewController extends Controller
 {
     /**

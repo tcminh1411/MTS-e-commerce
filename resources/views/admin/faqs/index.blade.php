@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách câu hỏi thường gặp trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'FAQ')

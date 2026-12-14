@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến liên kết đặt lại mật khẩu. */
 class PasswordResetLinkController extends Controller
 {
     /**

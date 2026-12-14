@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến yêu cầu trả hàng. */
 class ReturnRequestController extends Controller
 {
     public function index(Request $request): View

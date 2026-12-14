@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** Đại diện dữ liệu tồn kho và các quan hệ liên quan. */
 class Inventory extends Model
 {
     protected $fillable = [

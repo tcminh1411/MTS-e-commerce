@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form sản phẩm trong trang quản trị. --}}
 @php
 // Tính toán sẵn dữ liệu ở PHP để JS không bị lỗi cú pháp và trình soạn thảo không báo đỏ
 $initialSelectedAttributes = array_map(

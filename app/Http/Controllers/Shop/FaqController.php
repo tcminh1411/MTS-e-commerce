@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Shop;
 use App\Http\Controllers\Controller;
 use App\Models\Faq;
 
-/** Xử lý các yêu cầu liên quan đến câu hỏi thường gặp. */
 class FaqController extends Controller
 {
     public function index()

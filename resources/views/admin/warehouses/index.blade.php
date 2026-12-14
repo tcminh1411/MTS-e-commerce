@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách kho hàng trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Kho hàng')
 @section ('page_title', 'Kho hàng')

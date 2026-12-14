@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Xử lý các yêu cầu liên quan đến đơn hàng. */
 class OrderController extends Controller
 {
     /** Các trạng thái hợp lệ của đơn hàng */

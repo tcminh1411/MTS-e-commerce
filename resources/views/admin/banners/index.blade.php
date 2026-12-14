@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách banner trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Banner')

@@ -8,7 +8,6 @@ use App\Models\PostCategory;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** Xử lý các yêu cầu liên quan đến danh mục bài viết. */
 class PostCategoryController extends Controller
 {
     public function index(Request $request)

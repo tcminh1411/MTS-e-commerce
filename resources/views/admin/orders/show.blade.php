@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện chi tiết đơn hàng trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('page_title', 'Đơn ' . $order->order_number)
 @section ('title', 'Chi tiết đơn hàng')

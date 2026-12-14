@@ -19,7 +19,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/** Xử lý nghiệp vụ tồn kho dùng chung. */
 class InventoryService
 {
     /** Chỉ dùng để hiển thị. Khi lưu, deduct() vẫn kiểm tra và khóa tồn kho. */

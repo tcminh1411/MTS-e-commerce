@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
-/** Xử lý các yêu cầu liên quan đến mật khẩu. */
 class PasswordController extends Controller
 {
     /**

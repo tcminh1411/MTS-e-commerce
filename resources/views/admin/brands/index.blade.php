@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách thương hiệu trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('page_title', 'Thương hiệu')
 

@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách phiếu nhập kho trong trang quản trị. --}}
 @extends('layouts.admin')
 @section ('page_title', 'Phiếu nhập kho')
 

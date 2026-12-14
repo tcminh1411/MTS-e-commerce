@@ -8,7 +8,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
-/** Xử lý các yêu cầu liên quan đến trợ lý tư vấn. */
 class ChatbotController extends Controller
 {
     public function reply(Request $request, ChatService $chat): JsonResponse

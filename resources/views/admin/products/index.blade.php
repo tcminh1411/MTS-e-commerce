@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách sản phẩm trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('page_title', 'Sản phẩm')
 

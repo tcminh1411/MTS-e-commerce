@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form nhà cung cấp trong trang quản trị. --}}
 @php ($s = $supplier ?? null)
 
 <div class="space-y-3 sm:space-y-6">

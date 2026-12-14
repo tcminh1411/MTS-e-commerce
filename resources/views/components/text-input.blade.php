@@ -1,4 +1,3 @@
-{{-- Component giao diện trường nhập văn bản. --}}
 @props (['disabled' => false])
 
 <input

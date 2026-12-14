@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Đại diện dữ liệu kho hàng và các quan hệ liên quan. */
 class Warehouse extends Model
 {
     protected $fillable = [

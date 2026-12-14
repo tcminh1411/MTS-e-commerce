@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đại diện dữ liệu sản phẩm trong đơn hàng và các quan hệ liên quan. */
 class OrderItem extends Model
 {
     use HasFactory;

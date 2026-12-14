@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-/** Xử lý các yêu cầu liên quan đến thông báo xác minh email. */
 class EmailVerificationNotificationController extends Controller
 {
     /**

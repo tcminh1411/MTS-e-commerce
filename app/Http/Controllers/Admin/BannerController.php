@@ -9,7 +9,6 @@ use App\Models\Banner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
-/** Xử lý các yêu cầu liên quan đến banner quảng cáo. */
 class BannerController extends Controller
 {
     public function index(Request $request)
@@ -102,8 +101,6 @@ class BannerController extends Controller
 
         return back()->with('success', 'Đã xoá banner #'.$banner->id.'.');
     }
-
-    // ===== Helpers =====
 
     /**
      * Trả về giá trị cuối cùng cho cột `image`:

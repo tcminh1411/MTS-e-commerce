@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách nhà cung cấp trong trang quản trị. --}}
 @extends('layouts.admin')
 @section ('page_title', 'Nhà cung cấp')
 

@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện chỉnh sửa danh mục bài viết trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Chỉnh sửa danh mục blog')

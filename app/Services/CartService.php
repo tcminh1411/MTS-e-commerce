@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Xử lý nghiệp vụ giỏ hàng dùng chung. */
 class CartService
 {
     public function current(): Cart

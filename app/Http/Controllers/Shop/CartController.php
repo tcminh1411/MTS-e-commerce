@@ -10,7 +10,6 @@ use App\Services\ProductVariantService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-/** Xử lý các yêu cầu liên quan đến giỏ hàng. */
 class CartController extends Controller
 {
     public function __construct(

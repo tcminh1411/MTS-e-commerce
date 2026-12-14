@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** Đại diện dữ liệu sản phẩm và các quan hệ liên quan. */
 class Product extends Model
 {
     use HasFactory, SoftDeletes;

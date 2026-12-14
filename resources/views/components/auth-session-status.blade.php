@@ -1,4 +1,3 @@
-{{-- Component giao diện trạng thái phiên đăng nhập. --}}
 @props (['status'])
 
 @if ($status)

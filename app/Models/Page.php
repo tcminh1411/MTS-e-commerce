@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
-/** Đại diện dữ liệu trang tĩnh và các quan hệ liên quan. */
 class Page extends Model
 {
     protected $fillable = [

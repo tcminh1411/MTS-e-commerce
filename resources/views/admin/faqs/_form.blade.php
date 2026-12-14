@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form câu hỏi thường gặp trong trang quản trị. --}}
 @php
     $isEdit = $faq->exists;
     $action = $isEdit ? route('admin.faqs.update', $faq) : route('admin.faqs.store');

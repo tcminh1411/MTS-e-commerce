@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
-/** Xử lý các yêu cầu liên quan đến bài viết. */
 class PostController extends Controller
 {
     public function index(Request $request)

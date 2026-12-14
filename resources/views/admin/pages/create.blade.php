@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới trang tĩnh trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Thêm trang')

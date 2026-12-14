@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách trang tĩnh trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Trang tĩnh')

@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form bài viết trong trang quản trị. --}}
 @php
     $isEdit = isset($post) && $post->exists;
     $action = $isEdit ? route('admin.posts.update', $post) : route('admin.posts.store');

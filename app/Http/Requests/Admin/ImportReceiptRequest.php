@@ -5,7 +5,6 @@ namespace App\Http\Requests\Admin;
 use App\Models\ImportReceipt;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Kiểm tra dữ liệu đầu vào cho phiếu nhập kho. */
 class ImportReceiptRequest extends FormRequest
 {
     public function authorize(): bool

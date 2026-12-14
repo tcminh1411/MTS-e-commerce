@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Đại diện dữ liệu khu vực vận chuyển và các quan hệ liên quan. */
 class ShippingZone extends Model
 {
     use HasFactory;

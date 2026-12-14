@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách danh mục trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('page_title', 'Danh mục')
 @section ('title', 'Danh mục')

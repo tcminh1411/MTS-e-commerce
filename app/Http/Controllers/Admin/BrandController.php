@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/** Xử lý các yêu cầu liên quan đến thương hiệu. */
 class BrandController extends Controller
 {
     public function index(Request $request)

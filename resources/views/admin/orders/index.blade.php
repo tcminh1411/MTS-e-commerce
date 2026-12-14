@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách đơn hàng trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('page_title', 'Đơn hàng')
 @section ('title', 'Đơn hàng')

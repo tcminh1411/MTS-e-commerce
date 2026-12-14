@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách đánh giá trong trang quản trị. --}}
 @extends ('layouts.admin')
 
 @section ('title', 'Đánh giá')

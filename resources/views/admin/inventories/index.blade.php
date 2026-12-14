@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện danh sách tồn kho trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Tồn kho')
 @section ('page_title', 'Tồn kho')

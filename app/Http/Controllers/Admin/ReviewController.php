@@ -8,7 +8,6 @@ use App\Models\Review;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-/** Xử lý các yêu cầu liên quan đến đánh giá sản phẩm. */
 class ReviewController extends Controller
 {
     /**

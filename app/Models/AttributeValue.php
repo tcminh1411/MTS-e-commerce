@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-/** Đại diện dữ liệu giá trị thuộc tính và các quan hệ liên quan. */
 class AttributeValue extends Model
 {
     protected $fillable = ['attribute_id', 'value', 'slug', 'color_code', 'sort_order'];

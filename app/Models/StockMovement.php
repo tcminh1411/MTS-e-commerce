@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đại diện dữ liệu lịch sử biến động kho và các quan hệ liên quan. */
 class StockMovement extends Model
 {
     public const TYPES = [

@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện form banner trong trang quản trị. --}}
 @php
     $isEdit = $banner->exists;
     $action = $isEdit ? route('admin.banners.update', $banner) : route('admin.banners.store');

@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến yêu cầu trả hàng. */
 class ReturnRequestController extends Controller
 {
     /**

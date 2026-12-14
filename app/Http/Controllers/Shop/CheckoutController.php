@@ -23,7 +23,6 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
 
-/** Xử lý các yêu cầu liên quan đến thanh toán. */
 class CheckoutController extends Controller
 {
     private const BUY_NOW_SESSION_KEY = 'checkout.buy_now';

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** Đại diện dữ liệu thuộc tính sản phẩm và các quan hệ liên quan. */
 class ProductAttribute extends Model
 {
     public $timestamps = false;

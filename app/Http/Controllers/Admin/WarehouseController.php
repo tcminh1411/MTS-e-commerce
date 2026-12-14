@@ -7,7 +7,6 @@ use App\Support\AdminSort;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 
-/** Xử lý các yêu cầu liên quan đến kho hàng. */
 class WarehouseController extends Controller
 {
     /**

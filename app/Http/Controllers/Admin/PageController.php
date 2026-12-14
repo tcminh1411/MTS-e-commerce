@@ -8,7 +8,6 @@ use App\Http\Requests\Admin\PageRequest;
 use App\Models\Page;
 use Illuminate\Http\Request;
 
-/** Xử lý các yêu cầu liên quan đến trang tĩnh. */
 class PageController extends Controller
 {
     public function index(Request $request)

@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-/** Đại diện dữ liệu thương hiệu và các quan hệ liên quan. */
 class Brand extends Model
 {
     use HasFactory;

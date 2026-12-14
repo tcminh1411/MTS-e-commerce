@@ -1,4 +1,3 @@
-{{-- Mẫu giao diện tạo mới nhà cung cấp trong trang quản trị. --}}
 @extends ('layouts.admin')
 @section ('title', 'Thêm nhà cung cấp')
 @section ('page_title', 'Thêm nhà cung cấp')

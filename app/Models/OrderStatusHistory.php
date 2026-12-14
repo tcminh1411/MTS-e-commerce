@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Đại diện dữ liệu lịch sử trạng thái đơn hàng và các quan hệ liên quan. */
 class OrderStatusHistory extends Model
 {
     use HasFactory;

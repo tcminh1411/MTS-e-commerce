@@ -7,7 +7,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Xử lý các yêu cầu liên quan đến nhắc xác minh email. */
 class EmailVerificationPromptController extends Controller
 {
     /**

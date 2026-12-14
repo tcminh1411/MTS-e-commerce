@@ -7,7 +7,6 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** Kiểm tra dữ liệu đầu vào cho cập nhật hồ sơ. */
 class ProfileUpdateRequest extends FormRequest
 {
     /**

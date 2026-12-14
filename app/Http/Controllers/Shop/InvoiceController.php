@@ -8,7 +8,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Xử lý các yêu cầu liên quan đến hóa đơn. */
 class InvoiceController extends Controller
 {
     /**

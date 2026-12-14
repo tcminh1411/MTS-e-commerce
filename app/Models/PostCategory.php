@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-/** Đại diện dữ liệu danh mục bài viết và các quan hệ liên quan. */
 class PostCategory extends Model
 {
     protected $fillable = [

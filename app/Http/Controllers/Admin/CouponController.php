@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Xử lý các yêu cầu liên quan đến mã giảm giá. */
 class CouponController extends Controller
 {
     public function index(Request $request)

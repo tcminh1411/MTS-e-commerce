@@ -1,4 +1,3 @@
-{{-- Component giao diện hộp thoại. --}}
 @props ([
     'name',
     'show' => false,

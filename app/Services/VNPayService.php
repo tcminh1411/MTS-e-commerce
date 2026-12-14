@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Order;
 use Illuminate\Support\Carbon;
 
-/** Xử lý nghiệp vụ thanh toán VNPay dùng chung. */
 class VNPayService
 {
     /**

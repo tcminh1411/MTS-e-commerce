@@ -8,7 +8,6 @@ use App\Http\Requests\Admin\FaqRequest;
 use App\Models\Faq;
 use Illuminate\Http\Request;
 
-/** Xử lý các yêu cầu liên quan đến câu hỏi thường gặp. */
 class FaqController extends Controller
 {
     /**
