@@ -271,6 +271,7 @@ class CheckoutController extends Controller
             'Đơn hàng mới',
             'Đơn #' . $order->id . ' vừa được tạo',
             route('admin.orders.show', $order),
+            'order.view',
         );
 
         // Guest: lưu order id vào session để xem lại

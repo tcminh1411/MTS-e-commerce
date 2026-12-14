@@ -212,6 +212,7 @@ class OrderController extends Controller
             'Cập nhật trạng thái đơn hàng',
             'Đơn #'.$order->id.' chuyển sang trạng thái: '.self::STATUSES[$data['to_status']],
             route('admin.orders.show', $order),
+            'order.view',
         );
 
         return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');

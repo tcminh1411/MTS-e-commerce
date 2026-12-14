@@ -428,11 +428,14 @@ Route::middleware(['auth'])
         Route::post('import_receipts/{import_receipt}/cancel', [ImportReceiptController::class, 'cancel'])
             ->middleware('permission:import-receipt.cancel')->name('import_receipts.cancel');
 
-        Route::post('/notifications/read-all', function () {
-            auth()->user()->unreadNotifications->markAsRead();
-
-            return back();
-        })->name('notifications.read-all');
+        Route::prefix('notifications')->name('notifications.')
+            ->middleware('role:admin|staff|sales|catalog|warehouse')
+            ->controller(\App\Http\Controllers\Admin\NotificationController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('read-all', 'readAll')->name('read-all');
+                Route::post('{id}/read', 'read')->whereUuid('id')->name('read');
+            });
     });
 
 require __DIR__.'/auth.php';

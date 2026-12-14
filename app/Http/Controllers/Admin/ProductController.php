@@ -131,6 +131,7 @@ class ProductController extends Controller
             'Sản phẩm mới',
             'Sản phẩm '.$product->name.' vừa được thêm',
             route('admin.products.index'),
+            'product.view',
         );
 
         return redirect()->route('admin.products.index')

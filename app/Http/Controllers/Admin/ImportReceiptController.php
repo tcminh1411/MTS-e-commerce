@@ -83,6 +83,7 @@ class ImportReceiptController extends Controller
             'Phiếu nhập mới',
             'Phiếu nhập #'.$receipt->id.' vừa được tạo',
             route('admin.import_receipts.show', $receipt),
+            'import-receipt.view',
         );
 
         return redirect()
@@ -146,6 +147,7 @@ class ImportReceiptController extends Controller
             'Phiếu nhập đã xác nhận',
             'Phiếu nhập #'.$import_receipt->id.' vừa được xác nhận',
             route('admin.import_receipts.show', $import_receipt),
+            'import-receipt.view',
         );
 
         return redirect()

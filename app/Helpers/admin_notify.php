@@ -4,16 +4,20 @@ use App\Models\User;
 use App\Notifications\AdminActivityNotification;
 
 if (! function_exists('notifyAdmins')) {
-    function notifyAdmins(string $title, string $message, string $url = '#'): void
+    function notifyAdmins(string $title, string $message, string $url = '#', ?string $permission = null): void
     {
         $actor = auth()->user()?->full_name ?? 'Hệ thống';
         $admins = User::query()
-            ->whereHas('roles', fn ($query) => $query->whereIn('name', ['admin', 'staff', 'sales']))
+            ->where('status', 'active')
+            ->with(['roles.permissions', 'permissions'])
+            ->whereHas('roles', fn ($query) => $query->whereIn('name',
+                $permission ? ['admin', 'staff', 'sales', 'catalog', 'warehouse'] : ['admin', 'staff', 'sales']
+            ))
             ->get();
 
         foreach ($admins as $admin) {
             // Không tự thông báo cho chính mình
-            if ($admin->id === auth()->id()) {
+            if ($admin->id === auth()->id() || ($permission && ! $admin->can($permission))) {
                 continue;
             }
 

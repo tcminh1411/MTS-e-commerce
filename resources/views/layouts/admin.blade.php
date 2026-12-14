@@ -18,66 +18,7 @@
 <body class="min-h-screen bg-gray-100 font-sans text-xs text-gray-900 antialiased sm:text-sm"
     x-data="{ mobileMenu: false }">
     <div class="flex min-h-screen">
-        <div class="fixed right-2 top-1 z-[60] lg:left-[calc(50%+2.5rem)] lg:right-auto lg:top-2 lg:-translate-x-1/2" x-data="{
-                open: false,
-                closeTimer: null,
-                show() {
-                    window.clearTimeout(this.closeTimer);
-                    this.open = true;
-                },
-                scheduleClose() {
-                    window.clearTimeout(this.closeTimer);
-                    this.closeTimer = window.setTimeout(() => {
-                        this.open = false;
-                    }, 500);
-                }
-            }" @mouseenter="show()" @mouseleave="scheduleClose()" @focusin="show()"
-            @focusout="if (!$el.contains($event.relatedTarget)) scheduleClose()" @click.outside="scheduleClose()">
-            <button type="button" @click="show()" :aria-expanded="open.toString()" aria-label="Thông báo"
-                class="relative flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.17V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.997 6.165 6 8.388 6 11v3.17c0 .386-.149.735-.395 1.01L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                @php $unread = auth()->user()->unreadNotifications()->count(); @endphp
-                @if ($unread > 0)
-                <span
-                    class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs text-white">
-                    {{ $unread > 99 ? '99+' : $unread }}
-                </span>
-                @endif
-            </button>
-
-            <div x-show="open" x-transition:enter="transition ease-out duration-150"
-                x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-100"
-                x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 translate-y-1"
-                class="absolute right-0 top-full mt-2 max-h-96 w-96 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg bg-white text-gray-900 shadow-lg ring-1 ring-black/5 lg:left-1/2 lg:right-auto lg:-translate-x-1/2"
-                style="display: none">
-                <div class="flex items-center justify-between border-b p-3">
-                    <span class="font-semibold">Thông báo</span>
-                    <form method="POST" action="{{ route('admin.notifications.read-all') }}">
-                        @csrf
-                        <button type="submit" class="text-xs text-blue-600 hover:underline">
-                            Đánh dấu đã đọc
-                        </button>
-                    </form>
-                </div>
-                @forelse (auth()->user()->notifications()->latest()->take(20)->get() as $notification)
-                <a href="{{ $notification->data['url'] ?? '#' }}"
-                    class="block border-b px-3 py-2 hover:bg-gray-50 {{ $notification->read_at ? '' : 'bg-blue-50' }}">
-                    <div class="text-xs font-medium sm:text-sm">{{ $notification->data['title'] ?? 'Thông báo' }}</div>
-                    <div class="text-xs text-gray-600">{{ $notification->data['message'] ?? '' }}</div>
-                    <div class="text-xs text-gray-400">
-                        {{ $notification->data['actor'] ?? '' }} •
-                        {{ $notification->data['time'] ?? $notification->created_at->format('H:i d/m') }}
-                    </div>
-                </a>
-                @empty
-                <div class="p-3 text-xs text-gray-500 sm:text-sm">Chưa có thông báo nào.</div>
-                @endforelse
-            </div>
-        </div>
+        @include('admin.partials.notification-bell')
 
         {{-- Mobile backdrop --}}
         <div x-show="mobileMenu" x-transition:enter="transition ease-out duration-200"
