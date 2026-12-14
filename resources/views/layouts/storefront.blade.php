@@ -91,7 +91,7 @@
                     <a href="{{ route('blog.index') }}" class="hover:text-indigo-600">Blog</a>
 
                     @auth
-                    @if (\Illuminate\Support\Facades\Auth::user()->hasAnyRole(['admin', 'staff', 'sales', 'catalog']))
+                    @if (\Illuminate\Support\Facades\Auth::user()->canOpenAdminMenu())
                     <x-shop.button href="{{ route('dashboard') }}" variant="secondary" size="sm"
                         class="border-transparent bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
                         Quản trị
@@ -189,7 +189,7 @@
 
                 @auth
                 <div class="mt-3 grid grid-cols-2 items-center gap-2 border-t pt-3
-    @if(auth()->user()->hasAnyRole(['admin', 'staff', 'sales', 'catalog'])) !grid-cols-3 @endif">
+    @if(auth()->user()->canOpenAdminMenu()) !grid-cols-3 @endif">
 
                     <a href="{{ route('profile.edit') }}"
                         class="flex min-h-10 min-w-0 items-center justify-center rounded-lg px-2 text-sm hover:bg-gray-50">
@@ -198,7 +198,7 @@
                         </span>
                     </a>
 
-                    @if (auth()->user()->hasAnyRole(['admin', 'staff', 'sales', 'catalog']))
+                    @if (auth()->user()->canOpenAdminMenu())
                     <a href="{{ route('dashboard') }}"
                         class="flex min-h-10 items-center justify-center rounded-lg px-2 text-sm text-indigo-700 hover:bg-indigo-50">
                         Quản trị

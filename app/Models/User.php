@@ -56,6 +56,16 @@ class User extends Authenticatable
         return str_starts_with($v, 'http') ? $v : asset('storage/'.$v);
     }
 
+    public function canOpenAdminMenu(): bool
+    {
+        return $this->canAny([
+            'dashboard.view', 'product.view', 'inventory.view', 'import-receipt.view',
+            'order.view', 'order.refund', 'category.view', 'brand.view', 'attribute.view',
+            'coupon.view', 'user.view', 'review.manage', 'content.manage',
+            'warehouse.manage', 'supplier.manage',
+        ]);
+    }
+
     public function isAdmin(): bool
     {
         return $this->hasRole('admin');

@@ -109,6 +109,10 @@ class InventoryController extends Controller
             'variants.*.quantity.required' => 'Vui lòng nhập số lượng cho biến thể đã chọn.',
         ]);
 
+        if (count($data['variants']) > 1) {
+            abort_unless($request->user()->can('inventory.bulk'), 403);
+        }
+
         DB::transaction(function () use ($data, $inventoryService) {
             foreach ($data['variants'] as $variant) {
                 $inventoryService->adjust(

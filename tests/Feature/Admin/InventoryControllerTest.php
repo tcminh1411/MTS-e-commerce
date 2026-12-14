@@ -303,6 +303,40 @@ class InventoryControllerTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
     }
 
+    public function test_bulk_adjustment_requires_both_permissions_and_writes_nothing_on_denial(): void
+    {
+        [$warehouse, $first] = $this->setupInventory(5);
+        $second = $first->replicate();
+        $second->fill(['sku' => 'SECOND-BULK', 'is_default' => false])->save();
+        Inventory::create([
+            'warehouse_id' => $warehouse->id, 'product_variant_id' => $second->id, 'quantity' => 5,
+        ]);
+        $payload = [
+            'warehouse_id' => $warehouse->id,
+            'type' => 'out',
+            'variants' => [
+                ['id' => $first->id, 'quantity' => 2],
+                ['id' => $second->id, 'quantity' => 1],
+            ],
+        ];
+        $user = User::factory()->create();
+        $user->assignRole('warehouse');
+        $user->permissions_override = true;
+        $user->save();
+        foreach ([['inventory.adjust'], ['inventory.bulk'], []] as $permissions) {
+            $user->syncPermissions($permissions);
+            $this->actingAs($user->fresh())->post(route('admin.inventories.store'), $payload)->assertForbidden();
+            $this->assertDatabaseCount('stock_movements', 0);
+            $this->assertSame(5, $first->fresh()->stock);
+            $this->assertSame(5, $second->fresh()->stock);
+        }
+        $user->syncPermissions(['inventory.adjust', 'inventory.bulk']);
+        $this->actingAs($user->fresh())->post(route('admin.inventories.store'), $payload)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(3, $first->fresh()->stock);
+        $this->assertSame(4, $second->fresh()->stock);
+    }
+
     private function admin(): User
     {
         $u = User::factory()->create();

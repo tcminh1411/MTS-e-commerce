@@ -15,19 +15,11 @@ class InvoiceController extends Controller
      */
     public function download(Order $order): Response
     {
-        // Admin/staff: full access
-        // Customer: chỉ đơn của mình
-        // Guest: chỉ đơn có trong session
         $user = Auth::user();
-
-        if ($user && $user->hasAnyRole(['admin', 'staff', 'sales'])) {
-            // OK — admin/staff/sales xem mọi đơn
-        } elseif (Auth::check()) {
-            abort_unless($order->user_id === Auth::id(), 403, 'Bạn không có quyền in hóa đơn này.');
-        } else {
-            $allowed = in_array($order->id, session('guest_order_ids', []), true);
-            abort_unless($allowed, 403, 'Bạn không có quyền in hóa đơn này.');
-        }
+        $allowed = $user
+            ? $user->can('order.view') || $order->user_id === $user->id
+            : in_array($order->id, session('guest_order_ids', []), true);
+        abort_unless($allowed, 403, 'Bạn không có quyền in hóa đơn này.');
 
         $order->load(['items', 'shippingZone', 'shippingRate']);
 

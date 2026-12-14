@@ -124,11 +124,12 @@ class OrderController extends Controller
 
     private function availableStatuses(string $currentStatus): array
     {
-        $nextStatus = self::NEXT_STATUSES[$currentStatus] ?? null;
+        $nextStatus = auth()->user()->can('order.update') ? (self::NEXT_STATUSES[$currentStatus] ?? null) : null;
+        $cancel = auth()->user()->can('order.cancel') ? 'cancelled' : null;
 
         return array_filter(
             self::STATUSES,
-            fn (string $key): bool => in_array($key, [$currentStatus, $nextStatus, 'cancelled'], true),
+            fn (string $key): bool => in_array($key, [$currentStatus, $nextStatus, $cancel], true),
             ARRAY_FILTER_USE_KEY,
         );
     }
@@ -141,6 +142,9 @@ class OrderController extends Controller
         InventoryService $inventoryService,
         OrderService $orderService,
     ) {
+        $permission = $request->input('to_status') === 'cancelled' ? 'order.cancel' : 'order.update';
+        abort_unless($request->user()->can($permission), 403);
+
         $data = $request->validate([
             'to_status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'warehouse_id' => [

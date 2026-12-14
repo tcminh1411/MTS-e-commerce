@@ -294,6 +294,7 @@
         {{-- Form đổi trạng thái --}}
         <div id="order-status" class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 scroll-mt-16">
             <h2 class="font-semibold mb-3">Cập nhật trạng thái</h2>
+            @if (count($availableStatuses) > 1)
             <form method="POST" action="{{ route('admin.orders.updateStatus', $order) }}"
                 x-data="{ toStatus: @js(old('to_status', $order->status)) }">
                 @csrf
@@ -363,6 +364,9 @@
                     Cập nhật
                 </button>
             </form>
+            @else
+            <p>{{ $statuses[$order->status] ?? $order->status }}</p>
+            @endif
         </div>
 
         {{-- Form đổi payment status --}}

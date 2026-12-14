@@ -146,7 +146,12 @@
         </div>
 
         <div class="mt-3 sm:mt-6 border-t pt-5 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-            <button type="submit" :disabled="cart.length === 0"
+            @cannot('inventory.bulk')
+            <p x-show="cart.length > 1" class="text-sm text-red-700" role="alert">
+                Bạn chỉ được điều chỉnh một biến thể mỗi lần.
+            </p>
+            @endcannot
+            <button type="submit" :disabled="cart.length === 0 || ({{ auth()->user()->can('inventory.bulk') ? 'false' : 'true' }} && cart.length > 1)"
                 class="px-5 py-2 rounded-lg sm:rounded-xl bg-indigo-600 text-white font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm min-h-10 w-full sm:w-auto">Lưu
                 thay đổi</button>
             <a href="{{ route('admin.inventories.index') }}"
