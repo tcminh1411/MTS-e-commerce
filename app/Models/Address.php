@@ -8,8 +8,15 @@ use Illuminate\Database\Eloquent\Model;
 class Address extends Model
 {
     protected $fillable = [
-        'user_id', 'label', 'recipient_name', 'recipient_phone',
-        'address_line', 'ward', 'district', 'province', 'is_default',
+        'user_id',
+        'label',
+        'recipient_name',
+        'recipient_phone',
+        'address_line',
+        'ward',
+        'district',
+        'province',
+        'is_default',
     ];
 
     protected $casts = [
