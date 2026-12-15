@@ -8,45 +8,8 @@
     @csrf
     @method ($method)
 
-    {{-- Title --}}
-    <div>
-        <x-admin.label class="block font-medium text-gray-700 mb-1 text-xs sm:text-sm">
-            Tiêu đề <span class="text-red-500">*</span>
-        </x-admin.label>
-        <x-admin.input
-            type="text"
-            name="title"
-            value="{{ old('title', $page->title ?? '') }}"
-            class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm"
-            placeholder="VD: Giới thiệu"
-        />
-        @error ('title')
-            <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
-        @enderror
-    </div>
-
-    {{-- Slug --}}
-    <div>
-        <x-admin.label class="block font-medium text-gray-700 mb-1 text-xs sm:text-sm">
-            Slug (URL)
-            <span class="text-gray-400 font-normal text-xs sm:text-sm"
-                >- để trống sẽ tự sinh từ tiêu đề</span
-            >
-        </x-admin.label>
-        <div class="flex items-center gap-2">
-            <span class="text-gray-500 text-xs sm:text-sm">/page/</span>
-            <x-admin.input
-                type="text"
-                name="slug"
-                value="{{ old('slug', $page->slug ?? '') }}"
-                class="flex-1 rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 font-mono text-sm"
-                placeholder="gioi-thieu"
-            />
-        </div>
-        @error ('slug')
-            <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
-        @enderror
-    </div>
+    <x-admin.content-heading :record="$page ?? null" prefix="/page/"
+        title-example="VD: Giới thiệu" slug-example="gioi-thieu" />
 
     {{-- Body --}}
     <div>
@@ -66,37 +29,7 @@
         @enderror
     </div>
 
-    {{-- Meta --}}
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4">
-        <div>
-            <x-admin.label class="block font-medium text-gray-700 mb-1 text-xs sm:text-sm"
-                >Meta title (SEO)</x-admin.label>
-            <x-admin.input
-                type="text"
-                name="meta_title"
-                value="{{ old('meta_title', $page->meta_title ?? '') }}"
-                class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm"
-                placeholder="Để trống sẽ dùng tiêu đề"
-            />
-            @error ('meta_title')
-                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
-            @enderror
-        </div>
-        <div>
-            <x-admin.label class="block font-medium text-gray-700 mb-1 text-xs sm:text-sm"
-                >Meta description (SEO)</x-admin.label>
-            <x-admin.input
-                type="text"
-                name="meta_description"
-                value="{{ old('meta_description', $page->meta_description ?? '') }}"
-                class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm"
-                placeholder="Tối đa 500 ký tự"
-            />
-            @error ('meta_description')
-                <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
-            @enderror
-        </div>
-    </div>
+    <x-admin.seo-fields :record="$page ?? null" title-hint="Để trống sẽ dùng tiêu đề" />
 
     {{-- is_active --}}
     <div>

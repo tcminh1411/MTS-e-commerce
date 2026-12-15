@@ -127,6 +127,14 @@ get selectedVariant() {
     return this.variants.find(variant => variant.id === this.selectedVariantId) ?? null;
 },
 
+get alertVariant() {
+    return this.selectedVariant ?? (this.variants.length === 1 ? this.variants[0] : null);
+},
+
+get canSubscribe() {
+    return this.alertVariant?.stock === 0;
+},
+
 get canAddToCart() {
     return @js(! $hasVariants) || this.selectedVariant !== null;
 },
@@ -264,31 +272,9 @@ selectVariant(id) {
 
                 @if ($variantOptions->isNotEmpty())
                 <div class="col-span-2 mb-2 w-full min-w-0 space-y-4 sm:col-span-3">
-                    <template x-if="useGroups">
-                        <div class="space-y-4">
-                            <template x-for="group in groups" :key="group.id">
-                                <fieldset>
-                                    <legend class="mb-2 text-sm font-semibold text-gray-800"
-                                        x-text="group.name"></legend>
-
-                                    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] gap-2">
-                                        <template x-for="value in group.values" :key="value.id">
-                                            <x-shop.button type="button" variant="secondary" size="sm"
-                                                x-on:click="pick(group.id, value.id)"
-                                                x-bind:disabled="!canPick(group.id, value.id)"
-                                                x-bind:style="value.swatch || {}"
-                                                x-bind:aria-pressed="chosen[group.id] === value.id"
-                                                x-bind:class="chosen[group.id] === value.id
-                                                ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                                                : 'border-gray-300 bg-white text-gray-700'"
-                                                class="min-w-0 aria-pressed:ring-2 aria-pressed:ring-indigo-600 aria-pressed:ring-offset-2 min-h-11 border !px-1 py-2 [overflow-wrap:anywhere] enabled:hover:border-indigo-500 disabled:opacity-40"
-                                                x-text="value.label"></x-shop.button>
-                                        </template>
-                                    </div>
-                                </fieldset>
-                            </template>
-                        </div>
-                    </template>
+                    <x-shop.variant-groups
+                        columns="grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))]"
+                        button-size="min-h-11 !px-1 py-2" legend-weight="font-semibold" />
 
                     <template x-if="!useGroups">
                         <fieldset>
@@ -348,12 +334,23 @@ selectVariant(id) {
             <p class="mb-2 flex items-center gap-1.5 text-sm font-medium text-indigo-800"><x-icon name="bell" class="h-4 w-4" /> Nhận thông báo khi có hàng trở lại</p>
             <form method="POST" action="{{ route('stock-alerts.store', $product) }}" class="flex flex-col gap-2 sm:flex-row">
                 @csrf
-                <input type="email" name="email" value="{{ \Illuminate\Support\Facades\Auth::user()?->email }}"
-                    placeholder="email@example.com" required class="h-10 min-w-0 flex-1 rounded-lg border px-3 text-sm" />
-                <x-shop.button type="submit" class="w-full whitespace-nowrap sm:w-auto">
+                <input type="hidden" name="variant_id" x-bind:value="alertVariant?.id ?? ''" />
+                <input type="email" name="email" value="{{ auth()->user()?->email }}"
+                    placeholder="email@example.com" required disabled x-bind:disabled="!canSubscribe"
+                    aria-label="Email nhận thông báo" aria-describedby="stock-alert-hint"
+                    class="h-10 min-w-0 flex-1 rounded-lg border px-3 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:opacity-50" />
+                <x-shop.button type="submit" disabled x-bind:disabled="!canSubscribe" class="w-full whitespace-nowrap sm:w-auto">
                     Đăng ký
                 </x-shop.button>
             </form>
+            <p id="stock-alert-hint" class="mt-2 text-xs text-gray-700" aria-live="polite"
+                x-text="!variants.length ? 'Chưa có phân loại khả dụng.'
+                    : !alertVariant ? 'Chọn phân loại để kiểm tra tồn kho.'
+                    : canSubscribe ? 'Nhận email khi có lại hàng: ' + alertVariant.name
+                    : 'Phân loại này đang còn hàng.'"></p>
+            @error ('variant_id')
+            <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+            @enderror
             @error ('email')
             <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
             @enderror

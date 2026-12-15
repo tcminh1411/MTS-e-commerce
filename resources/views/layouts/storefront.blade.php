@@ -1,4 +1,8 @@
 {{-- Bố cục cửa hàng của ứng dụng. --}}
+@if (request()->isMethod('GET') && request()->ajax() && request()->hasHeader('X-MTS-List') && request()->header('X-MTS-List') === request()->route()?->getName())
+    <main data-mts-page="{{ request()->route()->getName() }}">@yield('content')</main>
+    @php return; @endphp
+@endif
 <!DOCTYPE html>
 <html lang="vi">
 
@@ -31,9 +35,9 @@
 
 <body class="font-sans antialiased bg-bg text-ink min-h-screen flex flex-col">
     @php
-    $wishlistCount = \App\Models\Wishlist::where('user_id', \Illuminate\Support\Facades\Auth::id())
-    ->whereHas('product', fn ($q) => $q->active())
-    ->count();
+    $wishlistCount = auth()->check()
+        ? \App\Models\Wishlist::query()->visibleTo(auth()->id())->count()
+        : 0;
     $cartCount = \Illuminate\Support\Facades\Auth::check()
     ? \App\Models\Cart::where('user_id', \Illuminate\Support\Facades\Auth::id())
     ->withSum('items', 'quantity')->first()?->items_sum_quantity
@@ -228,7 +232,8 @@
         </div>
     </header>
 
-    <main class="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
+    <main data-mts-page="{{ request()->route()?->getName() }}" data-mts-base="{{ url('/') }}"
+          class="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
         @yield ('content')
     </main>
 

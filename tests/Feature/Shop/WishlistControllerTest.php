@@ -60,6 +60,42 @@ class WishlistControllerTest extends TestCase
             ->assertDontSee('OtherUser');
     }
 
+    public function test_json_toggle_reports_the_saved_state_and_count(): void
+    {
+        $url = route('wishlist.toggle', $this->makeProduct());
+        $this->postJson($url)->assertUnauthorized();
+        $this->actingAs(User::factory()->create());
+        $this->postJson($url)->assertOk()->assertJson(['ok' => true, 'active' => true, 'count' => 1]);
+        $this->postJson($url)->assertOk()->assertJson(['ok' => true, 'active' => false, 'count' => 0]);
+    }
+
+    public function test_wishlist_count_and_pagination_ignore_hidden_and_soft_deleted_products_after_login(): void
+    {
+        $user = User::factory()->create();
+        $visible = $this->makeProduct('Visible');
+        $hidden = $this->makeProduct('Hidden');
+        $deleted = $this->makeProduct('Deleted');
+
+        foreach ([$hidden, $deleted] as $product) {
+            Wishlist::create(['user_id' => $user->id, 'product_id' => $product->id]);
+        }
+        $hidden->update(['status' => 'inactive']);
+        $deleted->delete();
+
+        $url = route('wishlist.toggle', $visible);
+        $this->postJson($url)->assertUnauthorized();
+        $this->actingAs($user);
+        $this->postJson($url)->assertOk()->assertJson(['active' => true, 'count' => 1]);
+        $this->get(route('wishlist.index'))->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->total() === 1
+                && $items->first()->product_id === $visible->id);
+
+        $this->postJson($url)->assertOk()->assertJson(['active' => false, 'count' => 0]);
+        $this->get(route('wishlist.index'))->assertOk()
+            ->assertViewHas('items', fn ($items) => $items->total() === 0);
+        $this->assertSame(2, Wishlist::where('user_id', $user->id)->count());
+    }
+
     private function makeProduct(string $name = 'P'): Product
     {
         return Product::create([

@@ -58,7 +58,9 @@ class VNPayControllerTest extends TestCase
         $params['vnp_SecureHash'] = $this->sign($params);
 
         $this->get(route('vnpay.return', $params))
-            ->assertRedirect(route('checkout.success', $order));
+            ->assertRedirect(route('checkout.success', $order))
+            ->assertSessionMissing('notify_style')
+            ->assertSessionMissing('success');
 
         $this->assertSame('paid', $order->fresh()->payment_status);
         $this->assertSame('confirmed', $order->fresh()->status);

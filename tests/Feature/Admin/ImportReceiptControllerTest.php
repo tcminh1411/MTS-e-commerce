@@ -2,17 +2,20 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Mail\StockAvailableMail;
 use App\Models\ImportReceipt;
 use App\Models\ImportReceiptDetail;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\StockAlert;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Notifications\AdminActivityNotification;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -145,6 +148,37 @@ class ImportReceiptControllerTest extends TestCase
                 && $notification->url === route('admin.import_receipts.show', $receipt)
                 && $notification->actor === $admin->full_name,
         );
+    }
+
+    public function test_receipt_queues_mail_only_when_a_variant_returns_to_stock(): void
+    {
+        Mail::fake();
+        Notification::fake();
+        $admin = $this->userWithRole('admin');
+        $supplier = Supplier::create(['name' => 'Test supplier']);
+        $warehouse = Warehouse::create(['name' => 'Test warehouse', 'code' => 'WH-TEST', 'is_active' => true]);
+        $variant = $this->makeVariant();
+        foreach ([1, 2] as $number) {
+            $alert = StockAlert::create([
+                'product_id' => $variant->product_id, 'variant_id' => $variant->id,
+                'email' => "buyer{$number}@example.com",
+            ]);
+            $receipt = ImportReceipt::create([
+                'code' => 'PN-TEST-'.$number, 'supplier_id' => $supplier->id, 'warehouse_id' => $warehouse->id,
+                'status' => ImportReceipt::STATUS_DRAFT, 'created_by' => $admin->id,
+            ]);
+            ImportReceiptDetail::create([
+                'import_receipt_id' => $receipt->id, 'product_variant_id' => $variant->id,
+                'product_name' => 'Test product', 'sku' => $variant->sku, 'quantity' => 2, 'unit_cost' => 1000,
+            ]);
+            $this->actingAs($admin)->post(route('admin.import_receipts.confirm', $receipt))
+                ->assertSessionHasNoErrors();
+            $this->assertSame($number * 2, $variant->fresh()->stock);
+            $this->assertSame($number === 1, $alert->fresh()->notified_at !== null);
+        }
+
+        Mail::assertQueued(StockAvailableMail::class, 1);
+        Mail::assertQueued(StockAvailableMail::class, fn ($mail) => $mail->hasTo('buyer1@example.com'));
     }
 
     public function test_warehouse_can_create_receipts_but_cannot_confirm_them(): void

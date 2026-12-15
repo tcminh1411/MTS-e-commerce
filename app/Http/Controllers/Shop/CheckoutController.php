@@ -299,11 +299,7 @@ class CheckoutController extends Controller
             }
         }
 
-        // COD: flow cũ — vào trang success luôn
-        return redirect()
-            ->route('checkout.success', $order)
-            ->with('success', 'Đặt hàng thành công! Mã đơn: ' . $order->order_number)
-            ->with('notify_style', 'tick');
+        return redirect()->route('checkout.success', $order);
     }
 
     private function resolveBuyNowItem(mixed $buyNowData): ?CartItem

@@ -10,6 +10,10 @@
 $banners = $banners->values();
 $bannerCount = $banners->count();
 $slideCount = (int) ceil($bannerCount / 2);
+$top = request()->routeIs('home') && $banners->first()?->position === 'home_top';
+$sizes = $bannerCount === 1
+    ? '(min-width: 1280px) 1248px, calc(100vw - 24px)'
+    : '(min-width: 1280px) 616px, (min-width: 768px) calc(50vw - 24px), calc(100vw - 24px)';
 @endphp
 
 <div role="region" aria-roledescription="carousel" aria-label="{{ $label }}" tabindex="0"
@@ -19,13 +23,21 @@ $slideCount = (int) ceil($bannerCount / 2);
         activeSlide: 0,
         slideCount: {{ $slideCount }},
         intervalId: null,
+        autoplayReady: false,
+        enableAutoplay() {
+            this.autoplayReady = true;
+            if (!this.$root.matches(':hover, :focus-within')) this.startAutoplay();
+        },
+        destroy() {
+            this.stopAutoplay();
+        },
         pointerStartX: 0,
         pointerId: null,
         dragOffset: 0,
         dragging: false,
         startAutoplay() {
             if (
-                this.slideCount < 2 ||
+                !this.autoplayReady || this.slideCount < 2 ||
                 this.intervalId !== null ||
                 window.matchMedia('(prefers-reduced-motion: reduce)').matches
             ) {
@@ -112,7 +124,8 @@ $slideCount = (int) ceil($bannerCount / 2);
                 event.currentTarget.releasePointerCapture(event.pointerId);
             }
         },
-    }" x-init="startAutoplay()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()" @focusin="stopAutoplay()"
+    }" @pointerdown.window.once="enableAutoplay()" @keydown.window.once="enableAutoplay()"
+    @scroll.window.once="enableAutoplay()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()" @focusin="stopAutoplay()"
     @focusout="if (!$el.contains($event.relatedTarget)) startAutoplay()" @pointerdown="startDrag($event)"
     @pointermove="moveDrag($event)" @pointerup="endDrag($event)" @pointercancel="endDrag($event)">
     @foreach (range(0, $slideCount - 1) as $slideIndex)
@@ -120,12 +133,12 @@ $slideCount = (int) ceil($bannerCount / 2);
     $firstBannerIndex = $slideIndex * 2;
     $firstBanner = $banners->get($firstBannerIndex);
     $secondBanner = $banners->get($firstBannerIndex + 1);
-    if (!$secondBanner && $bannerCount % 2 === 1 && $slideIndex === $slideCount - 1) {
+    if ($bannerCount > 1 && !$secondBanner && $bannerCount % 2 === 1 && $slideIndex === $slideCount - 1) {
     $secondBanner = $banners->first();
     }
     @endphp
 
-    <div x-show="activeSlide === {{ $slideIndex }}" x-transition:enter="transform transition duration-700 ease-out"
+    <div {{ $slideIndex > 0 ? 'x-cloak' : '' }} x-show="activeSlide === {{ $slideIndex }}" x-transition:enter="transform transition duration-700 ease-out"
         x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100 scale-100"
         x-transition:leave="transform transition duration-500 ease-in absolute inset-0"
         x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 scale-105" role="group"
@@ -135,17 +148,40 @@ $slideCount = (int) ceil($bannerCount / 2);
         class="absolute inset-0 h-full w-full overflow-hidden rounded-xl cursor-grab select-none active:cursor-grabbing {{ $gridClass }} {{ $bannerCount > 1 ? 'grid-rows-2 md:grid-rows-1' : 'grid-rows-1' }}">
         @foreach ([$firstBanner, $secondBanner] as $bannerIndex => $banner)
         @if ($banner)
+        @php
+        $visibleTop = $top && $slideIndex === 0;
+        $priority = $visibleTop && $bannerIndex === 0;
+        $srcset = \App\Support\CatalogImage::srcset($banner->image_url);
+        $destination = (string) parse_url($banner->link ?? '', PHP_URL_PATH);
+        parse_str((string) parse_url($banner->link ?? '', PHP_URL_QUERY), $params);
+        $target = is_string($params['brand'] ?? null) && filled($params['brand'])
+            ? $params['brand'] : basename($destination);
+        $caption = filled($banner->title) ? $banner->title
+            : (filled($target) ? 'Xem '.str_replace(['-', '_'], ' ', rawurldecode($target)) : $label.' '.($firstBannerIndex + $bannerIndex + 1));
+        @endphp
+        @if ($priority)
+        @push('home-preload')
+        <link rel="preload" as="image" href="{{ $banner->image_url }}" fetchpriority="high"
+            @if ($srcset) imagesrcset="{{ $srcset }}" imagesizes="{{ $sizes }}" @endif />
+        @endpush
+        @endif
         @if (filled($banner->link))
-        <a href="{{ $banner->link ?: '#' }}"
+        <a href="{{ $banner->link }}" aria-label="{{ $caption }}"
             class="banner-link block h-full min-h-0 overflow-hidden {{ $bannerIndex === 0 ? 'rounded-t-xl rounded-b-none md:rounded-b-xl md:rounded-r-none' : 'rounded-b-xl rounded-t-none md:rounded-t-xl md:rounded-l-none' }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
-            <img src="{{ $banner->image_url }}" alt="{{ $banner->title }}" loading="lazy" decoding="async"
+            <img src="{{ $banner->image_url }}" alt="{{ $caption }}"
+                @if ($srcset) srcset="{{ $srcset }}" sizes="{{ $sizes }}" @endif
+                loading="{{ $visibleTop ? 'eager' : 'lazy' }}" fetchpriority="{{ $priority ? 'high' : ($visibleTop ? 'auto' : 'low') }}"
+                decoding="async"
                 class="pointer-events-none h-full w-full object-cover transition-transform duration-500 hover:scale-105"
                 draggable="false" />
         </a>
         @else
         <div
             class="banner-static block h-full min-h-0 overflow-hidden {{ $bannerIndex === 0 ? 'rounded-t-xl rounded-b-none md:rounded-b-xl md:rounded-r-none' : 'rounded-b-xl rounded-t-none md:rounded-t-xl md:rounded-l-none' }} shadow-sm {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
-            <img src="{{ $banner->image_url }}" alt="{{ $banner->title }}" loading="lazy" decoding="async"
+            <img src="{{ $banner->image_url }}" alt="{{ $caption }}"
+                @if ($srcset) srcset="{{ $srcset }}" sizes="{{ $sizes }}" @endif
+                loading="{{ $visibleTop ? 'eager' : 'lazy' }}" fetchpriority="{{ $priority ? 'high' : ($visibleTop ? 'auto' : 'low') }}"
+                decoding="async"
                 class="pointer-events-none h-full w-full object-cover" draggable="false" />
         </div>
         @endif
@@ -156,7 +192,7 @@ $slideCount = (int) ceil($bannerCount / 2);
 
     @if ($slideCount > 1)
     <button type="button" aria-label="Banner trước"
-        class="absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-all duration-300 sm:left-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
+        class="absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-transform duration-300 sm:left-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
         @pointerdown.stop @click.stop="previousSlide()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()">
         <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
@@ -164,7 +200,7 @@ $slideCount = (int) ceil($bannerCount / 2);
         </svg>
     </button>
     <button type="button" aria-label="Banner tiếp theo"
-        class="absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-all duration-300 sm:right-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
+        class="absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white shadow-lg backdrop-blur-md transition-transform duration-300 sm:right-4 sm:h-12 sm:w-12 hover:scale-110 hover:bg-black/60 focus:outline-none focus:ring-2 focus:ring-white"
         @pointerdown.stop @click.stop="nextSlide()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()">
         <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"

@@ -5,20 +5,6 @@
 @section ('content')
 {{-- ==================== HEADER ==================== --}}
 <div class="mb-3 rounded-lg bg-white p-3 shadow-sm sm:mb-4 sm:rounded-xl sm:p-4">
-    @php
-    $statusColors = [
-    'pending' => 'bg-yellow-300 text-ink',
-    'confirmed' => 'bg-orange-100 text-orange-800',
-    'shipping' => 'bg-orange-400 text-ink',
-    'completed' => 'bg-neutral-800 text-white',
-    'cancelled' => 'bg-red-600 text-white',
-    ];
-    $payColors = [
-    'unpaid' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300',
-    'paid' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600',
-    'refunded' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500',
-    ];
-    @endphp
 
     <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -37,12 +23,8 @@
                 class="text-xs text-indigo-600 hover:text-indigo-800 sm:text-sm">
                 🖨 In hóa đơn
             </a>
-            <x-admin.badge class="{{ $statusColors[$order->status] ?? 'bg-gray-100 text-gray-700' }}">
-                {{ $statuses[$order->status] ?? $order->status }}
-            </x-admin.badge>
-            <x-admin.badge class="{{ $payColors[$order->payment_status] ?? 'bg-gray-100 text-gray-700' }}">
-                {{ $paymentStatuses[$order->payment_status] ?? $order->payment_status }}
-            </x-admin.badge>
+            <x-admin.order-status :value="$order->status" :labels="$statuses" />
+            <x-admin.order-status :value="$order->payment_status" :labels="$paymentStatuses" />
             <x-admin.back-button :href="route('admin.orders.index')" />
         </div>
     </div>
@@ -58,16 +40,9 @@
             <span>In hóa đơn</span>
         </a>
 
-        <a href="#order-status"
-            class="flex min-h-14 min-w-0 flex-col items-center justify-center rounded-lg border px-2 py-2 text-center text-xs font-semibold shadow-sm {{ $statusColors[$order->status] ?? 'bg-gray-100 text-gray-700' }}">
-            <span class="max-w-full truncate">{{ $statuses[$order->status] ?? $order->status }}</span>
-        </a>
+        <x-admin.order-status :value="$order->status" :labels="$statuses" href="#order-status" />
 
-        <a href="#order-payment"
-            class="flex min-h-14 min-w-0 flex-col items-center justify-center rounded-lg border px-2 py-2 text-center text-xs font-semibold shadow-sm {{ $payColors[$order->payment_status] ?? 'bg-gray-100 text-gray-700' }}">
-            <span
-                class="max-w-full truncate">{{ $paymentStatuses[$order->payment_status] ?? $order->payment_status }}</span>
-        </a>
+        <x-admin.order-status :value="$order->payment_status" :labels="$paymentStatuses" href="#order-payment" />
     </div>
 </div>
 
@@ -245,7 +220,7 @@
                     <tr
                         class="flex items-center justify-between rounded-lg border border-dashed border-gray-300 bg-white px-3 py-2 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 md:shadow-none md:border-t">
                         <td colspan="4" class="hidden md:table-cell md:px-4 md:py-3 md:text-right font-semibold">
-                            Phí vận chuyển
+                            Tổng cộng
                         </td>
                         <td
                             class="flex w-full items-center justify-between px-0 py-0 font-bold text-indigo-700 text-xs sm:text-sm md:table-cell md:w-auto md:px-4 md:py-3 md:text-right">

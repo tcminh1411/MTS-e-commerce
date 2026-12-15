@@ -88,29 +88,8 @@
             @csrf
             @method ('PATCH')
             <div>
-                <x-admin.label for="role" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">Gán nhanh vai trò có sẵn</x-admin.label>
-                <x-admin.select id="role" name="role" required
-                    class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                    @foreach ($assignableRoles as $role)
-                    <option value="{{ $role->name }}" @selected(old('role', $user->getRoleNames()->first()) ===
-                        $role->name)>
-                        @if ($role->name === 'admin')
-                        admin - toàn quyền
-                        @elseif ($role->name === 'staff')
-                        staff - quyền nhân viên
-                        @elseif ($role->name === 'sales')
-                        sales - bán hàng / CSKH
-                        @elseif ($role->name === 'catalog')
-                        catalog - sản phẩm &amp; nội dung
-                        @else
-                        warehouse - quyền kho
-                        @endif
-                    </option>
-                    @endforeach
-                </x-admin.select>
-                @error ('role')
-                <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
-                @enderror
+                <x-admin.role-select :roles="$assignableRoles" :selected="$user->getRoleNames()->first()"
+                    label="Gán nhanh vai trò có sẵn" />
                 <p class="mt-1 text-gray-500 text-xs sm:text-sm">
                     Chọn vai trò sẽ thay thế các vai trò hiện tại và xóa quyền riêng để dùng bộ quyền mặc định.
                 </p>

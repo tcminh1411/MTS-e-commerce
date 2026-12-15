@@ -1,0 +1,534 @@
+diff --git a/app/Http/Controllers/Shop/StockAlertController.php b/app/Http/Controllers/Shop/StockAlertController.php
+index 6457292..b5c0ea6 100644
+--- a/app/Http/Controllers/Shop/StockAlertController.php
++++ b/app/Http/Controllers/Shop/StockAlertController.php
+@@ -10,5 +10,6 @@ use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\Auth;
+-use Illuminate\Validation\Rule;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Validation\ValidationException;
+ 
+ class StockAlertController extends Controller
+@@ -18,39 +19,40 @@ class StockAlertController extends Controller
+         $data = $request->validate([
+             'email' => ['required', 'email', 'max:255'],
+-            'variant_id' => [
+-                'nullable',
+-                'integer',
+-                Rule::exists('product_variants', 'id')->where('product_id', $product->id),
+-            ],
++            'variant_id' => ['nullable', 'integer'],
+         ], [
+             'email.required' => 'Vui lòng nhập email.',
+             'email.email' => 'Email không hợp lệ.',
+-            'variant_id.exists' => 'Biến thể không thuộc sản phẩm này.',
+         ]);
+ 
+-        $variantId = $data['variant_id'] ?? null;
+-
+-        $exists = StockAlert::query()
+-            ->where('product_id', $product->id)
+-            ->where('email', $data['email'])
+-            ->when(
+-                $variantId === null,
+-                fn ($q) => $q->whereNull('variant_id'),
+-                fn ($q) => $q->where('variant_id', $variantId)
+-            )
+-            ->exists();
+-
+-        if ($exists) {
+-            return $this->alertResponse('Bạn đã đăng ký nhận thông báo cho sản phẩm này rồi.');
+-        }
+-
+-        StockAlert::create([
+-            'user_id' => Auth::id(),
+-            'product_id' => $product->id,
+-            'variant_id' => $variantId,
+-            'email' => $data['email'],
+-        ]);
++        return DB::transaction(function () use ($product, $data) {
++            $product = Product::query()->active()->lockForUpdate()->findOrFail($product->id);
++            $variantId = $data['variant_id'] ?? null;
++            if ($variantId !== null || $product->variants()->exists() || $product->product_type === 'variable') {
++                $variants = $product->variants()->where('status', 'active')
++                    ->when($variantId !== null, fn ($q) => $q->whereKey($variantId))
++                    ->limit(2)->lockForUpdate()->get();
++                $variant = $variants->count() === 1 ? $variants->first() : null;
++                if (! $variant) {
++                    throw ValidationException::withMessages(['variant_id' => 'Vui lòng chọn phân loại hợp lệ.']);
++                }
++                if ($variant->stock > 0) {
++                    throw ValidationException::withMessages(['variant_id' => 'Phân loại này đang còn hàng.']);
++                }
++                $variantId = $variant->id;
++            }
++
++            $alert = StockAlert::firstOrNew([
++                'product_id' => $product->id,
++                'variant_id' => $variantId,
++                'email' => $data['email'],
++            ]);
++            if ($alert->exists && $alert->notified_at === null) {
++                return $this->alertResponse('Bạn đã đăng ký nhận thông báo rồi.');
++            }
++
++            $alert->fill(['user_id' => Auth::id(), 'notified_at' => null])->save();
+ 
+-        return $this->alertResponse('Đã đăng ký. Chúng tôi sẽ email khi có hàng.');
++            return $this->alertResponse('Đã đăng ký. Chúng tôi sẽ email khi có hàng.');
++        });
+     }
+ 
+diff --git a/app/Services/ImportReceiptService.php b/app/Services/ImportReceiptService.php
+index 3c92571..db52cfb 100644
+--- a/app/Services/ImportReceiptService.php
++++ b/app/Services/ImportReceiptService.php
+@@ -3,15 +3,11 @@
+ namespace App\Services;
+ 
+-use App\Mail\StockAvailableMail;
+ use App\Models\ImportReceipt;
+ use App\Models\ImportReceiptDetail;
+ use App\Models\Inventory;
+ use App\Models\ProductVariant;
+-use App\Models\StockAlert;
+ use App\Models\StockMovement;
+ use App\Models\User;
+ use Illuminate\Support\Facades\DB;
+-use Illuminate\Support\Facades\Log;
+-use Illuminate\Support\Facades\Mail;
+ use Illuminate\Validation\ValidationException;
+ 
+@@ -97,5 +93,5 @@ class ImportReceiptService
+     public function confirm(ImportReceipt $receipt, User $user): ImportReceipt
+     {
+-        $receipt = DB::transaction(function () use ($receipt, $user) {
++        return DB::transaction(function () use ($receipt, $user) {
+             $receipt = ImportReceipt::query()->whereKey($receipt->id)->lockForUpdate()->firstOrFail();
+ 
+@@ -124,9 +120,4 @@ class ImportReceiptService
+             return $receipt->fresh('details');
+         });
+-
+-        // Sau commit mới gửi mail — tránh gửi khi transaction rollback
+-        $this->notifyStockAvailable($receipt);
+-
+-        return $receipt;
+     }
+ 
+@@ -252,52 +243,4 @@ class ImportReceiptService
+     }
+ 
+-    private function notifyStockAvailable(ImportReceipt $receipt): void
+-    {
+-        $details = $receipt->details;
+-
+-        // 1) Alert gắn đúng variant
+-        $variantIds = $details->pluck('product_variant_id')->unique()->all();
+-        $variantAlerts = StockAlert::query()
+-            ->whereIn('variant_id', $variantIds)
+-            ->whereNull('notified_at')
+-            ->with('variant.product')
+-            ->get();
+-
+-        // 2) Alert cấp product (variant_id IS NULL) — gửi 1 lần / product
+-        $productIds = $details->map(fn ($d) => $d->variant?->product_id)->filter()->unique()->all();
+-        $productAlerts = StockAlert::query()
+-            ->whereIn('product_id', $productIds)
+-            ->whereNull('variant_id')
+-            ->whereNull('notified_at')
+-            ->get();
+-
+-        foreach ($variantAlerts as $alert) {
+-            $this->dispatchAlert($alert, $alert->variant);
+-        }
+-
+-        foreach ($productAlerts as $alert) {
+-            // Chọn 1 variant bất kỳ vừa nhập của product này để đưa vào mail
+-            $detail = $details->firstWhere(fn ($d) => $d->variant?->product_id === $alert->product_id);
+-            $this->dispatchAlert($alert, $detail?->variant);
+-        }
+-    }
+-
+-    private function dispatchAlert(StockAlert $alert, ?ProductVariant $variant): void
+-    {
+-        if (! $variant) {
+-            return;
+-        }
+-
+-        try {
+-            Mail::to($alert->email)->queue(new StockAvailableMail($variant));
+-            $alert->update(['notified_at' => now()]);
+-        } catch (\Throwable $e) {
+-            Log::error('Stock alert send failed', [
+-                'alert_id' => $alert->id,
+-                'error' => $e->getMessage(),
+-            ]);
+-        }
+-    }
+-
+     /**
+      * Đảo 1 dòng khi hủy phiếu: trừ tồn + ghi movement out reference cancel.
+diff --git a/app/Services/InventoryService.php b/app/Services/InventoryService.php
+index a35ed67..abd78bb 100644
+--- a/app/Services/InventoryService.php
++++ b/app/Services/InventoryService.php
+@@ -356,8 +356,8 @@ class InventoryService
+      * Chỉ gửi cho những subscriber chưa được notify (notified_at IS NULL).
+      */
+-    public function notifyStockAlerts(int $variantId): void
++    public function notifyStockAlerts(int $variantId, bool $queue = false): void
+     {
+         $variant = ProductVariant::with('product')->find($variantId);
+-        if (! $variant || ! $variant->product) {
++        if (! $variant || ! $variant->product || $variant->stock < 1) {
+             return;
+         }
+@@ -376,5 +376,10 @@ class InventoryService
+         foreach ($alerts as $alert) {
+             try {
+-                Mail::to($alert->email)->send(new StockAvailableMail($variant));
++                $mail = Mail::to($alert->email);
++                if ($queue) {
++                    $mail->queue(new StockAvailableMail($variant));
++                } else {
++                    $mail->send(new StockAvailableMail($variant));
++                }
+                 $alert->update(['notified_at' => now()]);
+             } catch (\Throwable $e) {
+@@ -500,4 +505,8 @@ class InventoryService
+             'created_by_user_id' => $userId,
+         ]);
++
++        if ($oldStock === 0 && $totalStock > 0) {
++            DB::afterCommit(fn () => $this->notifyStockAlerts($variantId, queue: true));
++        }
+     }
+ }
+diff --git a/resources/js/page-ajax.js b/resources/js/page-ajax.js
+index eeb6d7b..983595d 100644
+--- a/resources/js/page-ajax.js
++++ b/resources/js/page-ajax.js
+@@ -63,13 +63,56 @@ function replaceContent(html) {
+ }
+ 
+-function updateCart(html, submitted) {
++let quantityTimer;
++let checkoutRequested = false;
++const quantitySelector = 'input[data-cart-quantity]';
++
++function enableAutoSave() {
++    for (const button of main.querySelectorAll('[data-cart-save]')) button.style.display = 'none';
++}
++
++function changedQuantities() {
++    return Array.from(main.querySelectorAll(quantitySelector))
++        .filter(input => input.value !== input.defaultValue && !pending.has(input.form.action));
++}
++
++function saveNextQuantity() {
++    clearTimeout(quantityTimer);
++    quantityTimer = null;
++    if (writing || pending.size) return;
++
++    const changed = changedQuantities();
++    const next = changed.find(input => input.validity.valid && input.valueAsNumber > 0);
++    if (next) {
++        next.form.requestSubmit();
++    } else if (changed.length) {
++        checkoutRequested = false;
++        const input = changed[0];
++        if (input.valueAsNumber === 0) {
++            notify.info('Dùng nút × để xóa sản phẩm hoặc nhấn Enter để xác nhận số lượng 0.');
++        } else {
++            input.reportValidity();
++        }
++    } else if (checkoutRequested) {
++        checkoutRequested = false;
++        const checkout = Array.from(main.querySelectorAll('a[href]'))
++            .find(link => new URL(link.href).pathname === base + '/checkout');
++        if (checkout) location.assign(checkout.href);
++        else notify.info('Vui lòng kiểm tra lại tồn kho trước khi thanh toán.');
++    }
++}
++
++function updateCart(html, submitted, sentQuantity) {
++    const focused = document.activeElement?.matches(quantitySelector) ? document.activeElement.form.action : null;
+     const drafts = new Map();
+     const quantities = () => main.querySelectorAll('input[name="quantity"]');
+     for (const input of quantities()) {
+-        if (input.form !== submitted && input.value !== input.defaultValue) drafts.set(input.form.action, input.value);
++        const previous = input.form === submitted ? sentQuantity : input.defaultValue;
++        if (input.value !== previous) drafts.set(input.form.action, input.value);
+     }
+     replaceContent(html);
++    enableAutoSave();
+     for (const input of quantities()) {
+         if (drafts.has(input.form.action)) input.value = drafts.get(input.form.action);
++        if (focused === input.form.action) input.focus({ preventScroll: true });
+     }
+     for (const form of main.querySelectorAll('form[data-undo]')) {
+@@ -91,7 +134,9 @@ function errorMessage(status, data) {
+ async function write(form, url, type, body) {
+     writing = true;
+-    const target = type === 'cart' || type === 'order' ? main : form;
++    const quantitySave = type === 'cart' && form.querySelector(quantitySelector);
++    const target = type === 'order' || (type === 'cart' && !quantitySave) ? main : form;
+     busy(target, true);
+-    target.inert = true;
++    if (!quantitySave) target.inert = true;
++    let saved = false;
+     const abort = new AbortController();
+     const timer = setTimeout(() => abort.abort(), 20000);
+@@ -107,8 +152,6 @@ async function write(form, url, type, body) {
+         if (type === 'cart') {
+             target.inert = false;
+-            updateCart(data.html, form);
+-            const input = Array.from(main.querySelectorAll('input[name="quantity"]'))
+-                .find(field => field.form.action === form.action);
+-            input?.focus({ preventScroll: true });
++            updateCart(data.html, form, body.get('quantity'));
++            saved = true;
+         }
+         if (type === 'order') replaceContent(data.html);
+@@ -134,7 +177,14 @@ async function write(form, url, type, body) {
+             }
+         }
+-        notify.success(data.message || 'Đã thêm vào giỏ hàng.');
++        if (!quantitySave) notify.success(data.message || 'Đã thêm vào giỏ hàng.');
+     } catch (error) {
+         if (type === 'cart') {
++            checkoutRequested = false;
++            clearTimeout(quantityTimer);
++            quantityTimer = null;
++            if (quantitySave) {
++                const retry = form.querySelector('[data-cart-save]');
++                if (retry) retry.style.display = '';
++            }
+             for (const current of main.querySelectorAll('form[data-undo]')) {
+                 if (current.action === form.action) current.closest('tr')?.removeAttribute('hidden');
+@@ -148,4 +198,5 @@ async function write(form, url, type, body) {
+         busy(target, false);
+         writing = false;
++        if (saved && !quantityTimer) saveNextQuantity();
+     }
+ }
+@@ -161,4 +212,5 @@ function deferRemoval(form, url, body) {
+         onUndo() {
+             pending.delete(key);
++            if (!quantityTimer) saveNextQuantity();
+             for (const current of main.querySelectorAll('form[data-undo]')) {
+                 if (current.action === key) current.closest('tr')?.removeAttribute('hidden');
+@@ -187,4 +239,17 @@ export function submitInline(event) {
+         return true;
+     }
++    const quantity = type === 'cart' && form.querySelector(quantitySelector);
++    if (quantity) {
++        clearTimeout(quantityTimer);
++        quantityTimer = null;
++        if (quantity.valueAsNumber === 0) {
++            const removal = form.closest('tr')?.querySelector('form[data-undo]');
++            if (removal) {
++                quantity.value = quantity.defaultValue;
++                removal.requestSubmit();
++                return true;
++            }
++        }
++    }
+     const body = new FormData(form);
+     if (button?.name) body.append(button.name, button.value);
+@@ -276,10 +341,22 @@ if (main && window.fetch && lists.has(page)) {
+ }
+ 
+-if (page === 'cart.index') {
++if (page === 'cart.index' && window.fetch && HTMLFormElement.prototype.requestSubmit) {
++    enableAutoSave();
++    main.addEventListener('input', event => {
++        if (!event.target.matches(quantitySelector)) return;
++        clearTimeout(quantityTimer);
++        quantityTimer = setTimeout(saveNextQuantity, 450);
++    });
++
+     main.addEventListener('click', event => {
+         const link = event.target.closest('a[href]');
+-        if ((pending.size || writing) && link && new URL(link.href).pathname === base + '/checkout') {
++        if (!link || new URL(link.href).pathname !== base + '/checkout') return;
++        if (pending.size) {
++            event.preventDefault();
++            notify.info('Vui lòng đợi xóa xong hoặc hoàn tác trước khi thanh toán.');
++        } else if (writing || changedQuantities().length) {
+             event.preventDefault();
+-            notify.info('Vui lòng đợi cập nhật giỏ hàng xong rồi thanh toán.');
++            checkoutRequested = true;
++            saveNextQuantity();
+         }
+     });
+diff --git a/resources/views/shop/cart/index.blade.php b/resources/views/shop/cart/index.blade.php
+index c3f6fd6..4f14853 100644
+--- a/resources/views/shop/cart/index.blade.php
++++ b/resources/views/shop/cart/index.blade.php
+@@ -102,10 +102,10 @@
+                             @method('PATCH')
+ 
+-                            <input type="number" name="quantity" value="{{ $item->quantity }}" min="0"
++                            <input type="number" name="quantity" data-cart-quantity inputmode="numeric" required value="{{ $item->quantity }}" min="0"
+                                 max="{{ $item->variant ? min(99, $item->variant->stock) : 99 }}"
+                                 aria-label="Số lượng sản phẩm"
+-                                class="h-8 w-8 rounded-md border-0 border-transparent bg-transparent p-0 text-center text-sm shadow-none md:w-12 md:border md:border-gray-300 md:px-1 md:py-1 md:text-xs" />
++                                class="h-10 w-16 rounded-md border-gray-300 px-1 text-center text-base shadow-none md:text-sm" />
+ 
+-                            <x-shop.button type="submit" variant="ghost" size="icon" aria-label="Cập nhật số lượng"
++                            <x-shop.button data-cart-save type="submit" variant="ghost" size="icon" aria-label="Cập nhật số lượng"
+                                 title="Cập nhật số lượng" class="!h-8 !w-8 !min-h-0 !p-0 text-indigo-600">
+ 
+diff --git a/resources/views/shop/products/show.blade.php b/resources/views/shop/products/show.blade.php
+index 44b8b13..cd3f601 100644
+--- a/resources/views/shop/products/show.blade.php
++++ b/resources/views/shop/products/show.blade.php
+@@ -128,4 +128,12 @@ get selectedVariant() {
+ },
+ 
++get alertVariant() {
++    return this.selectedVariant ?? (this.variants.length === 1 ? this.variants[0] : null);
++},
++
++get canSubscribe() {
++    return this.alertVariant?.stock === 0;
++},
++
+ get canAddToCart() {
+     return @js(! $hasVariants) || this.selectedVariant !== null;
+@@ -349,10 +357,21 @@ selectVariant(id) {
+             <form method="POST" action="{{ route('stock-alerts.store', $product) }}" class="flex flex-col gap-2 sm:flex-row">
+                 @csrf
+-                <input type="email" name="email" value="{{ \Illuminate\Support\Facades\Auth::user()?->email }}"
+-                    placeholder="email@example.com" required class="h-10 min-w-0 flex-1 rounded-lg border px-3 text-sm" />
+-                <x-shop.button type="submit" class="w-full whitespace-nowrap sm:w-auto">
++                <input type="hidden" name="variant_id" x-bind:value="alertVariant?.id ?? ''" />
++                <input type="email" name="email" value="{{ auth()->user()?->email }}"
++                    placeholder="email@example.com" required disabled x-bind:disabled="!canSubscribe"
++                    aria-label="Email nhận thông báo" aria-describedby="stock-alert-hint"
++                    class="h-10 min-w-0 flex-1 rounded-lg border px-3 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:opacity-50" />
++                <x-shop.button type="submit" disabled x-bind:disabled="!canSubscribe" class="w-full whitespace-nowrap sm:w-auto">
+                     Đăng ký
+                 </x-shop.button>
+             </form>
++            <p id="stock-alert-hint" class="mt-2 text-xs text-gray-700" aria-live="polite"
++                x-text="!variants.length ? 'Chưa có phân loại khả dụng.'
++                    : !alertVariant ? 'Chọn phân loại để kiểm tra tồn kho.'
++                    : canSubscribe ? 'Nhận email khi có lại hàng: ' + alertVariant.name
++                    : 'Phân loại này đang còn hàng.'"></p>
++            @error ('variant_id')
++            <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
++            @enderror
+             @error ('email')
+             <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+diff --git a/tests/Feature/Admin/ImportReceiptControllerTest.php b/tests/Feature/Admin/ImportReceiptControllerTest.php
+index a320591..3abdb92 100644
+--- a/tests/Feature/Admin/ImportReceiptControllerTest.php
++++ b/tests/Feature/Admin/ImportReceiptControllerTest.php
+@@ -3,4 +3,5 @@
+ namespace Tests\Feature\Admin;
+ 
++use App\Mail\StockAvailableMail;
+ use App\Models\ImportReceipt;
+ use App\Models\ImportReceiptDetail;
+@@ -8,4 +9,5 @@ use App\Models\Inventory;
+ use App\Models\Product;
+ use App\Models\ProductVariant;
++use App\Models\StockAlert;
+ use App\Models\Supplier;
+ use App\Models\User;
+@@ -14,4 +16,5 @@ use App\Notifications\AdminActivityNotification;
+ use Database\Seeders\RolePermissionSeeder;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\Mail;
+ use Illuminate\Support\Facades\Notification;
+ use Tests\TestCase;
+@@ -148,4 +151,35 @@ class ImportReceiptControllerTest extends TestCase
+     }
+ 
++    public function test_receipt_queues_mail_only_when_a_variant_returns_to_stock(): void
++    {
++        Mail::fake();
++        Notification::fake();
++        $admin = $this->userWithRole('admin');
++        $supplier = Supplier::create(['name' => 'Test supplier']);
++        $warehouse = Warehouse::create(['name' => 'Test warehouse', 'code' => 'WH-TEST', 'is_active' => true]);
++        $variant = $this->makeVariant();
++        foreach ([1, 2] as $number) {
++            $alert = StockAlert::create([
++                'product_id' => $variant->product_id, 'variant_id' => $variant->id,
++                'email' => "buyer{$number}@example.com",
++            ]);
++            $receipt = ImportReceipt::create([
++                'code' => 'PN-TEST-'.$number, 'supplier_id' => $supplier->id, 'warehouse_id' => $warehouse->id,
++                'status' => ImportReceipt::STATUS_DRAFT, 'created_by' => $admin->id,
++            ]);
++            ImportReceiptDetail::create([
++                'import_receipt_id' => $receipt->id, 'product_variant_id' => $variant->id,
++                'product_name' => 'Test product', 'sku' => $variant->sku, 'quantity' => 2, 'unit_cost' => 1000,
++            ]);
++            $this->actingAs($admin)->post(route('admin.import_receipts.confirm', $receipt))
++                ->assertSessionHasNoErrors();
++            $this->assertSame($number * 2, $variant->fresh()->stock);
++            $this->assertSame($number === 1, $alert->fresh()->notified_at !== null);
++        }
++
++        Mail::assertQueued(StockAvailableMail::class, 1);
++        Mail::assertQueued(StockAvailableMail::class, fn ($mail) => $mail->hasTo('buyer1@example.com'));
++    }
++
+     public function test_warehouse_can_create_receipts_but_cannot_confirm_them(): void
+     {
+diff --git a/tests/Feature/Shop/StockAlertControllerTest.php b/tests/Feature/Shop/StockAlertControllerTest.php
+index 1980da1..ac39771 100644
+--- a/tests/Feature/Shop/StockAlertControllerTest.php
++++ b/tests/Feature/Shop/StockAlertControllerTest.php
+@@ -97,4 +97,45 @@ class StockAlertControllerTest extends TestCase
+     }
+ 
++    public function test_subscription_tracks_only_the_selected_sold_out_variant_and_can_be_renewed(): void
++    {
++        $product = $this->makeProduct();
++        $product->update(['product_type' => 'variable']);
++        $url = route('stock-alerts.store', $product);
++        $empty = $product->variants()->create([
++            'sku' => 'EMPTY', 'name' => 'Blue', 'status' => 'active', 'stock' => 0,
++        ]);
++        $available = $product->variants()->create([
++            'sku' => 'AVAILABLE', 'name' => 'Red', 'status' => 'active', 'stock' => 2,
++        ]);
++        $data = ['email' => 'buyer@example.com'];
++        $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('variant_id');
++        $this->postJson($url, $data + ['variant_id' => $available->id])
++            ->assertUnprocessable()->assertJsonValidationErrors('variant_id');
++        $this->assertDatabaseCount('stock_alerts', 0);
++
++        $data['variant_id'] = $empty->id;
++        $this->postJson($url, $data)->assertOk();
++        $alert = StockAlert::sole();
++        $this->assertEquals($empty->id, $alert->variant_id);
++        $alert->update(['notified_at' => now()]);
++        $this->postJson($url, $data)->assertOk();
++        $this->assertNull($alert->fresh()->notified_at);
++        $this->assertDatabaseCount('stock_alerts', 1);
++    }
++
++    public function test_default_variant_is_checked_even_when_the_id_is_omitted(): void
++    {
++        $product = $this->makeProduct();
++        $variant = $product->variants()->create([
++            'sku' => 'DEFAULT', 'name' => 'Default', 'status' => 'active', 'is_default' => true, 'stock' => 1,
++        ]);
++        $url = route('stock-alerts.store', $product);
++        $data = ['email' => 'buyer@example.com'];
++        $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('variant_id');
++        $variant->update(['stock' => 0]);
++        $this->postJson($url, $data)->assertOk();
++        $this->assertDatabaseHas('stock_alerts', $data + ['variant_id' => $variant->id]);
++    }
++
+     private function makeProduct(string $name = 'P'): Product
+     {

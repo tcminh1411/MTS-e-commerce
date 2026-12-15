@@ -267,6 +267,29 @@ class OrderControllerTest extends TestCase
         ]);
     }
 
+    public function test_json_receipt_confirmation_refreshes_content_and_rejects_repetition(): void
+    {
+        $owner = User::factory()->create();
+        $order = $this->makeOrder($owner, ['status' => 'shipping']);
+        $url = route('orders.confirm-received', $order);
+        $this->actingAs(User::factory()->create())->patchJson($url)->assertForbidden();
+        $response = $this->actingAs($owner)->patchJson($url)->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->assertStringNotContainsString($url, $response->json('html'));
+        $this->patchJson($url)->assertStatus(409)->assertJsonPath('ok', false);
+        $this->assertSame(1, $order->statusHistory()->where('to_status', 'completed')->count());
+    }
+
+    public function test_json_guest_cancellation_respects_the_guest_session(): void
+    {
+        $order = $this->makeOrder();
+        $url = route('orders.cancel', $order);
+        $this->postJson($url)->assertForbidden();
+        $this->withSession(['guest_order_ids' => [$order->id]])->postJson($url)
+            ->assertOk()->assertJsonStructure(['ok', 'html', 'message']);
+        $this->assertSame('cancelled', $order->fresh()->status);
+    }
+
     private function makeOrder(?User $user = null, array $overrides = []): Order
     {
         return Order::create(array_merge([

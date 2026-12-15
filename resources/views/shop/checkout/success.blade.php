@@ -5,17 +5,20 @@
 
 @section ('content')
 <div class="mx-auto max-w-4xl px-3 py-5 sm:px-4 sm:py-8">
-    <div class="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-center sm:p-6">
-        <div class="text-5xl mb-3">✅</div>
-        <h1 class="text-2xl font-bold text-green-800 mb-2">
-            Đặt hàng thành công!
-        </h1>
-        <p class="text-gray-700">
-            Mã đơn hàng của bạn:
-            <span class="font-mono font-bold text-lg">{{ $order->order_number }}</span>
+    <div class="mb-6 rounded-xl border border-gray-200 bg-white p-4 text-center sm:p-6">
+        <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2 21 7v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5V13" />
+            </svg>
+        </div>
+        <h1 class="mb-2 text-xl font-semibold text-gray-900 sm:text-2xl">Đặt hàng thành công!</h1>
+        <p class="text-sm text-gray-600">
+            Mã đơn hàng
+            <span class="inline-block max-w-full break-all font-mono font-semibold text-indigo-700">{{ $order->order_number }}</span>
         </p>
-        <p class="text-sm text-gray-600 mt-2">
-            Đặt lúc: {{ $order->placed_at?->format('d/m/Y H:i') }}
+        <p class="mt-1 text-sm text-gray-500">
+            Đặt lúc {{ $order->placed_at?->format('d/m/Y H:i') }}
         </p>
     </div>
 
@@ -80,49 +83,10 @@
     <div class="mb-6 rounded-xl bg-white p-4 shadow sm:p-6">
         <x-shop.section-title title="Sản phẩm" class="mb-4" />
         <table class="w-full text-sm">
-            <thead class="hidden md:table-header-group">
-                <tr class="text-left border-b">
-                    <th class="pb-2">Sản phẩm</th>
-                    <th class="pb-2 text-right">Đơn giá</th>
-                    <th class="pb-2 text-center">SL</th>
-                    <th class="pb-2 text-right">Thành tiền</th>
-                </tr>
-            </thead>
+            <x-shop.order-items-head />
             <tbody class="block md:table-row-group">
                 @foreach ($order->items as $item)
-                <tr class="grid grid-cols-2 gap-x-3 gap-y-2 border-b py-3 last:border-0 md:table-row md:py-0">
-                    <td class="col-span-2 block py-0 md:table-cell md:py-2">
-                        <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
-                            alt="" loading="lazy" class="float-left mr-2 mb-1 h-11 w-11 rounded-lg border border-gray-100 bg-white object-contain" />
-                        <div class="break-words font-medium leading-tight">
-                            {{ $item->product_name }}
-                        </div>
-                        @if ($item->variant_name)
-                        <div class="text-gray-500 text-xs">
-                            {{ $item->variant_name }}
-                        </div>
-                        @endif
-                        @if ($item->sku)
-                        <div class="text-gray-400 text-xs">
-                            SKU: {{ $item->sku }}
-                        </div>
-                        @endif
-                    </td>
-                    <td class="block py-0 text-left md:table-cell md:py-2 md:text-right">
-                        <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Đơn giá</span>
-                        <x-shop.price class="font-normal">{{ number_format($item->unit_price, 0, ',', '.') }} ₫
-                        </x-shop.price>
-                    </td>
-                    <td class="block py-0 text-left md:table-cell md:py-2 md:text-center">
-                        <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Số lượng</span>
-                        {{ $item->quantity }}
-                    </td>
-                    <td class="block py-0 text-left font-medium md:table-cell md:py-2 md:text-right">
-                        <span class="mb-1 block text-[11px] font-normal text-gray-500 md:hidden">Thành tiền</span>
-                        <x-shop.price class="font-medium">{{ number_format($item->line_total, 0, ',', '.') }} ₫
-                        </x-shop.price>
-                    </td>
-                </tr>
+                <x-shop.order-item-row :item="$item" />
                 @endforeach
             </tbody>
             <tfoot class="block text-sm md:table-footer-group">

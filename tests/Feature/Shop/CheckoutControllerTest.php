@@ -152,7 +152,9 @@ class CheckoutControllerTest extends TestCase
                 'payment_method' => 'cod',
             ])
             ->assertRedirect()
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasNoErrors()
+            ->assertSessionMissing('notify_style')
+            ->assertSessionMissing('success');
 
         $order = Order::query()->firstOrFail();
         $this->assertDatabaseHas('orders', [

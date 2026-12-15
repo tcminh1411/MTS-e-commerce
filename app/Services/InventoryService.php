@@ -394,10 +394,10 @@ class InventoryService
      * Gửi mail cho các subscriber của variant này (hoặc của product, không chỉ định variant).
      * Chỉ gửi cho những subscriber chưa được notify (notified_at IS NULL).
      */
-    public function notifyStockAlerts(int $variantId): void
+    public function notifyStockAlerts(int $variantId, bool $queue = false): void
     {
         $variant = ProductVariant::with('product')->find($variantId);
-        if (! $variant || ! $variant->product) {
+        if (! $variant || ! $variant->product || $variant->stock < 1) {
             return;
         }
 
@@ -414,7 +414,12 @@ class InventoryService
 
         foreach ($alerts as $alert) {
             try {
-                Mail::to($alert->email)->send(new StockAvailableMail($variant));
+                $mail = Mail::to($alert->email);
+                if ($queue) {
+                    $mail->queue(new StockAvailableMail($variant));
+                } else {
+                    $mail->send(new StockAvailableMail($variant));
+                }
                 $alert->update(['notified_at' => now()]);
             } catch (\Throwable $e) {
                 Log::error('Gửi mail stock alert thất bại', [
@@ -538,5 +543,9 @@ class InventoryService
             'note' => $note . ' — ' . $quantity . ' × ' . number_format($unitCost, 0, ',', '.') . 'đ',
             'created_by_user_id' => $userId,
         ]);
+
+        if ($oldStock === 0 && $totalStock > 0) {
+            DB::afterCommit(fn () => $this->notifyStockAlerts($variantId, queue: true));
+        }
     }
 }

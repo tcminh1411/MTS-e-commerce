@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,6 +12,12 @@ class Wishlist extends Model
         'user_id',
         'product_id',
     ];
+
+    public function scopeVisibleTo(Builder $query, int $userId): Builder
+    {
+        return $query->where('user_id', $userId)
+            ->whereHas('product', fn (Builder $product) => $product->active());
+    }
 
     public function user(): BelongsTo
     {
