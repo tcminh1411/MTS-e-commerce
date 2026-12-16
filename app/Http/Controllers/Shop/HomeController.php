@@ -30,6 +30,7 @@ class HomeController extends Controller
 
         $newest = Product::with([
             'images',
+            'brand',
             'variants' => fn($query) => $query
                 ->where('status', 'active')
                 ->with('attributeValues.attribute'),

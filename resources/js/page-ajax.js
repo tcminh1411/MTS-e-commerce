@@ -34,7 +34,7 @@ function badge(kind, count) {
     const path = base + '/' + kind;
     for (const link of document.querySelectorAll('header a[href]')) {
         if (new URL(link.href).pathname !== path) continue;
-        let label = link.querySelector('[data-mts-count], span.bg-red-500');
+        let label = link.querySelector('[data-mts-count], span.bg-red-700');
         if (!label) {
             // Some mobile links initially render the count as plain text.
             for (const node of link.childNodes) {
@@ -42,7 +42,7 @@ function badge(kind, count) {
             }
             label = document.createElement('span');
             label.className = link.classList.contains('relative')
-                ? 'absolute -right-2 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white'
+                ? 'absolute -right-2 -top-1 rounded-full bg-red-700 px-1.5 text-[10px] text-white'
                 : 'ml-1 text-xs font-semibold';
             link.append(label);
         }
