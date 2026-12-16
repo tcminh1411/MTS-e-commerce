@@ -16,7 +16,7 @@
         @yield ('title', 'Admin')
         - MTS
     </title>
-    @vite (['resources/css/app.css', 'resources/js/app.js'])
+    @vite (['resources/css/app.css', 'resources/css/admin-mobile.css', 'resources/js/app.js'])
 </head>
 
 <body class="min-h-screen bg-gray-100 font-sans text-xs text-gray-900 antialiased sm:text-sm"
