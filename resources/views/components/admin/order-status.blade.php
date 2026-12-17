@@ -17,15 +17,15 @@
 
 @if ($href)
     <a href="{{ $href }}" class="flex min-h-14 min-w-0 flex-col items-center justify-center rounded-lg border px-2 py-2 text-center text-xs font-semibold shadow-sm {{ $color }}">
-        <span class="max-w-full truncate">{{ $label }}</span>
+        <span class="max-w-full break-words">{{ $label }}</span>
     </a>
 @elseif ($layout === 'table')
-    <span class="inline-block w-32 px-2 py-0.5 text-center rounded-lg sm:rounded-xl {{ $color }} text-xs sm:text-sm">
+    <span class="admin-status px-2 py-0.5 text-center rounded-lg sm:rounded-xl {{ $color }} text-xs sm:text-sm">
         {{ $label }}
     </span>
 @elseif ($layout === 'compact')
-    <span class="w-28 shrink-0 truncate rounded-full px-2 py-1 text-center text-xs font-semibold {{ $color }}"
+    <span class="admin-status shrink-0 rounded-full px-2 py-1 text-center text-xs font-semibold {{ $color }}"
         title="{{ $label }}">{{ $label }}</span>
 @else
-    <x-admin.badge :class="$color">{{ $label }}</x-admin.badge>
+    <x-admin.badge :class="'admin-status '.$color">{{ $label }}</x-admin.badge>
 @endif

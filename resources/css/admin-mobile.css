@@ -1,3 +1,24 @@
+/* Dùng chung cho nhãn trạng thái, giữ nguyên kích thước nhãn loại và đơn vị. */
+.admin-status,
+td[data-card-field="state"] > span:last-child:not([class~="md:hidden"]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 8.5rem;
+    max-width: 100%;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+}
+
+@media (max-width: 47.999rem) {
+    .admin-status,
+    td[data-card-field="state"] > span:last-child:not([class~="md:hidden"]) {
+        width: 7.5rem;
+    }
+}
+
 /* Mobile — filter form nhiều field (orders): search đầu, nút Lọc cuối */
 @media (width <= 767px) {
   form[method="GET"]:is([action*="/admin/orders"], [action*="/admin/returns"]) > div:has(input[name="search"]) {
@@ -98,10 +119,6 @@
         font-size: .75rem;
     }
     tr[data-mobile-card] > td[data-card-field="state"] > :not(:first-child) {
-        display: inline-block;
-        max-width: 100%;
-        white-space: normal;
-        text-align: center;
         border-radius: .75rem;
         padding: .25rem .5rem;
         line-height: 1.35;
