@@ -65,3 +65,5 @@ repomix-database.md
 /tests.zip
 /mts-tests.patch
 /demo-user-proposal.patch
+.repomixignore
+/mts-dual.sh

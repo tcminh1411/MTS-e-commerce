@@ -65,12 +65,7 @@ _.sqlite
 \*.sqlite3
 /backups/
 
-/tests/
 
-# Hai file test mẫu của Laravel
-
-/tests/Unit/ExampleTest.php
-/tests/Feature/ExampleTest.php
 
 # Lệnh, class hỗ trợ và seeder dành cho dữ liệu demo
 
