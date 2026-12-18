@@ -1,5 +1,5 @@
 {{-- Blade template: keep this file in Blade/HTML mode, not CSS. --}}
-@props ([
+@props([
 'banners',
 'label' => 'Banner',
 'gridClass' => 'grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2',
@@ -12,18 +12,31 @@ $bannerCount = $banners->count();
 $slideCount = (int) ceil($bannerCount / 2);
 $top = request()->routeIs('home') && $banners->first()?->position === 'home_top';
 $sizes = $bannerCount === 1
-    ? '(min-width: 1280px) 1248px, calc(100vw - 24px)'
-    : '(min-width: 1280px) 616px, (min-width: 768px) calc(50vw - 24px), calc(100vw - 24px)';
+? '(min-width: 1280px) 1248px, calc(100vw - 24px)'
+: '(min-width: 1280px) 616px, (min-width: 768px) calc(50vw - 24px), calc(100vw - 24px)';
 @endphp
 
 <div role="region" aria-roledescription="carousel" aria-label="{{ $label }}" tabindex="0"
     @keydown.left.prevent="previousSlide()" @keydown.right.prevent="nextSlide()"
-    class="relative overflow-hidden rounded-xl touch-pan-y group {{ $bannerCount > 1 ? 'aspect-[8/7] md:aspect-[32/7]' : 'aspect-[16/7]' }}"
+    class="relative isolate transform-gpu overflow-hidden rounded-xl touch-pan-y group {{ $bannerCount > 1 ? 'aspect-[8/7] md:aspect-[32/7]' : 'aspect-[16/7]' }}"
     x-data="{
         activeSlide: 0,
         slideCount: {{ $slideCount }},
         intervalId: null,
         autoplayReady: false,
+        pointerStartX: 0,
+        pointerId: null,
+        dragOffset: 0,
+        dragging: false,
+        init() {
+            // Tự chạy ngay khi trang tải xong, không cần chờ người dùng tương tác
+            const start = () => this.enableAutoplay();
+            if (document.readyState === 'complete') {
+                start();
+            } else {
+                window.addEventListener('load', start, { once: true });
+            }
+        },
         enableAutoplay() {
             this.autoplayReady = true;
             if (!this.$root.matches(':hover, :focus-within')) this.startAutoplay();
@@ -31,10 +44,6 @@ $sizes = $bannerCount === 1
         destroy() {
             this.stopAutoplay();
         },
-        pointerStartX: 0,
-        pointerId: null,
-        dragOffset: 0,
-        dragging: false,
         startAutoplay() {
             if (
                 !this.autoplayReady || this.slideCount < 2 ||
@@ -124,8 +133,7 @@ $sizes = $bannerCount === 1
                 event.currentTarget.releasePointerCapture(event.pointerId);
             }
         },
-    }" @pointerdown.window.once="enableAutoplay()" @keydown.window.once="enableAutoplay()"
-    @scroll.window.once="enableAutoplay()" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()" @focusin="stopAutoplay()"
+    }" @mouseenter="stopAutoplay()" @mouseleave="startAutoplay()" @focusin="stopAutoplay()"
     @focusout="if (!$el.contains($event.relatedTarget)) startAutoplay()" @pointerdown="startDrag($event)"
     @pointermove="moveDrag($event)" @pointerup="endDrag($event)" @pointercancel="endDrag($event)">
     @foreach (range(0, $slideCount - 1) as $slideIndex)
@@ -138,13 +146,14 @@ $sizes = $bannerCount === 1
     }
     @endphp
 
-    <div {{ $slideIndex > 0 ? 'x-cloak' : '' }} x-show="activeSlide === {{ $slideIndex }}" x-transition:enter="transform transition duration-700 ease-out"
-        x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100 scale-100"
+    <div {{ $slideIndex > 0 ? 'x-cloak' : '' }} x-show="activeSlide === {{ $slideIndex }}"
+        x-transition:enter="transform transition duration-700 ease-out" x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100 scale-100"
         x-transition:leave="transform transition duration-500 ease-in absolute inset-0"
         x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 scale-105" role="group"
         aria-roledescription="slide" aria-label="{{ $slideIndex + 1 }} / {{ $slideCount }}" :style="dragging && activeSlide === {{ $slideIndex }}
-            ? 'transform: translateX(' + dragOffset + 'px)'
-            : ''"
+                ? 'transform: translateX(' + dragOffset + 'px)'
+                : ''"
         class="absolute inset-0 h-full w-full overflow-hidden rounded-xl cursor-grab select-none active:cursor-grabbing {{ $gridClass }} {{ $bannerCount > 1 ? 'grid-rows-2 md:grid-rows-1' : 'grid-rows-1' }}">
         @foreach ([$firstBanner, $secondBanner] as $bannerIndex => $banner)
         @if ($banner)
@@ -155,33 +164,37 @@ $sizes = $bannerCount === 1
         $destination = (string) parse_url($banner->link ?? '', PHP_URL_PATH);
         parse_str((string) parse_url($banner->link ?? '', PHP_URL_QUERY), $params);
         $target = is_string($params['brand'] ?? null) && filled($params['brand'])
-            ? $params['brand'] : basename($destination);
-        $caption = filled($banner->title) ? $banner->title
-            : (filled($target) ? 'Xem '.str_replace(['-', '_'], ' ', rawurldecode($target)) : $label.' '.($firstBannerIndex + $bannerIndex + 1));
+        ? $params['brand']
+        : basename($destination);
+        $caption = filled($banner->title)
+        ? $banner->title
+        : (filled($target)
+        ? 'Xem ' . str_replace(['-', '_'], ' ', rawurldecode($target))
+        : $label . ' ' . ($firstBannerIndex + $bannerIndex + 1));
         @endphp
+
         @if ($priority)
         @push('home-preload')
-        <link rel="preload" as="image" href="{{ $banner->image_url }}" fetchpriority="high"
-            @if ($srcset) imagesrcset="{{ $srcset }}" imagesizes="{{ $sizes }}" @endif />
+        <link rel="preload" as="image" href="{{ $banner->image_url }}" fetchpriority="high" @if ($srcset)
+            imagesrcset="{{ $srcset }}" imagesizes="{{ $sizes }}" @endif />
         @endpush
         @endif
+
         @if (filled($banner->link))
         <a href="{{ $banner->link }}" aria-label="{{ $caption }}"
-            class="banner-link block h-full min-h-0 overflow-hidden {{ $bannerIndex === 0 ? 'rounded-t-xl rounded-b-none md:rounded-b-xl md:rounded-r-none' : 'rounded-b-xl rounded-t-none md:rounded-t-xl md:rounded-l-none' }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
-            <img src="{{ $banner->image_url }}" alt="{{ $caption }}"
-                @if ($srcset) srcset="{{ $srcset }}" sizes="{{ $sizes }}" @endif
-                loading="{{ $visibleTop ? 'eager' : 'lazy' }}" fetchpriority="{{ $priority ? 'high' : ($visibleTop ? 'auto' : 'low') }}"
-                decoding="async"
+            class="banner-link block h-full min-h-0 overflow-hidden isolate transform-gpu {{ $bannerClass }} shadow-sm transition duration-300 hover:shadow-lg {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
+            <img src="{{ $banner->image_url }}" alt="{{ $caption }}" @if ($srcset) srcset="{{ $srcset }}"
+                sizes="{{ $sizes }}" @endif loading="{{ $visibleTop ? 'eager' : 'lazy' }}"
+                fetchpriority="{{ $priority ? 'high' : ($visibleTop ? 'auto' : 'low') }}" decoding="async"
                 class="pointer-events-none h-full w-full object-cover transition-transform duration-500 hover:scale-105"
                 draggable="false" />
         </a>
         @else
         <div
-            class="banner-static block h-full min-h-0 overflow-hidden {{ $bannerIndex === 0 ? 'rounded-t-xl rounded-b-none md:rounded-b-xl md:rounded-r-none' : 'rounded-b-xl rounded-t-none md:rounded-t-xl md:rounded-l-none' }} shadow-sm {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
-            <img src="{{ $banner->image_url }}" alt="{{ $caption }}"
-                @if ($srcset) srcset="{{ $srcset }}" sizes="{{ $sizes }}" @endif
-                loading="{{ $visibleTop ? 'eager' : 'lazy' }}" fetchpriority="{{ $priority ? 'high' : ($visibleTop ? 'auto' : 'low') }}"
-                decoding="async"
+            class="banner-static block h-full min-h-0 overflow-hidden isolate transform-gpu {{ $bannerClass }} shadow-sm {{ $bannerCount === 1 ? 'md:col-span-2' : '' }}">
+            <img src="{{ $banner->image_url }}" alt="{{ $caption }}" @if ($srcset) srcset="{{ $srcset }}"
+                sizes="{{ $sizes }}" @endif loading="{{ $visibleTop ? 'eager' : 'lazy' }}"
+                fetchpriority="{{ $priority ? 'high' : ($visibleTop ? 'auto' : 'low') }}" decoding="async"
                 class="pointer-events-none h-full w-full object-cover" draggable="false" />
         </div>
         @endif
@@ -207,6 +220,5 @@ $sizes = $bannerCount === 1
                 stroke-linejoin="round" />
         </svg>
     </button>
-
     @endif
 </div>
