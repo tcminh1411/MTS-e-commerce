@@ -108,7 +108,7 @@ class CheckoutController extends Controller
         $addresses = Auth::check() ? Auth::user()->addresses : collect();
         $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
 
-        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress'));
+        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress', 'freeship', 'bulkyPreview', 'totalWeightGram'));
     }
 
     public function buyNow(Request $request, ProductVariantService $productVariantService): RedirectResponse

@@ -236,6 +236,21 @@
                             <x-shop.price class="font-normal">{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
+
+                    @php
+                        $__weight = $order->items->sum(fn($i) => $i->quantity * ($i->variant?->weight_gram ?? $i->product?->weight_gram ?? 0));
+                        $__bulky = app(\App\Services\ShippingFeeService::class)->bulkyFee((int) $__weight);
+                    @endphp
+                    @if ($__bulky > 0 && $order->shipping_fee > 0)
+                        <tr class="grid grid-cols-2 gap-3 md:table-row">
+                            <td colspan="3" class="col-span-1 block text-left text-xs text-orange-600 md:col-span-3 md:table-cell md:text-right">
+                                ↳ trong đó phụ phí cồng kềnh ({{ number_format($__weight, 0, ',', '.') }}g)
+                            </td>
+                            <td class="block text-left text-xs text-orange-600 md:table-cell md:text-right">
+                                +{{ number_format($__bulky, 0, ',', '.') }} ₫
+                            </td>
+                        </tr>
+                    @endif
                     <tr class="grid grid-cols-2 gap-3 text-base font-bold md:table-row">
                         <td colspan="3" class="col-span-1 block pt-2 text-left md:col-span-3 md:table-cell md:text-right">Tổng cộng:</td>
                         <td class="block pt-2 text-left text-indigo-700 md:table-cell md:text-right">
@@ -245,6 +260,7 @@
                 </tfoot>
             </table>
         </div>
+
 
         {{-- Timeline --}}
         @if ($order->statusHistory->isNotEmpty())

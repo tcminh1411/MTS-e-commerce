@@ -244,7 +244,8 @@ $selectedRate = null;
                         <div class="flex justify-between text-sm">
                             <div class="min-w-0 flex-1 break-words pr-2">
                                 <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
-                                    alt="" loading="lazy" class="float-left mr-2 mb-1 h-11 w-11 rounded-lg border border-gray-100 bg-white object-contain" />
+                                    alt="" loading="lazy"
+                                    class="float-left mr-2 mb-1 h-11 w-11 rounded-lg border border-gray-100 bg-white object-contain" />
                                 <div class="font-medium">
                                     {{ $item->product?->name ?? '(đã xoá)' }}
                                 </div>
@@ -302,7 +303,7 @@ $selectedRate = null;
                         </div>
                         <div class="flex justify-between">
                             <span>Phí vận chuyển</span>
-                            <span id="shipping-display" class="font-normal text-gray-500">Chọn phương thức</span>
+                            <span id="shipping-display" class="font-normal text-gray-500 text-right">Chọn phương thức</span>
                         </div>
                         <div id="discount-row" class="hidden flex justify-between text-red-600">
                             <span>Giảm giá</span>
@@ -315,6 +316,8 @@ $selectedRate = null;
                                 {{ number_format($subtotal, 0, ',', '.') }} ₫
                             </x-shop.price>
                         </div>
+                        
+
                     </div>
 
                     <x-shop.button type="submit" size="lg" class="mt-6 w-full">
@@ -334,338 +337,349 @@ $selectedRate = null;
 </div>
 
 <script>
-    (function() {
-        const form = document.querySelector('form[data-subtotal]');
-        const subtotal = form ? parseInt(form.dataset.subtotal, 10) : 0;
-        const provinceSelect = document.getElementById('province-select');
-        const provinceInput = document.getElementById('province-input');
-        const zoneIdByProvince = @json($zoneIdByProvince);
-        const zoneGroups = document.querySelectorAll('.zone-group');
-        const zoneMessage = document.getElementById('zone-message');
-        const shipDisplay = document.getElementById('shipping-display');
-        const totalDisplay = document.getElementById('total-display');
-        const couponInput = document.getElementById('coupon_code');
-        const couponButton = document.getElementById('check-coupon-button');
-        const couponResult = document.getElementById('coupon-result');
-        const discountRow = document.getElementById('discount-row');
-        const discountDisplay = document.getElementById('discount-display');
-        let couponDiscount = 0;
+(function() {
+    const form = document.querySelector('form[data-subtotal]');
+    const subtotal = form ? parseInt(form.dataset.subtotal, 10) : 0;
+    const bulkyPreview = {{ (int) $bulkyPreview }};
+    const provinceSelect = document.getElementById('province-select');
+    const provinceInput = document.getElementById('province-input');
+    const zoneIdByProvince = @json($zoneIdByProvince);
+    const zoneGroups = document.querySelectorAll('.zone-group');
+    const zoneMessage = document.getElementById('zone-message');
+    const shipDisplay = document.getElementById('shipping-display');
+    const totalDisplay = document.getElementById('total-display');
+    const couponInput = document.getElementById('coupon_code');
+    const couponButton = document.getElementById('check-coupon-button');
+    const couponResult = document.getElementById('coupon-result');
+    const discountRow = document.getElementById('discount-row');
+    const discountDisplay = document.getElementById('discount-display');
+    let couponDiscount = 0;
 
-        function formatVnd(n) {
-            return n.toLocaleString('vi-VN') + ' ₫';
-        }
+    function formatVnd(n) {
+        return n.toLocaleString('vi-VN') + ' ₫';
+    }
 
-        // Khu vực suy ra từ tỉnh/thành đã chọn; null nếu tỉnh chưa chọn hoặc chưa có khu vực phục vụ
-        function currentZoneId() {
-            const province = provinceInput.value;
-            return province && zoneIdByProvince[province] !== undefined ?
-                String(zoneIdByProvince[province]) :
-                null;
-        }
+    // Khu vực suy ra từ tỉnh/thành đã chọn; null nếu tỉnh chưa chọn hoặc chưa có khu vực phục vụ
+    function currentZoneId() {
+        const province = provinceInput.value;
+        return province && zoneIdByProvince[province] !== undefined ?
+            String(zoneIdByProvince[province]) :
+            null;
+    }
 
-        function isFreeship() {
-            if (subtotal >= 5000000) return true;
-            return subtotal >= 2000000 && provinceInput.value === 'Cần Thơ';
-        }
+    function isFreeship() {
+        if (subtotal >= 5000000) return true;
+        return subtotal >= 2000000 && provinceInput.value === 'Cần Thơ';
+    }
 
-        function updateRatesVisibility() {
-            const zid = currentZoneId();
-            zoneGroups.forEach((group) => {
-                const match = group.dataset.zone === zid;
-                group.classList.toggle('hidden', !match);
-                group.querySelectorAll('input[type=radio]').forEach((radio) => {
-                    radio.disabled = !match;
-                    if (!match) radio.checked = false;
-                });
+    function updateRatesVisibility() {
+        const zid = currentZoneId();
+        zoneGroups.forEach((group) => {
+            const match = group.dataset.zone === zid;
+            group.classList.toggle('hidden', !match);
+            group.querySelectorAll('input[type=radio]').forEach((radio) => {
+                radio.disabled = !match;
+                if (!match) radio.checked = false;
             });
-
-            if (zid !== null) {
-                const zoneGroup = document.querySelector(`.zone-group[data-zone="${zid}"]`);
-                if (zoneGroup && !zoneGroup.querySelector('input[type=radio]:checked')) {
-                    const first = zoneGroup.querySelector('input[type=radio]:not(:disabled)');
-                    if (first) first.checked = true;
-                }
-            }
-
-            const free = isFreeship();
-            document.querySelectorAll('.zone-group .rate-price').forEach(el => el.classList.toggle('hidden', free));
-            document.querySelectorAll('.zone-group .rate-freeship').forEach(el => el.classList.toggle('hidden', !free));
-
-            if (!zoneMessage) return;
-            if (!provinceInput.value) {
-                zoneMessage.textContent = 'Vui lòng chọn Tỉnh / Thành phố để xem phí vận chuyển.';
-            } else if (zid === null) {
-                zoneMessage.textContent = 'Chưa hỗ trợ giao hàng đến Tỉnh / Thành phố này.';
-            } else {
-                const zoneGroup = document.querySelector(`.zone-group[data-zone="${zid}"]`);
-                zoneMessage.textContent = 'Khu vực giao hàng: ' + zoneGroup.dataset.zoneName;
-            }
-        }
-
-        function updateTotals() {
-            const checked = document.querySelector('input[name=shipping_rate_id]:checked');
-            let fee = 0;
-            const free = isFreeship();
-
-            if (free) {
-                shipDisplay.textContent = 'Miễn phí vận chuyển';
-                shipDisplay.className = 'font-normal text-green-600 font-medium';
-            } else if (checked) {
-                fee = parseInt(checked.dataset.fee, 10) + parseInt(checked.dataset.bulky || '0', 10);
-                shipDisplay.textContent = formatVnd(fee);
-                shipDisplay.className = 'font-normal';
-            } else {
-                shipDisplay.textContent = 'Chọn phương thức';
-                shipDisplay.className = 'font-normal text-gray-500';
-            }
-
-            totalDisplay.textContent = formatVnd(Math.max(0, subtotal - couponDiscount + fee));
-            discountRow?.classList.toggle('hidden', couponDiscount <= 0);
-            if (discountDisplay) {
-                discountDisplay.textContent = formatVnd(-couponDiscount);
-            }
-        }
-
-        couponInput?.addEventListener('input', () => {
-            couponDiscount = 0;
-            couponResult.textContent = 'Mã chưa được kiểm tra.';
-            couponResult.className = 'text-xs text-gray-500 mt-1';
-            updateTotals();
         });
 
-        couponButton?.addEventListener('click', async () => {
-            const code = couponInput?.value.trim();
-            if (!code) {
-                couponDiscount = 0;
-                couponResult.textContent = 'Vui lòng nhập mã giảm giá.';
-                couponResult.className = 'text-xs text-red-600 mt-1';
-                window.notify.warning(couponResult.textContent);
-                updateTotals();
-                couponInput?.focus();
+        if (zid !== null) {
+            const zoneGroup = document.querySelector(`.zone-group[data-zone="${zid}"]`);
+            if (zoneGroup && !zoneGroup.querySelector('input[type=radio]:checked')) {
+                const first = zoneGroup.querySelector('input[type=radio]:not(:disabled)');
+                if (first) first.checked = true;
+            }
+        }
+
+        const free = isFreeship();
+        document.querySelectorAll('.zone-group .rate-price').forEach(el => el.classList.toggle('hidden', free));
+        document.querySelectorAll('.zone-group .rate-freeship').forEach(el => el.classList.toggle('hidden', !free));
+
+        if (!zoneMessage) return;
+        if (!provinceInput.value) {
+            zoneMessage.textContent = 'Vui lòng chọn Tỉnh / Thành phố để xem phí vận chuyển.';
+        } else if (zid === null) {
+            zoneMessage.textContent = 'Chưa hỗ trợ giao hàng đến Tỉnh / Thành phố này.';
+        } else {
+            const zoneGroup = document.querySelector(`.zone-group[data-zone="${zid}"]`);
+            zoneMessage.textContent = 'Khu vực giao hàng: ' + zoneGroup.dataset.zoneName;
+        }
+    }
+
+    function updateTotals() {
+        const checked = document.querySelector('input[name=shipping_rate_id]:checked');
+        let fee = 0;
+        const free = isFreeship();
+
+        if (free) {
+            shipDisplay.textContent = 'Miễn phí vận chuyển';
+            shipDisplay.className = 'font-normal text-green-600 font-medium text-right';
+        } else if (checked) {
+            fee = parseInt(checked.dataset.fee, 10) + parseInt(checked.dataset.bulky || '0', 10);
+            if (bulkyPreview > 0) {
+
+                shipDisplay.innerHTML = formatVnd(fee) +
+                    '<br><span class="text-xs text-orange-600">Đã thêm phí cồng kềnh: ' + formatVnd(bulkyPreview) +
+                    '</span>';
+
+            } else {
+
+                shipDisplay.textContent = formatVnd(fee);
+
+            }
+            shipDisplay.className = 'font-normal text-right';
+        } else {
+            shipDisplay.textContent = 'Chọn phương thức';
+            shipDisplay.className = 'font-normal text-gray-500 text-right';
+        }
+
+        totalDisplay.textContent = formatVnd(Math.max(0, subtotal - couponDiscount + fee));
+        discountRow?.classList.toggle('hidden', couponDiscount <= 0);
+        if (discountDisplay) {
+            discountDisplay.textContent = formatVnd(-couponDiscount);
+        }
+    }
+
+    couponInput?.addEventListener('input', () => {
+        couponDiscount = 0;
+        couponResult.textContent = 'Mã chưa được kiểm tra.';
+        couponResult.className = 'text-xs text-gray-500 mt-1';
+        updateTotals();
+    });
+
+    couponButton?.addEventListener('click', async () => {
+        const code = couponInput?.value.trim();
+        if (!code) {
+            couponDiscount = 0;
+            couponResult.textContent = 'Vui lòng nhập mã giảm giá.';
+            couponResult.className = 'text-xs text-red-600 mt-1';
+            window.notify.warning(couponResult.textContent);
+            updateTotals();
+            couponInput?.focus();
+            return;
+        }
+
+        couponButton.disabled = true;
+        couponButton.textContent = 'Đang kiểm tra...';
+        couponResult.textContent = 'Đang kiểm tra mã...';
+        couponResult.className = 'text-xs text-gray-500 mt-1';
+
+        try {
+            const response = await fetch(@json(route('checkout.check-coupon')), {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': @json(csrf_token()),
+                },
+                body: JSON.stringify({
+                    coupon_code: code
+                }),
+            });
+            const payload = await response.json();
+
+            couponDiscount = payload.ok ? parseInt(payload.discount, 10) || 0 : 0;
+            couponResult.textContent = payload.message;
+            couponResult.className = payload.ok ?
+                'text-xs text-green-600 mt-1' :
+                'text-xs text-red-600 mt-1';
+            if (payload.ok) {
+                window.notify.success(payload.message);
+            } else {
+                window.notify.error(payload.message);
+            }
+            updateTotals();
+        } catch (error) {
+            couponDiscount = 0;
+            couponResult.textContent = 'Không thể kiểm tra mã lúc này. Vui lòng thử lại.';
+            couponResult.className = 'text-xs text-red-600 mt-1';
+            window.notify.error(couponResult.textContent);
+            updateTotals();
+        } finally {
+            couponButton.disabled = false;
+            couponButton.textContent = 'Kiểm tra';
+        }
+    });
+
+    if (provinceSelect) {
+        provinceSelect.addEventListener('change', () => {
+            provinceInput.value = provinceSelect.value;
+            updateRatesVisibility();
+            updateTotals();
+        });
+    }
+
+    document
+        .querySelectorAll('input[name=shipping_rate_id]')
+        .forEach((r) => {
+            r.addEventListener('change', updateTotals);
+        });
+
+    // Init
+    updateRatesVisibility();
+    updateTotals();
+    // --- Địa chỉ: chọn địa chỉ đã lưu hoặc thêm nhanh ---
+    const addrSelect = document.getElementById('address-select');
+    const nameInput = document.querySelector('input[name="recipient_name"]');
+    const addrInput = document.getElementById('shipping-address');
+    const btnNew = document.getElementById('btn-new-address');
+    const newForm = document.getElementById('new-address-form');
+    const btnSaveNew = document.getElementById('btn-save-new-address');
+    const qaError = document.getElementById('qa-error');
+
+    function showNewAddressForm(show) {
+        if (newForm) newForm.classList.toggle('hidden', !show);
+    }
+
+    // Địa chỉ đã lưu: điền tên, địa chỉ, tỉnh từ dữ liệu, ẩn form thêm nhanh
+    function applySelectedAddress() {
+        const opt = addrSelect?.options[addrSelect.selectedIndex];
+        if (!opt || !opt.value) {
+            if (addrInput) addrInput.value = '';
+            if (provinceSelect) provinceInput.value = provinceSelect.value;
+            showNewAddressForm(true);
+            return;
+        }
+        if (nameInput) nameInput.value = opt.dataset.name || '';
+        if (addrInput) addrInput.value = opt.dataset.address || '';
+        provinceInput.value = opt.dataset.province || '';
+        showNewAddressForm(false);
+    }
+
+    function showQuickAddError(message) {
+        window.notify.warning({
+            title: 'Chưa lưu được địa chỉ',
+            message
+        });
+    }
+
+    function clearQuickAddForm() {
+        ['qa-address-line', 'qa-label', 'qa-district', 'qa-ward'].forEach((id) => {
+            document.getElementById(id).value = '';
+        });
+        qaError.classList.add('hidden');
+    }
+
+    if (addrSelect) {
+        addrSelect.addEventListener('change', () => {
+            applySelectedAddress();
+            updateRatesVisibility();
+            updateTotals();
+        });
+        applySelectedAddress(); // Tự điền địa chỉ mặc định khi load trang
+        updateRatesVisibility();
+        updateTotals();
+    }
+
+    if (btnNew) {
+        btnNew.addEventListener('click', () => {
+            if (addrSelect) addrSelect.value = '';
+            applySelectedAddress();
+            updateRatesVisibility();
+            updateTotals();
+        });
+    }
+
+    if (btnSaveNew) {
+        btnSaveNew.addEventListener('click', async () => {
+            const recipientName = nameInput?.value.trim() ?? '';
+            const addressLine = document.getElementById('qa-address-line').value.trim();
+            const province = provinceSelect.value;
+
+            if (!recipientName) {
+                showQuickAddError('Vui lòng nhập họ tên người nhận ở phía trên.');
+                nameInput?.focus();
+                return;
+            }
+            if (!addressLine) {
+                showQuickAddError('Vui lòng nhập số nhà, tên đường.');
+                return;
+            }
+            if (!province) {
+                showQuickAddError('Vui lòng chọn Tỉnh / Thành phố.');
                 return;
             }
 
-            couponButton.disabled = true;
-            couponButton.textContent = 'Đang kiểm tra...';
-            couponResult.textContent = 'Đang kiểm tra mã...';
-            couponResult.className = 'text-xs text-gray-500 mt-1';
+            const body = new FormData();
+            body.append('recipient_name', recipientName);
+            body.append('address_line', addressLine);
+            body.append('label', document.getElementById('qa-label').value.trim());
+            body.append('district', document.getElementById('qa-district').value.trim());
+            body.append('ward', document.getElementById('qa-ward').value.trim());
+            body.append('province', province);
 
+            btnSaveNew.disabled = true;
+            qaError.classList.add('hidden');
             try {
-                const response = await fetch(@json(route('checkout.check-coupon')), {
+                const response = await fetch(@json(route('addresses.store')), {
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',
-                        'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': @json(csrf_token()),
                     },
-                    body: JSON.stringify({
-                        coupon_code: code
-                    }),
+                    body,
                 });
                 const payload = await response.json();
 
-                couponDiscount = payload.ok ? parseInt(payload.discount, 10) || 0 : 0;
-                couponResult.textContent = payload.message;
-                couponResult.className = payload.ok ?
-                    'text-xs text-green-600 mt-1' :
-                    'text-xs text-red-600 mt-1';
-                if (payload.ok) {
-                    window.notify.success(payload.message);
-                } else {
-                    window.notify.error(payload.message);
+                if (!response.ok) {
+                    const messages = Object.values(payload.errors ?? {}).flat();
+                    showQuickAddError(messages.join(' ') || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
+                    return;
                 }
+
+                const address = payload.address;
+                const option = document.createElement('option');
+                option.value = address.id;
+                option.dataset.name = address.recipient_name;
+                option.dataset.address = address.full_address;
+                option.dataset.province = address.province;
+                option.textContent = (address.label ? `[${address.label}] ` : '') +
+                    `${address.recipient_name} - ${address.full_address}`;
+                addrSelect.appendChild(option);
+                addrSelect.value = String(address.id);
+
+                clearQuickAddForm();
+                applySelectedAddress();
+                updateRatesVisibility();
                 updateTotals();
+                window.notify.success('Đã lưu địa chỉ mới.');
             } catch (error) {
-                couponDiscount = 0;
-                couponResult.textContent = 'Không thể kiểm tra mã lúc này. Vui lòng thử lại.';
-                couponResult.className = 'text-xs text-red-600 mt-1';
-                window.notify.error(couponResult.textContent);
-                updateTotals();
+                showQuickAddError('Không thể lưu địa chỉ lúc này. Vui lòng thử lại.');
             } finally {
-                couponButton.disabled = false;
-                couponButton.textContent = 'Kiểm tra';
+                btnSaveNew.disabled = false;
             }
         });
+    }
 
-        if (provinceSelect) {
-            provinceSelect.addEventListener('change', () => {
-                provinceInput.value = provinceSelect.value;
-                updateRatesVisibility();
-                updateTotals();
-            });
+    // --- Don hang truot muot theo man hinh, tranh menu ---
+    const orderBox = document.getElementById('order-box');
+    const orderCol = orderBox ? orderBox.parentElement : null;
+    let targetY = 0,
+        currentY = 0;
+
+    function onScrollSmooth() {
+        if (!orderBox || !orderCol || window.innerWidth < 1024) {
+            targetY = 0;
+            return;
         }
+        const colTop = orderCol.getBoundingClientRect().top + window.scrollY;
+        const menuH = 112; // = top-28, tranh menu
+        const maxY = orderCol.parentElement.offsetHeight - orderBox.offsetHeight;
+        targetY = Math.max(0, Math.min(window.scrollY + menuH - colTop, maxY));
+    }
 
-        document
-            .querySelectorAll('input[name=shipping_rate_id]')
-            .forEach((r) => {
-                r.addEventListener('change', updateTotals);
-            });
-
-        // Init
-        updateRatesVisibility();
-        updateTotals();
-        // --- Địa chỉ: chọn địa chỉ đã lưu hoặc thêm nhanh ---
-        const addrSelect = document.getElementById('address-select');
-        const nameInput = document.querySelector('input[name="recipient_name"]');
-        const addrInput = document.getElementById('shipping-address');
-        const btnNew = document.getElementById('btn-new-address');
-        const newForm = document.getElementById('new-address-form');
-        const btnSaveNew = document.getElementById('btn-save-new-address');
-        const qaError = document.getElementById('qa-error');
-
-        function showNewAddressForm(show) {
-            if (newForm) newForm.classList.toggle('hidden', !show);
-        }
-
-        // Địa chỉ đã lưu: điền tên, địa chỉ, tỉnh từ dữ liệu, ẩn form thêm nhanh
-        function applySelectedAddress() {
-            const opt = addrSelect?.options[addrSelect.selectedIndex];
-            if (!opt || !opt.value) {
-                if (addrInput) addrInput.value = '';
-                if (provinceSelect) provinceInput.value = provinceSelect.value;
-                showNewAddressForm(true);
-                return;
-            }
-            if (nameInput) nameInput.value = opt.dataset.name || '';
-            if (addrInput) addrInput.value = opt.dataset.address || '';
-            provinceInput.value = opt.dataset.province || '';
-            showNewAddressForm(false);
-        }
-
-        function showQuickAddError(message) {
-            window.notify.warning({
-                title: 'Chưa lưu được địa chỉ',
-                message
-            });
-        }
-
-        function clearQuickAddForm() {
-            ['qa-address-line', 'qa-label', 'qa-district', 'qa-ward'].forEach((id) => {
-                document.getElementById(id).value = '';
-            });
-            qaError.classList.add('hidden');
-        }
-
-        if (addrSelect) {
-            addrSelect.addEventListener('change', () => {
-                applySelectedAddress();
-                updateRatesVisibility();
-                updateTotals();
-            });
-            applySelectedAddress(); // Tự điền địa chỉ mặc định khi load trang
-            updateRatesVisibility();
-            updateTotals();
-        }
-
-        if (btnNew) {
-            btnNew.addEventListener('click', () => {
-                if (addrSelect) addrSelect.value = '';
-                applySelectedAddress();
-                updateRatesVisibility();
-                updateTotals();
-            });
-        }
-
-        if (btnSaveNew) {
-            btnSaveNew.addEventListener('click', async () => {
-                const recipientName = nameInput?.value.trim() ?? '';
-                const addressLine = document.getElementById('qa-address-line').value.trim();
-                const province = provinceSelect.value;
-
-                if (!recipientName) {
-                    showQuickAddError('Vui lòng nhập họ tên người nhận ở phía trên.');
-                    nameInput?.focus();
-                    return;
-                }
-                if (!addressLine) {
-                    showQuickAddError('Vui lòng nhập số nhà, tên đường.');
-                    return;
-                }
-                if (!province) {
-                    showQuickAddError('Vui lòng chọn Tỉnh / Thành phố.');
-                    return;
-                }
-
-                const body = new FormData();
-                body.append('recipient_name', recipientName);
-                body.append('address_line', addressLine);
-                body.append('label', document.getElementById('qa-label').value.trim());
-                body.append('district', document.getElementById('qa-district').value.trim());
-                body.append('ward', document.getElementById('qa-ward').value.trim());
-                body.append('province', province);
-
-                btnSaveNew.disabled = true;
-                qaError.classList.add('hidden');
-                try {
-                    const response = await fetch(@json(route('addresses.store')), {
-                        method: 'POST',
-                        headers: {
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': @json(csrf_token()),
-                        },
-                        body,
-                    });
-                    const payload = await response.json();
-
-                    if (!response.ok) {
-                        const messages = Object.values(payload.errors ?? {}).flat();
-                        showQuickAddError(messages.join(' ') || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
-                        return;
-                    }
-
-                    const address = payload.address;
-                    const option = document.createElement('option');
-                    option.value = address.id;
-                    option.dataset.name = address.recipient_name;
-                    option.dataset.address = address.full_address;
-                    option.dataset.province = address.province;
-                    option.textContent = (address.label ? `[${address.label}] ` : '') +
-                        `${address.recipient_name} - ${address.full_address}`;
-                    addrSelect.appendChild(option);
-                    addrSelect.value = String(address.id);
-
-                    clearQuickAddForm();
-                    applySelectedAddress();
-                    updateRatesVisibility();
-                    updateTotals();
-                    window.notify.success('Đã lưu địa chỉ mới.');
-                } catch (error) {
-                    showQuickAddError('Không thể lưu địa chỉ lúc này. Vui lòng thử lại.');
-                } finally {
-                    btnSaveNew.disabled = false;
-                }
-            });
-        }
-
-        // --- Don hang truot muot theo man hinh, tranh menu ---
-        const orderBox = document.getElementById('order-box');
-        const orderCol = orderBox ? orderBox.parentElement : null;
-        let targetY = 0,
-            currentY = 0;
-
-        function onScrollSmooth() {
-            if (!orderBox || !orderCol || window.innerWidth < 1024) {
-                targetY = 0;
-                return;
-            }
-            const colTop = orderCol.getBoundingClientRect().top + window.scrollY;
-            const menuH = 112; // = top-28, tranh menu
-            const maxY = orderCol.parentElement.offsetHeight - orderBox.offsetHeight;
-            targetY = Math.max(0, Math.min(window.scrollY + menuH - colTop, maxY));
-        }
-
-        function animateSmooth() {
-            currentY += (targetY - currentY) * 0.12;
-            if (Math.abs(targetY - currentY) < 0.5) currentY = targetY;
-            if (orderBox) orderBox.style.transform = 'translateY(' + currentY + 'px)';
-            requestAnimationFrame(animateSmooth);
-        }
-        window.addEventListener('scroll', onScrollSmooth, {
-            passive: true
-        });
-        window.addEventListener('resize', onScrollSmooth);
-        onScrollSmooth();
-        animateSmooth();
-    })();
+    function animateSmooth() {
+        currentY += (targetY - currentY) * 0.12;
+        if (Math.abs(targetY - currentY) < 0.5) currentY = targetY;
+        if (orderBox) orderBox.style.transform = 'translateY(' + currentY + 'px)';
+        requestAnimationFrame(animateSmooth);
+    }
+    window.addEventListener('scroll', onScrollSmooth, {
+        passive: true
+    });
+    window.addEventListener('resize', onScrollSmooth);
+    onScrollSmooth();
+    animateSmooth();
+})();
 </script>
 @endsection
