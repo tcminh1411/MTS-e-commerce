@@ -24,11 +24,8 @@ class ReturnRequestController extends Controller
                 ->with('error', 'Chỉ có thể yêu cầu trả hàng khi đơn đã hoàn thành.');
         }
 
-        $completedDate = $order->updated_at;
-
-        if ($completedDate && $completedDate->diffInDays(now()) > 7) {
-            return redirect()->route('orders.show', $order)
-                ->with('error', 'Đã quá thời hạn 7 ngày đổi trả cho đơn hàng này.');
+        if ($error = $this->returnDeadlineError($order)) {
+            return redirect()->route('orders.show', $order)->with('error', $error);
         }
 
         if ($order->returnRequest) {
@@ -49,6 +46,10 @@ class ReturnRequestController extends Controller
         if ($order->status !== 'completed') {
             return redirect()->route('orders.show', $order)
                 ->with('error', 'Chỉ có thể yêu cầu trả hàng khi đơn đã hoàn thành.');
+        }
+
+        if ($error = $this->returnDeadlineError($order)) {
+            return redirect()->route('orders.show', $order)->with('error', $error);
         }
 
         if ($order->returnRequest) {
@@ -81,6 +82,23 @@ class ReturnRequestController extends Controller
 
         return redirect()->route('orders.show', $order)
             ->with('success', 'Đã gửi yêu cầu trả hàng. Chúng tôi sẽ xử lý trong thời gian sớm nhất.');
+    }
+
+    private function returnDeadlineError(Order $order): ?string
+    {
+        // Bỏ qua lịch sử cập nhật thanh toán khi đơn vẫn ở trạng thái hoàn thành.
+        $completedAt = $order->statusHistory()
+            ->where('to_status', 'completed')
+            ->where(fn ($query) => $query->whereNull('from_status')->orWhere('from_status', '!=', 'completed'))
+            ->first()?->created_at;
+
+        if (! $completedAt) {
+            return 'Chưa xác định được ngày hoàn thành. Vui lòng liên hệ cửa hàng để được hỗ trợ đổi trả.';
+        }
+
+        return now()->gt($completedAt->copy()->addDays(7))
+            ? 'Đã quá thời hạn 7 ngày đổi trả cho đơn hàng này.'
+            : null;
     }
 
     /**

@@ -1,4 +1,8 @@
 {{-- Bố cục quản trị của ứng dụng. --}}
+@if (request()->isMethod('GET') && request()->ajax() && request()->hasHeader('X-MTS-List') && request()->header('X-MTS-List') === request()->route()?->getName())
+    <main data-mts-page="{{ request()->route()->getName() }}">@yield('content')</main>
+    @php return; @endphp
+@endif
 <!DOCTYPE html>
 <html lang="vi" class="admin-scrollbar">
 
@@ -12,7 +16,7 @@
         @yield ('title', 'Admin')
         - MTS
     </title>
-    @vite (['resources/css/app.css', 'resources/js/app.js'])
+    @vite (['resources/css/app.css', 'resources/css/admin-mobile.css', 'resources/js/app.js'])
 </head>
 
 <body class="min-h-screen bg-gray-100 font-sans text-xs text-gray-900 antialiased sm:text-sm"
@@ -213,7 +217,8 @@
                 </button>
             </header>
 
-            <main class="min-w-0 flex-1 overflow-x-hidden p-3 font-sans text-xs text-gray-900 sm:p-6 sm:text-sm">
+            <main data-mts-page="{{ request()->route()?->getName() }}" data-mts-base="{{ url('/') }}"
+              class="min-w-0 flex-1 overflow-x-hidden p-3 font-sans text-xs text-gray-900 sm:p-6 sm:text-sm">
                 @yield ('content')
             </main>
         </div>

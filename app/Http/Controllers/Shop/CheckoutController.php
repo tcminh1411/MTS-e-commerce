@@ -108,7 +108,7 @@ class CheckoutController extends Controller
         $addresses = Auth::check() ? Auth::user()->addresses : collect();
         $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
 
-        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress'));
+        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress', 'freeship', 'bulkyPreview', 'totalWeightGram'));
     }
 
     public function buyNow(Request $request, ProductVariantService $productVariantService): RedirectResponse
@@ -299,11 +299,7 @@ class CheckoutController extends Controller
             }
         }
 
-        // COD: flow cũ — vào trang success luôn
-        return redirect()
-            ->route('checkout.success', $order)
-            ->with('success', 'Đặt hàng thành công! Mã đơn: ' . $order->order_number)
-            ->with('notify_style', 'tick');
+        return redirect()->route('checkout.success', $order);
     }
 
     private function resolveBuyNowItem(mixed $buyNowData): ?CartItem

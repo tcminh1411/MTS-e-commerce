@@ -36,8 +36,7 @@
 @if ($bannersTop->count())
 <section class="mb-4 sm:mb-6">
     <x-shop.banner-carousel :banners="$bannersTop" label="Banner đầu trang"
-        grid-class="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-2 overflow-hidden rounded-lg"
-        banner-class="rounded-lg overflow-hidden w-full h-full object-cover" />
+        grid-class="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-2" />
 </section>
 @endif
 

@@ -14,7 +14,12 @@ class AIService
             throw new RuntimeException('Chưa cấu hình GROQ_API_KEY.');
         }
 
-        $prompt = "Viết đoạn mô tả sản phẩm chuẩn SEO bằng tiếng Việt cho: {$productName} (Danh mục: {$categoryName}). Yêu cầu: 1 đoạn <p> mở đầu gọn, 1 danh sách <ul><li> 3,4 đặc điểm. Chỉ trả về HTML, không dùng markdown. Kết thúc bằng </li></ul>.";
+        $prompt = "Viết đoạn mô tả sản phẩm chuẩn SEO bằng tiếng Việt cho: {$productName} (Danh mục: {$categoryName}). "
+            . "Yêu cầu: "
+            . "- KHÔNG ĐƯỢC BỊA thông số kỹ thuật (công suất, dung lượng, chuẩn chống nước, thời gian pin...). "
+            . "- Nếu không có thông số cụ thể, chỉ mô tả chung về công dụng và trải nghiệm. "
+            . "- 1 đoạn <p> mở đầu + danh sách <ul><li> 3,4 đặc điểm. "
+            . "- Chỉ trả về HTML, không markdown. Kết thúc bằng </li></ul>.";
 
         $response = Http::timeout(30)->withHeaders([
             'Authorization' => 'Bearer ' . $apiKey,

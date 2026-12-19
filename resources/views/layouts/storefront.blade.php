@@ -1,4 +1,8 @@
 {{-- Bố cục cửa hàng của ứng dụng. --}}
+@if (request()->isMethod('GET') && request()->ajax() && request()->hasHeader('X-MTS-List') && request()->header('X-MTS-List') === request()->route()?->getName())
+    <main data-mts-page="{{ request()->route()->getName() }}">@yield('content')</main>
+    @php return; @endphp
+@endif
 <!DOCTYPE html>
 <html lang="vi">
 
@@ -8,11 +12,17 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}" />
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}" />
+    @if (request()->routeIs('home'))
+    <title>Minh Thái Shop | Điện thoại, laptop và phụ kiện</title>
+    <meta name="description" content="Khám phá điện thoại, laptop, máy tính và phụ kiện tại Minh Thái Shop. So sánh cấu hình, xem giá và chọn phiên bản phù hợp với bạn." />
+    @stack('home-preload')
+    @else
     <title>@yield ('title', config('app.name', 'MTS'))</title>
     <link rel="preconnect" href="https://fonts.bunny.net" />
     <link
         href="https://fonts.bunny.net/css?family=fraunces:400,500,600,700|manrope:400,500,600,700|jetbrains-mono:400,500,600&display=swap"
         rel="stylesheet" />
+    @endif
     @vite (['resources/css/app.css', 'resources/js/app.js'])
     <style>
         [x-cloak] {
@@ -31,9 +41,9 @@
 
 <body class="font-sans antialiased bg-bg text-ink min-h-screen flex flex-col">
     @php
-    $wishlistCount = \App\Models\Wishlist::where('user_id', \Illuminate\Support\Facades\Auth::id())
-    ->whereHas('product', fn ($q) => $q->active())
-    ->count();
+    $wishlistCount = auth()->check()
+        ? \App\Models\Wishlist::query()->visibleTo(auth()->id())->count()
+        : 0;
     $cartCount = \Illuminate\Support\Facades\Auth::check()
     ? \App\Models\Cart::where('user_id', \Illuminate\Support\Facades\Auth::id())
     ->withSum('items', 'quantity')->first()?->items_sum_quantity
@@ -47,13 +57,13 @@
         class="sticky top-0 z-40 border-b-2 border-indigo-600 bg-white text-ink shadow-sm">
         <div class="mx-auto max-w-7xl px-3 sm:px-4">
             <div class="flex h-16 min-w-0 items-center gap-2 sm:gap-4">
-                <a href="{{ route('home') }}"
+                <a href="{{ route('home') }}" aria-label="Trang chủ Minh Thái Shop"
                     class="flex shrink-0 items-center gap-2 text-2xl font-bold tracking-tight text-ink">
                     <x-brand-logo class="h-10 w-10" />
                 </a>
 
                 <form action="{{ route('products.index') }}" method="GET" class="relative min-w-0 flex-1 xl:max-w-lg">
-                    <input name="q" value="{{ request('q') }}" placeholder="Tìm sản phẩm..."
+                    <input aria-label="Tìm sản phẩm" name="q" value="{{ request('q') }}" placeholder="Tìm sản phẩm..."
                         class="h-10 w-full min-w-0 rounded-lg border-gray-300 bg-white py-2 pl-3 pr-12 text-sm text-ink" />
                     <x-shop.button type="submit" variant="ghost" size="icon"
                         class="absolute right-1 top-1/2 -translate-y-1/2 !text-gray-500 hover:!bg-transparent hover:!text-indigo-600"
@@ -73,7 +83,7 @@
                         Yêu thích
                         @if ($wishlistCount)
                         <span
-                            class="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] px-1.5 rounded-full">{{ $wishlistCount }}</span>
+                            class="absolute -top-2 -right-3 bg-red-700 text-white text-[10px] px-1.5 rounded-full">{{ $wishlistCount }}</span>
                         @endif
                     </a>
 
@@ -81,7 +91,7 @@
                         Giỏ hàng
                         @if ($cartCount)
                         <span
-                            class="absolute -top-2 -right-3 bg-red-500 text-white text-[10px] px-1.5 rounded-full">{{ $cartCount }}</span>
+                            class="absolute -top-2 -right-3 bg-red-700 text-white text-[10px] px-1.5 rounded-full">{{ $cartCount }}</span>
                         @endif
                     </a>
 
@@ -139,7 +149,7 @@
                     </svg>
                     @if ($cartCount)
                     <span
-                        class="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-500 px-1 text-center text-[10px] text-white">
+                        class="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-700 px-1 text-center text-[10px] text-white">
                         {{ $cartCount }}
                     </span>
                     @endif
@@ -228,7 +238,8 @@
         </div>
     </header>
 
-    <main class="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
+    <main data-mts-page="{{ request()->route()?->getName() }}" data-mts-base="{{ url('/') }}"
+          class="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
         @yield ('content')
     </main>
 

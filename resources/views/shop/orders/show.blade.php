@@ -1,5 +1,5 @@
 {{-- Mẫu giao diện chi tiết đơn hàng phía cửa hàng. --}}
-@extends ('layouts.storefront')
+@extends (($ajaxOnly ?? false) ? 'partials.ajax-content' : 'layouts.storefront')
 @section ('title', 'Đơn hàng ' . $order->order_number)
 
 @section ('content')
@@ -174,75 +174,39 @@
                 </p>
             @endif
             <table class="w-full text-base">
-                <thead class="hidden md:table-header-group">
-                    <tr class="text-left border-b">
-                        <th class="pb-2">Sản phẩm</th>
-                        <th class="pb-2 text-right">Đơn giá</th>
-                        <th class="pb-2 text-center">SL</th>
-                        <th class="pb-2 text-right">Thành tiền</th>
-                    </tr>
-                </thead>
+                <x-shop.order-items-head />
                 <tbody class="block md:table-row-group">
                     @foreach ($order->items as $item)
-                        <tr class="grid grid-cols-2 gap-x-3 gap-y-2 border-b py-3 last:border-0 md:table-row md:py-0">
-                            <td class="col-span-2 block py-0 md:table-cell md:py-2">
-                                <img src="{{ $item->product?->thumbnailFor($item->variant) ?? asset('images/product-placeholder.svg') }}"
-                                    alt="" loading="lazy" class="float-left mr-2 mb-1 h-11 w-11 rounded-lg border border-gray-100 bg-white object-contain" />
-                                <div class="break-words font-medium leading-tight">
-                                    {{ $item->product_name }}
-                                </div>
-                                @if ($item->variant_name)
-                                    <div class="text-gray-500 text-sm">
-                                        {{ $item->variant_name }}
+                    <x-shop.order-item-row :item="$item" detail-size="text-sm">
+                        @if ($order->status === 'completed' && $item->product_id)
+                            @php $rev = $existingReviews[$item->product_id] ?? null; @endphp
+                            @if ($rev)
+                                @if ($rev->is_visible)
+                                    <div
+                                        class="text-yellow-500 text-xs mt-1"
+                                    >
+                                        <x-rating-stars :rating="$rev->rating" size="h-3.5 w-3.5" class="align-middle" />
+                                        <span class="text-gray-500"
+                                            >(đã đánh giá)</span
+                                        >
+                                    </div>
+                                @else
+                                    <div
+                                        class="text-red-500 text-xs mt-1"
+                                    >
+                                        Đánh giá đã bị ẩn
                                     </div>
                                 @endif
-                                @if ($item->sku)
-                                    <div class="text-gray-400 text-sm">
-                                        SKU: {{ $item->sku }}
-                                    </div>
-                                @endif
-                                @if ($order->status === 'completed' && $item->product_id)
-                                    @php $rev = $existingReviews[$item->product_id] ?? null; @endphp
-                                    @if ($rev)
-                                        @if ($rev->is_visible)
-                                            <div
-                                                class="text-yellow-500 text-xs mt-1"
-                                            >
-                                                <x-rating-stars :rating="$rev->rating" size="h-3.5 w-3.5" class="align-middle" />
-                                                <span class="text-gray-500"
-                                                    >(đã đánh giá)</span
-                                                >
-                                            </div>
-                                        @else
-                                            <div
-                                                class="text-red-500 text-xs mt-1"
-                                            >
-                                                Đánh giá đã bị ẩn
-                                            </div>
-                                        @endif
-                                    @else
-                                        <x-shop.button
-                                            href="{{ route('orders.reviews.create', ['order' => $order, 'product_id' => $item->product_id]) }}"
-                                            variant="ghost" size="sm"
-                                            class="mt-2 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">
-                                            <x-icon name="star" /> Viết đánh giá
-                                        </x-shop.button>
-                                    @endif
-                                @endif
-                            </td>
-                            <td class="block py-0 text-left md:table-cell md:py-2 md:text-right">
-                                <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Đơn giá</span>
-                                <x-shop.price class="font-normal">{{ number_format($item->unit_price, 0, ',', '.') }} ₫</x-shop.price>
-                            </td>
-                            <td class="block py-0 text-left md:table-cell md:py-2 md:text-center">
-                                <span class="mb-1 block text-[11px] text-gray-500 md:hidden">Số lượng</span>
-                                {{ $item->quantity }}
-                            </td>
-                            <td class="block py-0 text-left font-medium md:table-cell md:py-2 md:text-right">
-                                <span class="mb-1 block text-[11px] font-normal text-gray-500 md:hidden">Thành tiền</span>
-                                <x-shop.price class="font-medium">{{ number_format($item->line_total, 0, ',', '.') }} ₫</x-shop.price>
-                            </td>
-                        </tr>
+                            @else
+                                <x-shop.button
+                                    href="{{ route('orders.reviews.create', ['order' => $order, 'product_id' => $item->product_id]) }}"
+                                    variant="ghost" size="sm"
+                                    class="mt-2 text-indigo-700 bg-indigo-50 hover:bg-indigo-100">
+                                    <x-icon name="star" /> Viết đánh giá
+                                </x-shop.button>
+                            @endif
+                        @endif
+                    </x-shop.order-item-row>
                     @endforeach
                 </tbody>
                 <tfoot class="block text-base md:table-footer-group">
@@ -272,6 +236,21 @@
                             <x-shop.price class="font-normal">{{ number_format($order->shipping_fee, 0, ',', '.') }} ₫</x-shop.price>
                         </td>
                     </tr>
+
+                    @php
+                        $__weight = $order->items->sum(fn($i) => $i->quantity * ($i->variant?->weight_gram ?? $i->product?->weight_gram ?? 0));
+                        $__bulky = app(\App\Services\ShippingFeeService::class)->bulkyFee((int) $__weight);
+                    @endphp
+                    @if ($__bulky > 0 && $order->shipping_fee > 0)
+                        <tr class="grid grid-cols-2 gap-3 md:table-row">
+                            <td colspan="3" class="col-span-1 block text-left text-xs text-orange-600 md:col-span-3 md:table-cell md:text-right">
+                                ↳ trong đó phụ phí cồng kềnh ({{ number_format($__weight, 0, ',', '.') }}g)
+                            </td>
+                            <td class="block text-left text-xs text-orange-600 md:table-cell md:text-right">
+                                +{{ number_format($__bulky, 0, ',', '.') }} ₫
+                            </td>
+                        </tr>
+                    @endif
                     <tr class="grid grid-cols-2 gap-3 text-base font-bold md:table-row">
                         <td colspan="3" class="col-span-1 block pt-2 text-left md:col-span-3 md:table-cell md:text-right">Tổng cộng:</td>
                         <td class="block pt-2 text-left text-indigo-700 md:table-cell md:text-right">
@@ -281,6 +260,7 @@
                 </tfoot>
             </table>
         </div>
+
 
         {{-- Timeline --}}
         @if ($order->statusHistory->isNotEmpty())

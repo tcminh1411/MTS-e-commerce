@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Services\InventoryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -71,7 +72,7 @@ class OrderController extends Controller
         ]);
     }
 
-    public function confirmReceived(Order $order): RedirectResponse
+    public function confirmReceived(Order $order): RedirectResponse|JsonResponse
     {
         $this->authorizeOrderAccess($order);
 
@@ -100,13 +101,13 @@ class OrderController extends Controller
         });
 
         if (! $confirmed) {
-            return back()->with('error', 'Chỉ có thể xác nhận đã nhận hàng khi đơn đang giao.');
+            return $this->orderResponse($order, 'Chỉ có thể xác nhận đã nhận hàng khi đơn đang giao.', false);
         }
 
-        return back()->with('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.')->with('notify_style', 'pill');
+        return $this->orderResponse($order, 'Cảm ơn bạn đã xác nhận đã nhận hàng.', true);
     }
 
-    public function cancel(Order $order, InventoryService $inventoryService): RedirectResponse
+    public function cancel(Order $order, InventoryService $inventoryService): RedirectResponse|JsonResponse
     {
         $this->authorizeOrderAccess($order);
 
@@ -138,10 +139,24 @@ class OrderController extends Controller
         });
 
         if (! $canceled) {
-            return back()->with('error', 'Chỉ có thể hủy đơn COD đang chờ xử lý và chưa thanh toán.');
+            return $this->orderResponse($order, 'Chỉ có thể hủy đơn COD đang chờ xử lý và chưa thanh toán.', false);
         }
 
-        return back()->with('success', 'Đã hủy đơn hàng '.$order->order_number.'.')->with('notify_style', 'pill');
+        return $this->orderResponse($order, 'Đã hủy đơn hàng '.$order->order_number.'.', true);
+    }
+
+    private function orderResponse(Order $order, string $message, bool $ok): RedirectResponse|JsonResponse
+    {
+        if (! request()->wantsJson()) {
+            return $ok ? back()->with('success', $message)->with('notify_style', 'pill')
+                : back()->with('error', $message);
+        }
+
+        return response()->json([
+            'ok' => $ok,
+            'message' => $message,
+            'html' => $this->show($order->refresh())->with('ajaxOnly', true)->render(),
+        ], $ok ? 200 : 409)->header('Cache-Control', 'private, no-store');
     }
 
     private function authorizeOrderAccess(Order $order): void

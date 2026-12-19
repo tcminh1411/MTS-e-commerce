@@ -69,20 +69,6 @@
                 </thead>
                 <tbody class="admin-mobile-list block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                     @forelse ($orders as $o)
-                    @php
-                    $statusColors = [
-                    'pending' => 'bg-yellow-300 text-ink',
-                    'confirmed' => 'bg-orange-100 text-orange-800',
-                    'shipping' => 'bg-orange-400 text-ink',
-                    'completed' => 'bg-neutral-800 text-white',
-                    'cancelled' => 'bg-red-600 text-white',
-                    ];
-                    $payColors = [
-                    'unpaid' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300',
-                    'paid' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600',
-                    'refunded' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500',
-                    ];
-                    @endphp
                     <tr
                         class="admin-order-mobile-row grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0">
                         <td class="hidden md:table-cell md:min-w-0 px-4 py-3 font-mono font-medium text-indigo-700">
@@ -110,17 +96,11 @@
                             {{ number_format($o->total, 0, ',', '.') }} ₫
                         </td>
                         <td data-sort-value="{{ $o->status }}" class="hidden md:table-cell px-4 py-3 text-center">
-                            <span
-                                class="inline-block w-32 px-2 py-0.5 text-center rounded-lg sm:rounded-xl {{ $statusColors[$o->status] ?? 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm">
-                                {{ $statuses[$o->status] ?? $o->status }}
-                            </span>
+                            <x-admin.order-status :value="$o->status" :labels="$statuses" layout="table" />
                         </td>
                         <td data-sort-value="{{ $o->payment_status }}"
                             class="hidden md:table-cell px-4 py-3 text-center">
-                            <span
-                                class="inline-block w-32 px-2 py-0.5 text-center rounded-lg sm:rounded-xl {{ $payColors[$o->payment_status] ?? 'bg-gray-100 text-gray-700' }} text-xs sm:text-sm">
-                                {{ $paymentStatuses[$o->payment_status] ?? $o->payment_status }}
-                            </span>
+                            <x-admin.order-status :value="$o->payment_status" :labels="$paymentStatuses" layout="table" />
                             <div class="text-gray-500 mt-1 uppercase text-xs sm:text-sm">
                                 {{ $o->payment_method }}
                             </div>
@@ -143,11 +123,7 @@
                                         title="{{ $o->order_number }}">
                                         {{ $o->order_number }}
                                     </a>
-                                    <span
-                                        class="w-28 shrink-0 truncate rounded-full px-2 py-1 text-center text-xs font-semibold {{ $statusColors[$o->status] ?? 'bg-gray-100 text-gray-700' }}"
-                                        title="{{ $statuses[$o->status] ?? $o->status }}">
-                                        {{ $statuses[$o->status] ?? $o->status }}
-                                    </span>
+                                    <x-admin.order-status :value="$o->status" :labels="$statuses" layout="compact" />
                                 </div>
 
                                 <div class="mt-2 flex items-center justify-between gap-3 border-t border-gray-100 pt-2">
@@ -155,11 +131,7 @@
                                         title="{{ $o->recipient_name }}">
                                         {{ $o->recipient_name }}
                                     </div>
-                                    <span
-                                        class="w-28 shrink-0 truncate rounded-full px-2 py-1 text-center text-xs font-semibold {{ $payColors[$o->payment_status] ?? 'bg-gray-100 text-gray-700' }}"
-                                        title="{{ $paymentStatuses[$o->payment_status] ?? $o->payment_status }}">
-                                        {{ $paymentStatuses[$o->payment_status] ?? $o->payment_status }}
-                                    </span>
+                                    <x-admin.order-status :value="$o->payment_status" :labels="$paymentStatuses" layout="compact" />
                                 </div>
 
                                 <div

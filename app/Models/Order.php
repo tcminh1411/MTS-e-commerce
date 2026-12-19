@@ -100,8 +100,9 @@ class Order extends Model
                 }
             }
 
-            // Nếu đơn hàng bị chuyển sang "Đã hủy" (cancelled) thì trừ đi
-            if ($order->wasChanged('status') && $order->status === 'cancelled') {
+            if ($order->wasChanged('status')
+                && $order->getRawOriginal('status') === 'completed'
+                && $order->status === 'cancelled') {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
                         \App\Models\Product::where('id', $item->product_id)->decrement('sold_count', $item->quantity);

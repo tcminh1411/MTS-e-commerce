@@ -267,6 +267,155 @@ class OrderControllerTest extends TestCase
         ]);
     }
 
+    public function test_json_receipt_confirmation_refreshes_content_and_rejects_repetition(): void
+    {
+        $owner = User::factory()->create();
+        $order = $this->makeOrder($owner, ['status' => 'shipping']);
+        $url = route('orders.confirm-received', $order);
+        $this->actingAs(User::factory()->create())->patchJson($url)->assertForbidden();
+        $response = $this->actingAs($owner)->patchJson($url)->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->assertStringNotContainsString($url, $response->json('html'));
+        $this->patchJson($url)->assertStatus(409)->assertJsonPath('ok', false);
+        $this->assertSame(1, $order->statusHistory()->where('to_status', 'completed')->count());
+    }
+
+    public function test_json_guest_cancellation_respects_the_guest_session(): void
+    {
+        $order = $this->makeOrder();
+        $url = route('orders.cancel', $order);
+        $this->postJson($url)->assertForbidden();
+        $this->withSession(['guest_order_ids' => [$order->id]])->postJson($url)
+            ->assertOk()->assertJsonStructure(['ok', 'html', 'message']);
+        $this->assertSame('cancelled', $order->fresh()->status);
+    }
+
+    #[DataProvider('uncompletedOrderStates')]
+    public function test_cancellation_before_completion_preserves_sales(string $status): void
+    {
+        $order = $this->makeOrder(null, ['status' => $status]);
+        $product = $this->addOrderLineWithPreviousSales($order);
+
+        $order->update(['status' => 'cancelled']);
+
+        $this->assertSame(10, $product->fresh()->sold_count);
+    }
+
+    public static function uncompletedOrderStates(): array
+    {
+        return [
+            'pending' => ['pending'],
+            'confirmed' => ['confirmed'],
+            'shipping' => ['shipping'],
+        ];
+    }
+
+    public function test_cancellation_reverses_only_sales_from_this_completed_order(): void
+    {
+        $order = $this->makeOrder(null, ['status' => 'shipping']);
+        $product = $this->addOrderLineWithPreviousSales($order);
+
+        $order->update(['status' => 'completed']);
+        $this->assertSame(12, $product->fresh()->sold_count);
+
+        $order->update(['status' => 'cancelled']);
+        $this->assertSame(10, $product->fresh()->sold_count);
+
+        $order->update(['note' => 'Đã kiểm tra']);
+        $this->assertSame(10, $product->fresh()->sold_count);
+    }
+
+    public function test_return_at_exact_seven_day_deadline_is_accepted_once(): void
+    {
+        $order = $this->completeOrderForReturn();
+        $this->travel(7)->days();
+        $url = route('orders.return.store', $order);
+        $data = ['reason' => 'Sản phẩm không lên nguồn'];
+
+        $this->post($url, $data)->assertRedirect(route('orders.show', $order))->assertSessionHas('success');
+        $this->assertDatabaseHas('return_requests', [
+            'order_id' => $order->id, 'user_id' => $order->user_id, 'status' => 'pending',
+        ]);
+        $this->post($url, $data)->assertSessionHas('error');
+        $this->assertSame(1, $order->returnRequest()->count());
+    }
+
+    public function test_open_return_form_expires_before_submission(): void
+    {
+        $order = $this->completeOrderForReturn();
+        $this->travel(6)->days();
+        $this->get(route('orders.return.create', $order))->assertOk();
+        $this->travel(1)->days();
+        $this->travel(1)->seconds();
+
+        $this->post(route('orders.return.store', $order), ['reason' => 'Màn hình bị lỗi hiển thị'])
+            ->assertRedirect(route('orders.show', $order))
+            ->assertSessionHas('error', 'Đã quá thời hạn 7 ngày đổi trả cho đơn hàng này.');
+        $this->assertDatabaseMissing('return_requests', ['order_id' => $order->id]);
+    }
+
+    public function test_payment_update_does_not_extend_return_deadline(): void
+    {
+        $order = $this->completeOrderForReturn();
+        $this->travel(8)->days();
+        $order->update(['payment_status' => 'paid']);
+        $order->statusHistory()->create([
+            'from_status' => 'completed', 'to_status' => 'completed', 'note' => '[Payment] unpaid → paid',
+        ]);
+
+        $error = 'Đã quá thời hạn 7 ngày đổi trả cho đơn hàng này.';
+        $this->get(route('orders.return.create', $order))->assertSessionHas('error', $error);
+        $this->post(route('orders.return.store', $order), ['reason' => 'Sản phẩm bị lỗi màn hình'])
+            ->assertSessionHas('error', $error);
+        $this->assertDatabaseMissing('return_requests', ['order_id' => $order->id]);
+    }
+
+    public function test_missing_completion_history_requires_manual_support(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user, ['status' => 'completed']);
+        $error = 'Chưa xác định được ngày hoàn thành. Vui lòng liên hệ cửa hàng để được hỗ trợ đổi trả.';
+
+        $this->actingAs($user)->get(route('orders.return.create', $order))->assertSessionHas('error', $error);
+        $this->post(route('orders.return.store', $order), ['reason' => 'Sản phẩm bị lỗi màn hình'])
+            ->assertSessionHas('error', $error);
+        $this->assertDatabaseMissing('return_requests', ['order_id' => $order->id]);
+    }
+
+    public function test_another_customer_cannot_request_a_return(): void
+    {
+        $order = $this->completeOrderForReturn();
+        $this->actingAs(User::factory()->create());
+        $this->get(route('orders.return.create', $order))->assertForbidden();
+        $this->post(route('orders.return.store', $order), ['reason' => 'Sản phẩm bị lỗi màn hình'])
+            ->assertForbidden();
+        $this->assertDatabaseMissing('return_requests', ['order_id' => $order->id]);
+    }
+
+    private function completeOrderForReturn(): Order
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user, ['status' => 'shipping']);
+        $this->actingAs($user)->patch(route('orders.confirm-received', $order))->assertSessionHas('success');
+
+        return $order->refresh();
+    }
+
+    private function addOrderLineWithPreviousSales(Order $order): Product
+    {
+        $product = Product::create([
+            'name' => 'Test product', 'slug' => 'test-'.Str::random(12), 'status' => 'active',
+        ]);
+        $product->forceFill(['sold_count' => 10])->save();
+        $order->items()->create([
+            'product_id' => $product->id, 'product_name' => $product->name,
+            'unit_price' => 1000, 'quantity' => 2, 'line_total' => 2000,
+        ]);
+
+        return $product;
+    }
+
     private function makeOrder(?User $user = null, array $overrides = []): Order
     {
         return Order::create(array_merge([

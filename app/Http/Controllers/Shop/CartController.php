@@ -21,12 +21,34 @@ class CartController extends Controller
     {
         session()->forget('checkout.buy_now');
 
+        return view('shop.cart.index', $this->cartData());
+    }
+
+    private function cartData(): array
+    {
         $cart = $this->cart->current();
         $cart->loadMissing('items.product.images', 'items.variant.attributeValues.attribute');
         $this->cart->refreshPrices($cart);
         $hasInsufficientStock = $this->cart->hasInsufficientStock($cart);
 
-        return view('shop.cart.index', compact('cart', 'hasInsufficientStock'));
+        return compact('cart', 'hasInsufficientStock');
+    }
+
+    private function cartResponse(string $message)
+    {
+        if (! request()->wantsJson()) {
+            return back()->with('success', $message);
+        }
+
+        $data = $this->cartData();
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'count' => $data['cart']->total_quantity,
+            'subtotal' => $data['cart']->subtotal,
+            'html' => view('shop.cart.index', $data + ['ajaxOnly' => true])->render(),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)
@@ -85,6 +107,8 @@ class CartController extends Controller
 
     public function update(Request $request, CartItem $item)
     {
+        abort_unless((int) $item->cart_id === (int) $this->cart->current()->id, 404);
+
         $data = $request->validate(['quantity' => ['required', 'integer', 'min:0', 'max:99']]);
 
         if ($data['quantity'] > 0 && $item->variant_id !== null) {
@@ -107,20 +131,22 @@ class CartController extends Controller
 
         $this->cart->updateQty($item, $data['quantity']);
 
-        return back()->with('success', 'Đã cập nhật giỏ hàng.');
+        return $this->cartResponse('Đã cập nhật giỏ hàng.');
     }
 
     public function destroy(CartItem $item)
     {
+        abort_unless((int) $item->cart_id === (int) $this->cart->current()->id, 404);
+
         $this->cart->remove($item);
 
-        return back()->with('success', 'Đã xoá sản phẩm khỏi giỏ.');
+        return $this->cartResponse('Đã xoá sản phẩm khỏi giỏ.');
     }
 
     public function clear()
     {
         $this->cart->clear();
 
-        return back()->with('success', 'Đã xoá toàn bộ giỏ hàng.');
+        return $this->cartResponse('Đã xoá toàn bộ giỏ hàng.');
     }
 }

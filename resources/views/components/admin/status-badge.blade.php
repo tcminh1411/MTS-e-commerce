@@ -12,6 +12,6 @@ $tones = [
 ];
 @endphp
 
-<span {{ $attributes->class("inline-block w-28 truncate rounded-full px-2 py-1 text-center text-xs font-semibold {$tones[$tone]}") }}>
+<span {{ $attributes->class("admin-status rounded-full px-2 py-1 text-center text-xs font-semibold {$tones[$tone]}") }}>
     {{ $slot }}
 </span>

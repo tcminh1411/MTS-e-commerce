@@ -1,5 +1,6 @@
 // Thay thế thông báo gốc của trình duyệt (alert, confirm, "Please fill out this field") bằng thông báo của ứng dụng.
 import notify from './notify';
+import { submitInline } from './page-ajax';
 
 const confirmedForms = new WeakSet();
 const pendingUndos = new Map();
@@ -229,6 +230,8 @@ document.addEventListener('submit', (event) => {
             return;
         }
     }
+
+    if (submitInline(event)) return;
 
     if (form.dataset.undo && !pendingUndos.has(form)) {
         event.preventDefault();

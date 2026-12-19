@@ -25,7 +25,7 @@
                     <div
                         class="flex mb-3 flex-col-reverse gap-2 justify-between sm:flex-row sm:items-center sm:justify-between">
                         <h2 class="font-semibold">Đơn hàng yêu cầu</h2>
-                        <x-admin.badge class="{{ $st }} max-w-max">{{ $statuses[$return->status] ?? $return->status }}
+                        <x-admin.badge class="admin-status {{ $st }}">{{ $statuses[$return->status] ?? $return->status }}
                         </x-admin.badge>
                     </div>
 

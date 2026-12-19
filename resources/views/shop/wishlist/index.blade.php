@@ -14,10 +14,10 @@
     </x-shop.button>
 </x-shop.empty-state>
 @else
-<div class="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-4 lg:grid-cols-4">
+<div class="grid auto-rows-fr grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
     @foreach ($items as $item)
     @if ($item->product)
-    <div class="relative isolate">
+    <div class="relative grid min-w-0 isolate">
         <x-shop.product-card :product="$item->product" />
 
         <form method="POST" action="{{ route('wishlist.toggle', $item->product) }}" class="absolute top-2 right-2 z-10">

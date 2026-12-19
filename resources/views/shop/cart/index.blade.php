@@ -1,5 +1,5 @@
 {{-- Mẫu giao diện danh sách giỏ hàng phía cửa hàng. --}}
-@extends('layouts.storefront')
+@extends(($ajaxOnly ?? false) ? 'partials.ajax-content' : 'layouts.storefront')
 @section('title', 'Giỏ hàng')
 
 @section('content')
@@ -101,12 +101,12 @@
                             @csrf
                             @method('PATCH')
 
-                            <input type="number" name="quantity" value="{{ $item->quantity }}" min="0"
+                            <input type="number" name="quantity" data-cart-quantity inputmode="numeric" required value="{{ $item->quantity }}" min="0"
                                 max="{{ $item->variant ? min(99, $item->variant->stock) : 99 }}"
                                 aria-label="Số lượng sản phẩm"
-                                class="h-8 w-8 rounded-md border-0 border-transparent bg-transparent p-0 text-center text-sm shadow-none md:w-12 md:border md:border-gray-300 md:px-1 md:py-1 md:text-xs" />
+                                class="h-10 w-16 rounded-md border-gray-300 px-1 text-center text-base shadow-none md:text-sm" />
 
-                            <x-shop.button type="submit" variant="ghost" size="icon" aria-label="Cập nhật số lượng"
+                            <x-shop.button data-cart-save type="submit" variant="ghost" size="icon" aria-label="Cập nhật số lượng"
                                 title="Cập nhật số lượng" class="!h-8 !w-8 !min-h-0 !p-0 text-indigo-600">
 
                                 <x-icons.arrow direction="refresh" />
@@ -138,7 +138,7 @@
                     {{-- Xóa sản phẩm --}}
                     <td class="absolute right-2 top-2 md:static md:table-cell md:px-2 md:py-3">
                         <form method="POST" action="{{ route('cart.destroy', $item) }}" class="flex justify-end"
-                            data-undo="Đã xóa sản phẩm khỏi giỏ hàng.">
+                            data-undo="Đã xóa sản phẩm khỏi giỏ hàng." data-undo-duration="2000">
 
                             @csrf
                             @method('DELETE')

@@ -38,28 +38,7 @@
         </div>
 
         <div>
-            <x-admin.label for="role" class="mb-1 block font-medium text-gray-700 text-xs sm:text-sm">Vai trò</x-admin.label>
-            <x-admin.select id="role" name="role" required
-                class="w-full rounded-lg sm:rounded-xl border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm">
-                @foreach ($roles as $role)
-                <option value="{{ $role->name }}" @selected(old('role', 'staff' )===$role->name)>
-                    @if ($role->name === 'admin')
-                    admin - toàn quyền
-                    @elseif ($role->name === 'staff')
-                    staff - quyền nhân viên
-                    @elseif ($role->name === 'sales')
-                    sales - bán hàng / CSKH
-                    @elseif ($role->name === 'catalog')
-                    catalog - sản phẩm &amp; nội dung
-                    @else
-                    warehouse - quyền kho
-                    @endif
-                </option>
-                @endforeach
-            </x-admin.select>
-            @error ('role')
-            <x-admin.error class="mt-1 text-red-600 text-xs sm:text-sm">{{ $message }}</x-admin.error>
-            @enderror
+            <x-admin.role-select :roles="$roles" selected="staff" label="Vai trò" />
             @if ($roles->contains('name', 'admin'))
             <p class="mt-1 rounded-lg sm:rounded-xl bg-amber-50 px-3 py-2 text-amber-800 text-xs sm:text-sm">
                 Vai trò admin cấp toàn quyền trên hệ thống.

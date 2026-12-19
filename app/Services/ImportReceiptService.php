@@ -2,17 +2,13 @@
 
 namespace App\Services;
 
-use App\Mail\StockAvailableMail;
 use App\Models\ImportReceipt;
 use App\Models\ImportReceiptDetail;
 use App\Models\Inventory;
 use App\Models\ProductVariant;
-use App\Models\StockAlert;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class ImportReceiptService
@@ -96,7 +92,7 @@ class ImportReceiptService
 
     public function confirm(ImportReceipt $receipt, User $user): ImportReceipt
     {
-        $receipt = DB::transaction(function () use ($receipt, $user) {
+        return DB::transaction(function () use ($receipt, $user) {
             $receipt = ImportReceipt::query()->whereKey($receipt->id)->lockForUpdate()->firstOrFail();
 
             if (! $receipt->isDraft()) {
@@ -123,11 +119,6 @@ class ImportReceiptService
 
             return $receipt->fresh('details');
         });
-
-        // Sau commit mới gửi mail — tránh gửi khi transaction rollback
-        $this->notifyStockAvailable($receipt);
-
-        return $receipt;
     }
 
     // Hủy phiếu đã hoàn tất.
@@ -249,54 +240,6 @@ class ImportReceiptService
             'tax_amount' => $taxAmount,
             'total' => $total,
         ]);
-    }
-
-    private function notifyStockAvailable(ImportReceipt $receipt): void
-    {
-        $details = $receipt->details;
-
-        // 1) Alert gắn đúng variant
-        $variantIds = $details->pluck('product_variant_id')->unique()->all();
-        $variantAlerts = StockAlert::query()
-            ->whereIn('variant_id', $variantIds)
-            ->whereNull('notified_at')
-            ->with('variant.product')
-            ->get();
-
-        // 2) Alert cấp product (variant_id IS NULL) — gửi 1 lần / product
-        $productIds = $details->map(fn ($d) => $d->variant?->product_id)->filter()->unique()->all();
-        $productAlerts = StockAlert::query()
-            ->whereIn('product_id', $productIds)
-            ->whereNull('variant_id')
-            ->whereNull('notified_at')
-            ->get();
-
-        foreach ($variantAlerts as $alert) {
-            $this->dispatchAlert($alert, $alert->variant);
-        }
-
-        foreach ($productAlerts as $alert) {
-            // Chọn 1 variant bất kỳ vừa nhập của product này để đưa vào mail
-            $detail = $details->firstWhere(fn ($d) => $d->variant?->product_id === $alert->product_id);
-            $this->dispatchAlert($alert, $detail?->variant);
-        }
-    }
-
-    private function dispatchAlert(StockAlert $alert, ?ProductVariant $variant): void
-    {
-        if (! $variant) {
-            return;
-        }
-
-        try {
-            Mail::to($alert->email)->queue(new StockAvailableMail($variant));
-            $alert->update(['notified_at' => now()]);
-        } catch (\Throwable $e) {
-            Log::error('Stock alert send failed', [
-                'alert_id' => $alert->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
     }
 
     /**

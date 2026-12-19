@@ -356,6 +356,42 @@ class CartControllerTest extends TestCase
         $this->assertSame(2, $userCart->items()->sum('quantity'));
     }
 
+    public function test_guest_cart_json_keeps_totals_stock_checks_and_empty_state_in_sync(): void
+    {
+        $product = $this->makeProduct();
+        $product->update(['product_type' => 'variable']);
+        $variant = $this->makeVariant($product);
+        $this->postJson(route('cart.store'), [
+            'product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 1,
+        ])->assertOk()->assertJson(['ok' => true, 'count' => 1]);
+        $item = CartItem::where('variant_id', $variant->id)->firstOrFail();
+        $url = route('cart.update', $item);
+        $this->patchJson($url, ['quantity' => 11])->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->assertSame(1, $item->fresh()->quantity);
+        $response = $this->patchJson($url, ['quantity' => 3])
+            ->assertOk()->assertJson(['ok' => true, 'count' => 3, 'subtotal' => 300000]);
+        $this->assertStringContainsString('Tạm tính (3 SP)', $response->json('html'));
+        $this->assertStringNotContainsString('<html', $response->json('html'));
+        $deleted = $this->deleteJson(route('cart.destroy', $item))->assertOk()->assertJsonPath('count', 0);
+        $this->assertStringContainsString('Giỏ hàng trống', $deleted->json('html'));
+    }
+
+    public function test_cart_mutations_only_affect_the_current_cart(): void
+    {
+        $owner = User::factory()->create();
+        $item = CartItem::create([
+            'cart_id' => Cart::create(['user_id' => $owner->id, 'currency' => 'VND'])->id,
+            'product_id' => $this->makeProduct()->id, 'quantity' => 2, 'unit_price' => 100000,
+        ]);
+        $this->actingAs(User::factory()->create());
+        $this->patchJson(route('cart.update', $item), ['quantity' => 1])->assertNotFound();
+        $this->deleteJson(route('cart.destroy', $item))->assertNotFound();
+        $this->deleteJson(route('cart.clear'))->assertOk()->assertJsonPath('count', 0);
+        $this->assertSame(2, $item->fresh()->quantity);
+        $this->actingAs($owner)->deleteJson(route('cart.clear'))->assertOk()->assertJsonPath('count', 0);
+        $this->assertDatabaseMissing('cart_items', ['id' => $item->id]);
+    }
+
     private function makeProduct(string $name = 'Product'): Product
     {
         return Product::create([

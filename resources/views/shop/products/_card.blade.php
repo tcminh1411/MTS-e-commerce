@@ -25,107 +25,18 @@ $displayRating = round($ratingAverage * 2) / 2;
 $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
 ? 'buy-now-modal-'.(string) \Illuminate\Support\Str::uuid()
 : null;
+$cover = ($buyNowVariants->count() === 1 ? $buyNowVariants->first()['image'] : null)
+    ?: ($product->thumbnail ?? asset('images/product-placeholder.svg'));
+$srcset = \App\Support\CatalogImage::srcset($cover);
 @endphp
 
-<article x-data="{
+<article x-data="mtsCard({
         variants: @js($buyNowVariants),
         selectedVariantId: null,
-        cover: @js($product->thumbnail ?? asset('images/product-placeholder.svg')),
-        get previewImage() {
-            if (this.selectedVariant) return this.selectedVariant.image || this.cover;
-            if (this.variants.length === 1) return this.variants[0].image || this.cover;
-            const matching = this.variants.find(v => v.image && v.options.some(o =>
-                o.groupType === 'color' && this.chosen[o.groupId] === o.valueId
-            ) && this.matches(v, this.chosen));
-            return matching?.image || this.cover;
-        },
-        chosen: {},
-        purchaseIntent: 'buy-now',
+        cover: @js($cover),
         cartAction: @js(route('cart.store')),
         buyNowAction: @js(route('checkout.buy-now')),
-        groups: [],
-        useGroups: false,
-        init() {
-            const groups = new Map();
-
-            for (const variant of this.variants) {
-                for (const option of variant.options) {
-                    if (!groups.has(option.groupId)) {
-                        groups.set(option.groupId, {
-                            id: option.groupId,
-                            name: option.groupName,
-                            values: new Map(),
-                        });
-                    }
-
-                    groups.get(option.groupId).values.set(option.valueId, {
-                        id: option.valueId,
-                        label: option.label,
-                        swatch: option.swatch,
-                    });
-                }
-            }
-
-            this.groups = Array.from(groups.values(), group => ({
-                id: group.id,
-                name: group.name,
-                values: Array.from(group.values.values()),
-            }));
-
-            const combinations = this.variants.map(variant =>
-                variant.options
-                    .map(option => `${option.groupId}:${option.valueId}`)
-                    .sort()
-                    .join('|')
-            );
-
-            this.useGroups = this.groups.length > 0
-                && this.variants.every(variant =>
-                    variant.options.length === this.groups.length
-                    && new Set(variant.options.map(option => option.groupId)).size === this.groups.length
-                )
-                && new Set(combinations).size === this.variants.length;
-        },
-        variantStyle(variant) {
-            return variant.options.find(option => option.swatch)?.swatch || {};
-        },
-        get selectedVariant() {
-            return this.variants.find(variant => variant.id === this.selectedVariantId) ?? null;
-        },
-        matches(variant, choices) {
-            return Object.entries(choices).every(([groupId, valueId]) =>
-                variant.options.some(option =>
-                    option.groupId === Number(groupId) && option.valueId === valueId
-                )
-            );
-        },
-        canPick(groupId, valueId) {
-            const choices = { ...this.chosen, [groupId]: valueId };
-            return this.variants.some(variant => this.matches(variant, choices));
-        },
-        pick(groupId, valueId) {
-            const choices = { ...this.chosen };
-
-            if (choices[groupId] === valueId) {
-                delete choices[groupId];
-            } else {
-                if (!this.canPick(groupId, valueId)) return;
-                choices[groupId] = valueId;
-            }
-
-            this.chosen = choices;
-
-            const complete = Object.keys(choices).length === this.groups.length;
-            const variant = complete
-                ? this.variants.find(item => this.matches(item, choices))
-                : null;
-
-            this.selectVariant(variant?.id ?? null);
-        },
-        selectVariant(id) {
-            this.selectedVariantId = this.variants.find(variant => variant.id === id)?.id ?? null;
-        },
-    }"
+    })"
     class="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-300 bg-white p-1.5 shadow-sm transition hover:border-indigo-400 hover:shadow-md sm:p-2">
     <a href="{{ route('products.show', $product->slug) }}" class="flex min-w-0 flex-1 flex-col">
         <div
@@ -136,9 +47,13 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                 -{{ round((1 - $product->sale_price / $product->price) * 100) }}%
             </span>
             @endif
-            <img x-bind:src="previewImage" src="{{ $product->thumbnail ?? asset('images/product-placeholder.svg') }}"
-                onerror="this.onerror=null;this.src='{{ asset('images/product-placeholder.svg') }}';"
-                alt="{{ $product->name }}" loading="lazy" decoding="async"
+            <img src="{{ $cover }}" x-bind:src="previewImage"
+                @if ($srcset)
+                srcset="{{ $srcset }}" sizes="(min-width: 1280px) 252px, (min-width: 768px) 23vw, 46vw"
+                x-init="$el.dataset.coverSet = $el.srcset" x-effect="if (previewImage === cover) { $el.srcset = $el.dataset.coverSet } else { $el.removeAttribute('srcset') }"
+                @endif
+                onerror="this.onerror=null;this.removeAttribute('srcset');this.src='{{ asset('images/product-placeholder.svg') }}';"
+                alt="" loading="lazy" decoding="async"
                 class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" />
         </div>
         <div class="flex flex-1 flex-col p-2 sm:p-3">
@@ -174,7 +89,7 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                 <span class="hidden text-gray-500 sm:inline">({{ $ratingCount }})</span>
                 </span>
                 @else
-                <span class="hidden shrink-0 text-gray-400 sm:inline">Chưa có đánh giá</span>
+                <span class="hidden shrink-0 text-gray-600 sm:inline">Chưa có đánh giá</span>
                 @endif
             </div>
             @if ($product->is_on_sale)
@@ -204,7 +119,7 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
         @elseif ($buyNowVariants->count() > 1)
         <div class="flex items-stretch gap-1 sm:gap-2">
             <x-shop.button type="button" variant="secondary" size="icon"
-                x-on:click="purchaseIntent = 'cart'; selectedVariantId = null; chosen = {}; $dispatch('open-modal', '{{ $modalName }}')"
+                x-on:click="purchaseIntent = 'cart'; selectedVariantId = null; chosen = {}; prepareOptions(); $dispatch('open-modal', '{{ $modalName }}')"
                 aria-label="Thêm nhanh vào giỏ" title="Thêm nhanh vào giỏ"
                 class="!w-9 shrink-0 border-indigo-600 text-indigo-600 hover:bg-indigo-50 sm:w-10">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -213,7 +128,7 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                 </svg>
             </x-shop.button>
             <x-shop.button type="button"
-                x-on:click="purchaseIntent = 'buy-now'; selectedVariantId = null; chosen = {}; $dispatch('open-modal', '{{ $modalName }}')"
+                x-on:click="purchaseIntent = 'buy-now'; selectedVariantId = null; chosen = {}; prepareOptions(); $dispatch('open-modal', '{{ $modalName }}')"
                 size="sm" class="min-w-0 flex-1 !px-0.5 !text-[11px] sm:!text-sm">
                 Mua ngay
             </x-shop.button>
@@ -222,7 +137,7 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
         <x-modal name="{{ $modalName }}" maxWidth="lg" focusable>
             <div role="dialog" aria-modal="true" aria-labelledby="quick-view-title-{{ $modalName }}" class="p-3 sm:p-5">
                 <div class="mb-4 flex items-start justify-between gap-3">
-                    <img x-bind:src="previewImage" alt="" class="h-16 w-16 shrink-0 rounded-lg border object-contain" />
+                    <img x-bind:src="optionsReady ? previewImage : null" loading="lazy" alt="" class="h-16 w-16 shrink-0 rounded-lg border object-contain" />
                     <div>
                         <h2 id="quick-view-title-{{ $modalName }}" class="text-sm font-bold">
                             Chọn phân loại
@@ -243,33 +158,12 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                     <input type="hidden" name="quantity" value="1" />
                     <input type="hidden" name="variant_id" x-bind:value="selectedVariantId" />
 
-                    <template x-if="useGroups">
-                        <div class="space-y-4">
-                            <template x-for="group in groups" :key="group.id">
-                                <fieldset>
-                                    <legend class="mb-2 text-sm font-medium text-gray-800" x-text="group.name"></legend>
-                                    <div class="flex flex-wrap gap-2">
-                                        <template x-for="value in group.values" :key="value.id">
-                                            <x-shop.button type="button" variant="secondary" size="sm"
-                                                x-on:click="pick(group.id, value.id)"
-                                                x-bind:disabled="!canPick(group.id, value.id)"
-                                                x-bind:style="value.swatch || {}"
-                                                x-bind:aria-pressed="chosen[group.id] === value.id" x-bind:class="chosen[group.id] === value.id
-                                                ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                                                : 'border-gray-300 bg-white text-gray-700'"
-                                                class="min-w-0 aria-pressed:ring-2 aria-pressed:ring-indigo-600 aria-pressed:ring-offset-2 border enabled:hover:border-indigo-500 disabled:opacity-40"
-                                                x-text="value.label"></x-shop.button>
-                                        </template>
-                                    </div>
-                                </fieldset>
-                            </template>
-                        </div>
-                    </template>
+                    <x-shop.variant-groups />
 
-                    <template x-if="!useGroups">
-                        <fieldset>
+                    <template x-if="optionsReady && !useGroups">
+                        <fieldset class="min-w-0">
                             <legend class="mb-2 text-sm font-medium">Phân loại sản phẩm</legend>
-                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div class="grid auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2">
                                 <template x-for="variant in variants" :key="variant.id">
                                     <x-shop.button type="button" variant="secondary" size="sm"
                                         x-on:click="selectVariant(variant.id)"
@@ -277,8 +171,8 @@ $modalName = $buyNowVariants->count() > 1 && !$hasUnavailableVariants
                                         x-bind:aria-pressed="selectedVariantId === variant.id" x-bind:class="selectedVariantId === variant.id
                                         ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
                                         : 'border-gray-300 text-gray-700 hover:border-indigo-500'"
-                                        class="min-w-0 aria-pressed:ring-2 aria-pressed:ring-indigo-600 aria-pressed:ring-offset-2 flex items-start justify-between gap-3 border p-3 text-left">
-                                        <span>
+                                        class="h-full w-full min-w-0 aria-pressed:ring-2 aria-pressed:ring-indigo-600 aria-pressed:ring-offset-2 flex items-start justify-between gap-3 border p-3 text-left">
+                                        <span class="min-w-0 [overflow-wrap:anywhere]">
                                             <span class="block text-xs font-medium leading-tight sm:text-sm"
                                                 x-text="variant.name"></span>
                                             <span class="mt-1 block text-xs text-current"

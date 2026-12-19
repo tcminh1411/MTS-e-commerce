@@ -54,3 +54,4 @@ docker-compose.override.yml
 /tests.zip
 /mts-tests.patch
 /demo-user-proposal.patch
+/mts-dual.sh
