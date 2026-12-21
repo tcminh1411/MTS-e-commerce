@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminSort;
 use App\Models\Order;
@@ -190,11 +191,15 @@ class OrderController extends Controller
                 $orderService->snapshotCostAtShipping($order);
             }
 
-            $order->update(['status' => $data['to_status']]);
+            $actorId = Admin::record(Auth::id());
+            $order->update([
+                'status' => $data['to_status'],
+                'processed_by_admin_id' => $order->processed_by_admin_id ?? $actorId,
+            ]);
 
             // Nếu chuyển sang 'cancelled' → hoàn kho (idempotent)
             if ($data['to_status'] === 'cancelled') {
-                $inventoryService->restore($order);
+                $inventoryService->restore($order, byAdmin: true);
             }
 
             OrderStatusHistory::create([
@@ -202,7 +207,7 @@ class OrderController extends Controller
                 'from_status' => $from,
                 'to_status' => $data['to_status'],
                 'note' => $data['note'] ?? null,
-                'changed_by_user_id' => Auth::id(),
+                'changed_by_admin_id' => $actorId,
             ]);
 
             return true;
@@ -244,6 +249,7 @@ class OrderController extends Controller
         }
 
         DB::transaction(function () use ($order, $data) {
+            $actorId = Admin::record(Auth::id());
             $from = $order->payment_status;
             $order->update(['payment_status' => $data['payment_status']]);
 
@@ -257,7 +263,7 @@ class OrderController extends Controller
                 'from_status' => $order->status,
                 'to_status' => $order->status,
                 'note' => $note,
-                'changed_by_user_id' => Auth::id(),
+                'changed_by_admin_id' => $actorId,
             ]);
         });
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Admin;
 use App\Mail\StockAvailableMail;
 use App\Models\ImportReceipt;
 use App\Models\Inventory;
@@ -82,7 +83,7 @@ class InventoryService
             return;
         }
         if ($activeWarehouseIds->isNotEmpty()) {
-            $this->restore($order);
+            $this->restore($order, byAdmin: true);
         }
 
         $order->loadMissing('items.variant');
@@ -139,7 +140,7 @@ class InventoryService
                 'reference_type' => 'order',
                 'reference_id' => $order->id,
                 'note' => "Trừ kho khi chuyển đơn {$order->order_number} sang đang giao",
-                'created_by_user_id' => Auth::id(),
+                'created_by_admin_id' => Admin::record(Auth::id()),
             ]);
         }
     }
@@ -147,7 +148,7 @@ class InventoryService
     /**
      * Hoàn kho khi hủy đơn. Idempotent qua movement type='return'.
      */
-    public function restore(Order $order): void
+    public function restore(Order $order, bool $byAdmin = false): void
     {
         $movements = StockMovement::query()
             ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as quantity')
@@ -190,7 +191,8 @@ class InventoryService
                 'reference_type' => 'order',
                 'reference_id' => $order->id,
                 'note' => "Hoàn kho do hủy đơn {$order->order_number}",
-                'created_by_user_id' => Auth::id(),
+                'created_by_user_id' => $byAdmin ? null : Auth::id(),
+                'created_by_admin_id' => $byAdmin ? Admin::record(Auth::id()) : null,
             ]);
         }
     }
@@ -270,7 +272,7 @@ class InventoryService
                 'reference_type' => 'return',
                 'reference_id' => $returnRequest->id,
                 'note' => "Nhập lại kho do hoàn đơn {$order->order_number}",
-                'created_by_user_id' => Auth::id(),
+                'created_by_admin_id' => Admin::record(Auth::id()),
             ]);
         }
     }
@@ -364,7 +366,7 @@ class InventoryService
                 'reference_type' => 'manual',
                 'reference_id' => null,
                 'note' => $note,
-                'created_by_user_id' => Auth::id(),
+                'created_by_admin_id' => Admin::record(Auth::id()),
             ]);
         });
     }
@@ -541,7 +543,7 @@ class InventoryService
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
             'note' => $note . ' — ' . $quantity . ' × ' . number_format($unitCost, 0, ',', '.') . 'đ',
-            'created_by_user_id' => $userId,
+            'created_by_admin_id' => Admin::record($userId),
         ]);
 
         if ($oldStock === 0 && $totalStock > 0) {

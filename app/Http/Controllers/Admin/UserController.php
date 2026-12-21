@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminSort;
 use App\Models\User;
@@ -22,7 +23,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 class UserController extends Controller
 {
-    private const ADMIN_ACCOUNT_ROLES = ['admin', 'staff', 'warehouse', 'sales', 'catalog'];
+    private const ADMIN_ACCOUNT_ROLES = Admin::ROLES;
 
     public function index(Request $request): View
     {

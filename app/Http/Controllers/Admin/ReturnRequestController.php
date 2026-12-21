@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminSort;
 use App\Models\Order;
@@ -91,7 +92,7 @@ class ReturnRequestController extends Controller
                 'admin_note' => $data['admin_note'] ?? null,
                 'refund_amount' => $data['refund_amount'],
                 'refund_method' => $data['refund_method'],
-                'processed_by_user_id' => Auth::id(),
+                'processed_by_admin_id' => Admin::record(Auth::id()),
                 'processed_at' => now(),
             ]);
         });
@@ -115,7 +116,7 @@ class ReturnRequestController extends Controller
         $returnRequest->update([
             'status' => 'rejected',
             'admin_note' => $data['admin_note'],
-            'processed_by_user_id' => Auth::id(),
+            'processed_by_admin_id' => Admin::record(Auth::id()),
             'processed_at' => now(),
         ]);
 

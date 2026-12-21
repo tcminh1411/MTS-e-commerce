@@ -49,6 +49,11 @@ class Product extends Model
         'published_at' => 'datetime',
     ];
 
+    public function creatorProfile(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'created_by', 'user_id');
+    }
+
     public function category()
     {
         return $this->belongsTo(Category::class);

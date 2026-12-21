@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Admin;
 use App\Models\ImportReceipt;
 use App\Models\ImportReceiptDetail;
 use App\Models\Inventory;
@@ -31,7 +32,7 @@ class ImportReceiptService
                 'discount_amount' => (int) ($data['discount_amount'] ?? 0),
                 'shipping_fee' => (int) ($data['shipping_fee'] ?? 0),
                 'note' => $data['note'] ?? null,
-                'created_by' => $user->id,
+                'created_by' => Admin::record($user->id),
             ]);
 
             $this->syncDetails($receipt, $data['details'] ?? []);
@@ -113,7 +114,7 @@ class ImportReceiptService
 
             $receipt->update([
                 'status' => ImportReceipt::STATUS_COMPLETED,
-                'confirmed_by' => $user->id,
+                'confirmed_by' => Admin::record($user->id),
                 'confirmed_at' => now(),
             ]);
 
@@ -281,7 +282,7 @@ class ImportReceiptService
             'reference_type' => 'import_receipt',
             'reference_id' => $receipt->id,
             'note' => "Đảo kho do hủy phiếu {$receipt->code}",
-            'created_by_user_id' => $user->id,
+            'created_by_admin_id' => Admin::record($user->id),
         ]);
     }
 }

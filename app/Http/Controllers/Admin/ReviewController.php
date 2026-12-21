@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminSort;
 use App\Models\Review;
@@ -66,7 +67,7 @@ class ReviewController extends Controller
             return back()->with('info', 'Đánh giá này đã được ẩn.');
         }
 
-        $review->update(['is_visible' => false]);
+        $review->update(['moderated_by_admin_id' => Admin::record(auth()->id()), 'is_visible' => false]);
 
         $review->product?->recalculateRating();
 
@@ -79,7 +80,7 @@ class ReviewController extends Controller
             return back()->with('info', 'Đánh giá này đang hiển thị.');
         }
 
-        $review->update(['is_visible' => true]);
+        $review->update(['moderated_by_admin_id' => Admin::record(auth()->id()), 'is_visible' => true]);
 
         $review->product?->recalculateRating();
 

@@ -22,6 +22,7 @@ class StockMovement extends Model
     ];
 
     protected $fillable = [
+        'created_by_admin_id',
         'warehouse_id',
         'product_variant_id',
         'type',
@@ -40,6 +41,11 @@ class StockMovement extends Model
         'stock_after' => 'integer',
     ];
 
+    public function createdByAdmin(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'created_by_admin_id', 'user_id');
+    }
+
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class);
@@ -52,6 +58,21 @@ class StockMovement extends Model
 
     public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by_user_id');
+        return $this->belongsTo(User::class, 'actor_user_id');
+    }
+
+    // Giữ quan hệ hiển thị tên người thực hiện cho cả dữ liệu cũ và mới.
+    public function getActorUserIdAttribute(): ?int
+    {
+        return $this->created_by_admin_id ?? $this->created_by_user_id;
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $row): void {
+            if ($row->created_by_admin_id !== null && $row->created_by_user_id !== null) {
+                throw new \LogicException('Mỗi dòng chỉ có một người thực hiện.');
+            }
+        });
     }
 }

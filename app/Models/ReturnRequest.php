@@ -15,7 +15,7 @@ class ReturnRequest extends Model
         'admin_note',
         'refund_amount',
         'refund_method',
-        'processed_by_user_id',
+        'processed_by_admin_id',
         'requested_at',
         'processed_at',
         'refunded_at',
@@ -40,6 +40,11 @@ class ReturnRequest extends Model
         'vnpay' => 'VNPay',
     ];
 
+    public function processor(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'processed_by_admin_id', 'user_id');
+    }
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
@@ -52,6 +57,6 @@ class ReturnRequest extends Model
 
     public function processedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'processed_by_user_id');
+        return $this->belongsTo(User::class, 'processed_by_admin_id');
     }
 }

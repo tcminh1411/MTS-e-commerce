@@ -50,6 +50,16 @@ class ImportReceipt extends Model
         'total' => 'integer',
     ];
 
+    public function confirmerProfile(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'confirmed_by', 'user_id');
+    }
+
+    public function creatorProfile(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'created_by', 'user_id');
+    }
+
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);

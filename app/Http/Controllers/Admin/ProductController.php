@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminSort;
 use App\Http\Requests\Admin\ProductRequest;
@@ -295,7 +296,10 @@ class ProductController extends Controller
         }
 
         $data['is_featured'] = $request->boolean('is_featured');
-        $data['created_by'] = $data['created_by'] ?? $request->user()?->id;
+        unset($data['created_by']);
+        if ($product === null) {
+            $data['created_by'] = Admin::record($request->user()->id);
+        }
 
         if ($data['status'] === 'active' && empty($data['published_at'])) {
             $data['published_at'] = now();

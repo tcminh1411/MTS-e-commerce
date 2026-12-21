@@ -46,7 +46,7 @@ class DemoReturnRequestSeeder extends Seeder
                 $data['admin_note'] = $status === 'refunded'
                     ? 'Đã kiểm tra và hoàn tiền qua chuyển khoản.'
                     : 'Đã xác nhận đổi trả theo chính sách.';
-                $data['processed_by_user_id'] = $adminId;
+                $data['processed_by_admin_id'] = \App\Models\Admin::record($adminId);
                 $data['processed_at'] = $requestedAt->copy()->addDay();
             }
 

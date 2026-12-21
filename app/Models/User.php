@@ -15,6 +15,7 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable, SoftDeletes;
     use HasRoles {
+        assignRole as protected assignSpatieRole;
         getPermissionsViaRoles as protected getPermissionsViaRolesThroughRoles;
         hasPermissionTo as protected hasPermissionToThroughRoles;
     }
@@ -97,6 +98,22 @@ class User extends Authenticatable
     public function getRoleDefaultPermissions(): Collection
     {
         return $this->getPermissionsViaRolesThroughRoles();
+    }
+
+    public function adminProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Admin::class, 'user_id');
+    }
+
+    public function assignRole(...$roles): static
+    {
+        $this->assignSpatieRole(...$roles);
+        if ($this->exists && $this->roles()->whereIn('roles.name', Admin::ROLES)->where('roles.guard_name', 'web')->exists()) {
+            Admin::record($this->getKey());
+            $this->unsetRelation('adminProfile');
+        }
+
+        return $this;
     }
 
     public function wishlists(): HasMany

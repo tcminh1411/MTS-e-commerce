@@ -13,6 +13,7 @@ class Order extends Model
     use HasFactory;
 
     protected $fillable = [
+        'processed_by_admin_id',
         'order_number',
         'user_id',
         'guest_email',
@@ -42,6 +43,11 @@ class Order extends Model
         'shipping_fee' => 'integer',
         'total' => 'integer',
     ];
+
+    public function processor(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'processed_by_admin_id', 'user_id');
+    }
 
     public function user(): BelongsTo
     {

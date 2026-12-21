@@ -10,6 +10,7 @@ class Review extends Model
     use HasFactory;
 
     protected $fillable = [
+        'moderated_by_admin_id',
         'user_id',
         'product_id',
         'order_id',
@@ -22,6 +23,11 @@ class Review extends Model
         'rating' => 'integer',
         'is_visible' => 'boolean',
     ];
+
+    public function moderator(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'moderated_by_admin_id', 'user_id');
+    }
 
     public function user()
     {
