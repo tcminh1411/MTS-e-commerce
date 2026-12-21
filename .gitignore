@@ -1,18 +1,8 @@
-# Laravel default
+# Laravel
 *.log
-.DS_Store
 .env
-.env.backup
-.env.production
-.phpactor.json
-.phpunit.result.cache
-/.cursor/
-/.idea
-/.nova
-/.phpunit.cache
-/.vscode
-/.zed
-/auth.json
+.env.*
+!.env.example
 /node_modules
 /public/build
 /public/fonts-manifest.dev.json
@@ -20,38 +10,45 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/coverage/
 /vendor
+auth.json
 _ide_helper.php
 Homestead.json
 Homestead.yaml
+.phpactor.json
+.phpunit.result.cache
+.phpunit.cache
+.php-cs-fixer.cache
+.php-cs-fixer.php
+coverage/
+
+# IDE / OS
+.DS_Store
 Thumbs.db
+/.cursor/
+/.idea
+/.nova
+/.vscode
+/.zed
+*:Zone.Identifier
 
-# Env mọi môi trường (giữ lại .env.example)
-.env.*
-!.env.example
-
-# Backup và file tạm
+# File tạm / backup / patch / script chạy tay
 *.bak
 *.tmp
 *.swp
 *~
-
-# Công cụ AI cục bộ — mỗi máy khác nhau
-.ai/
-
-# Coverage / cache khác
-coverage/
-.php-cs-fixer.cache
-.php-cs-fixer.php
-
-# Sail / Docker override (nếu có)
-docker-compose.override.yml
-
-# Windows Zone.Identifier từ WSL
-*:Zone.Identifier
-*.Zone.Identifier
-
+*.patch
 /tests.zip
-/mts-tests.patch
-/demo-user-proposal.patch
-/mts-dual.sh
+/mts-*.sh
+
+# Docker override cá nhân
+docker-compose.override.yml
+compose.override.yaml
+
+# Python dùng tay, không thuộc project
+/*.py
+__pycache__/
+*.py[cod]
+.venv/
+venv/

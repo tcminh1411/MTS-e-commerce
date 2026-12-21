@@ -1,302 +1,138 @@
-# MTS - Cửa hàng công nghệ
+# Website thương mại điện tử B2C cho cửa hàng thiết bị điện tử
 
-MTS là ứng dụng thương mại điện tử B2C dành cho ngành hàng công nghệ, xây dựng bằng Laravel, Blade, Tailwind CSS, Alpine.js và Vite.
+Ứng dụng Laravel cho phép khách hàng chọn cấu hình sản phẩm, đặt hàng và theo dõi đơn. Nhân viên dùng trang quản trị để nhập hàng, kiểm tra tồn kho theo từng biến thể và chọn kho giao hàng.
 
-Ứng dụng bao gồm storefront cho khách hàng, khu vực quản trị, quản lý kho/đơn hàng, thanh toán VNPay và trợ lý tư vấn bằng Groq AI.
+Ví dụ, khách đặt hai chiếc điện thoại cùng màu và dung lượng. Nếu mỗi kho chỉ còn một chiếc, tổng tồn vẫn là hai nhưng chưa có kho nào đủ hàng để giao cả đơn. Khi nhân viên chuẩn bị giao hàng, hệ thống hiển thị các kho không đủ tồn ở trạng thái mờ và chỉ cho phép chọn kho đáp ứng toàn bộ đơn.
 
-## Tính năng chính
+## Chức năng
 
-### Cửa hàng
+| Phân hệ | Chức năng chính |
+|---|---|
+| Sản phẩm | Tìm theo tên, lọc theo danh mục, thương hiệu và giá. Chọn biến thể để xem ảnh, giá bán và số lượng còn hàng. |
+| Mua hàng | Mua ngay, cập nhật giỏ hàng bằng AJAX, áp dụng mã giảm giá, tính phí vận chuyển và thanh toán bằng COD hoặc VNPAY. |
+| Sau mua | Theo dõi trạng thái đơn, đánh giá sản phẩm và gửi yêu cầu trả hàng. Khách vãng lai có thể xem đơn đã đặt trong phiên hiện tại. |
+| Kho hàng | Quản lý nhà cung cấp, lập và duyệt phiếu nhập, theo dõi tồn kho của từng mã hàng tại từng kho. |
+| Quản trị | Xử lý đơn và yêu cầu trả hàng, kiểm duyệt đánh giá, phân quyền nhân viên và xem báo cáo doanh thu. |
 
-- Tìm kiếm, lọc, sắp xếp và xem chi tiết sản phẩm.
-- Sản phẩm có danh mục, thương hiệu, phân loại, tồn kho, khuyến mãi và đánh giá.
-- Giỏ hàng cho khách và tài khoản; gộp giỏ khách vào tài khoản khi đăng nhập.
-- Mua ngay hoặc mua qua giỏ hàng.
-- Chọn địa chỉ, khu vực và phương thức vận chuyển.
-- Kiểm tra mã giảm giá trước khi đặt hàng.
-- Thanh toán COD hoặc VNPay.
-- Theo dõi, hủy đơn, tải hóa đơn, đánh giá và yêu cầu trả hàng.
-- Danh sách yêu thích và thông báo khi sản phẩm hết hàng có hàng trở lại.
-- FAQ, blog, trang nội dung và chatbot tư vấn AI.
+## Xử lý đơn hàng và tồn kho
 
-### Quản trị
+Đơn hàng đi qua các trạng thái chờ xác nhận, đã xác nhận, đang giao và hoàn thành. Ba thời điểm sau quyết định số liệu tồn kho và số lượng đã bán.
 
-- Dashboard tổng quan đơn hàng, doanh thu, tồn kho và hoạt động kinh doanh.
-- Quản lý sản phẩm, phân loại, thuộc tính, hình ảnh, danh mục và thương hiệu.
-- Quản lý kho, phiếu nhập, điều chỉnh tồn và lịch sử xuất/nhập kho.
-- Quản lý đơn hàng, thanh toán, trạng thái giao hàng, hoàn hàng và yêu cầu trả hàng.
-- Quản lý mã giảm giá theo sản phẩm, danh mục hoặc thương hiệu.
-- Quản lý đánh giá, banner, FAQ, trang tĩnh, bài viết và danh mục bài viết.
-- Phân quyền bằng vai trò `admin`, `staff`, `warehouse` và `customer`.
+- Khi duyệt phiếu nhập, hệ thống cộng số lượng từng biến thể vào kho nhận hàng.
+- Khi nhân viên chuyển đơn sang đang giao, hệ thống kiểm tra và trừ tồn tại kho được chọn. Nếu hủy đơn đã xuất kho, hệ thống hoàn lại lượng hàng đã xuất.
+- Khi đơn hoàn thành, hệ thống cộng số lượng đã bán cho từng sản phẩm. Hủy đơn chưa từng hoàn thành không làm giảm số lượng này.
 
-### Tích hợp
+Bảng `users` lưu tài khoản đăng nhập. Nhân viên có thêm hồ sơ trong bảng `admins`, liên kết qua `admins.user_id`. Quyền thao tác được kiểm tra bằng Spatie Laravel Permission. Việc có hồ sơ nhân viên không tự cấp quyền quản trị.
 
-- VNPay Sandbox.
-- Groq API cho chatbot và tạo mô tả sản phẩm.
-- Google OAuth.
-- SMTP/Mailpit cho email.
-- MySQL, Redis, Meilisearch và Selenium trong môi trường Docker Sail.
+Trên mỗi đơn, `orders.user_id` xác định người mua và `orders.processed_by_admin_id` ghi nhận nhân viên đầu tiên xử lý trạng thái đơn. Bảng `order_status_history` lưu người thực hiện từng lần chuyển trạng thái.
 
 ## Công nghệ
 
-- PHP 8.3+
-- Laravel 13
-- MySQL 8.4
-- Blade
-- Tailwind CSS
-- Alpine.js
-- Vite
-- Spatie Laravel Permission
-- DOMPDF
-- PHPUnit 12
+| Thành phần | Công nghệ |
+|---|---|
+| Máy chủ | PHP, Laravel 13, Eloquent, Laravel Breeze, Spatie Laravel Permission |
+| Cơ sở dữ liệu | MySQL 8.4 |
+| Giao diện | Blade, Tailwind CSS, Alpine.js, JavaScript, Vite |
+| Dịch vụ tích hợp | Google OAuth qua Laravel Socialite, VNPAY Sandbox, Groq API cho trợ lý tư vấn |
+| Phát triển và kiểm thử | Docker, Laravel Sail, PHPUnit, Mockery, SQLite |
 
-## Yêu cầu
+## Cài đặt trên máy cá nhân
 
-### Chạy trực tiếp
+Các lệnh dưới đây dùng Bash trên Linux hoặc WSL 2. Cần có Git, Docker với Docker Compose, PHP 8.4 và Composer 2. Chạy các bước khởi tạo trên cơ sở dữ liệu mới dành riêng cho môi trường local.
 
-- PHP 8.3 trở lên
-- Composer 2
-- Node.js và npm
-- MySQL hoặc SQLite
-
-### Chạy bằng Docker
-
-- Docker Desktop hoặc Docker Engine
-- Docker Compose
-
-## Cài đặt nhanh
-
-### Laravel Sail
-
-Từ thư mục gốc dự án:
+### 1. Lấy mã nguồn
 
 ```bash
-composer install
+git clone https://github.com/tcminh1411/MTS-e-commerce.git
+cd MTS-e-commerce
 cp .env.example .env
+composer install
+```
 
+### 2. Cấu hình MySQL
+
+Cập nhật các biến sau trong `.env`. Thay giá trị mẫu của `DB_PASSWORD` bằng mật khẩu dành riêng cho máy cá nhân trước khi khởi động MySQL lần đầu.
+
+```dotenv
+APP_ENV=local
+APP_URL=http://localhost
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=mts_db
+DB_USERNAME=sail
+DB_PASSWORD=thay_bang_mat_khau_local
+FORWARD_DB_PORT=3307
+```
+
+Laravel kết nối đến `mysql:3306` trong mạng Docker. Nếu dùng DBeaver trên máy cá nhân, kết nối đến `127.0.0.1:3307`.
+
+### 3. Khởi động và tạo dữ liệu mẫu
+
+```bash
 ./vendor/bin/sail up -d
 ./vendor/bin/sail artisan key:generate
 ./vendor/bin/sail artisan migrate --seed
 ./vendor/bin/sail artisan storage:link
-
-./vendor/bin/sail npm install
-./vendor/bin/sail npm run dev
+./vendor/bin/sail npm ci
+./vendor/bin/sail npm run build
 ```
 
-Ứng dụng mặc định tại:
+Đợi MySQL sẵn sàng trước khi chạy migration. Trong môi trường `local`, [DatabaseSeeder](database/seeders/DatabaseSeeder.php) chạy thêm [DemoSeeder](database/seeders/DemoSeeder.php) để tạo sản phẩm, phiếu nhập, đơn hàng và đánh giá mẫu.
 
-- Storefront: `http://localhost`
-- Mailpit: `http://localhost:8025`
-- Meilisearch: `http://localhost:7700`
+Mở [cửa hàng](http://localhost) hoặc [trang quản trị](http://localhost/admin/dashboard). Thông tin đăng nhập quản trị dùng cho bản chạy thử nằm trong [UserSeeder](database/seeders/UserSeeder.php). Đổi mật khẩu mặc định trước khi cho phép truy cập từ bên ngoài.
 
-### Chạy PHP local
+Để xử lý các tác vụ trong hàng đợi, mở một terminal khác tại thư mục dự án và chạy lệnh sau.
 
 ```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-
-npm install
-npm run dev
-
-php artisan migrate --seed
-php artisan storage:link
-php artisan serve
+./vendor/bin/sail artisan queue:work
 ```
 
-Mở `http://127.0.0.1:8000`.
+### 4. Cấu hình dịch vụ tùy chọn
 
-Nếu không dùng Sail, `.env` phải trỏ đến MySQL hoặc Redis có sẵn trên máy. Ví dụ MySQL local:
+Có thể thử luồng đặt hàng bằng tài khoản nội bộ và thanh toán khi nhận hàng trước khi cấu hình các dịch vụ ngoài.
 
-```dotenv
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=tmdt_b2c
-DB_USERNAME=root
-DB_PASSWORD=
-```
+| Dịch vụ | Biến môi trường | Đường dẫn liên quan |
+|---|---|---|
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | `/api/auth/google/callback` |
+| VNPAY | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `VNPAY_RETURN_URL`, `VNPAY_IPN_URL` | `/vnpay/return`, `/vnpay/ipn` |
+| Groq | `GROQ_API_KEY`, `GROQ_API_MODEL` | `/chatbot` |
 
-Nếu muốn dùng SQLite:
+VNPAY cần truy cập được địa chỉ IPN từ bên ngoài để gửi kết quả thanh toán. Giữ khóa dịch vụ trong `.env` và không đưa tệp này lên Git.
 
-```bash
-touch database/database.sqlite
-```
+## Chạy thử một đơn hàng
 
-```dotenv
-DB_CONNECTION=sqlite
-DB_DATABASE=/đường/dẫn/tuyệt/đối/tới/dự-án/database/database.sqlite
-```
-
-## Cấu hình môi trường
-
-Các biến quan trọng trong `.env`:
-
-| Biến | Mô tả |
-| --- | --- |
-| `APP_NAME`, `APP_URL` | Tên và URL gốc của ứng dụng |
-| `TRUSTED_PROXIES` | IP hoặc danh sách proxy được tin cậy; để trống khi không chạy qua reverse proxy |
-| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Kết nối cơ sở dữ liệu |
-| `CACHE_STORE`, `QUEUE_CONNECTION`, `SESSION_DRIVER` | Driver cache, queue và session |
-| `GROQ_API_KEY`, `GROQ_API_ENDPOINT`, `GROQ_API_MODEL` | Cấu hình chatbot và tạo mô tả bằng AI |
-| `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_URL`, `VNPAY_RETURN_URL`, `VNPAY_IPN_URL` | Cấu hình thanh toán VNPay |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Đăng nhập Google |
-| `MAIL_*` | Cấu hình SMTP/Mailpit |
-| `FILESYSTEM_DISK` | Disk mặc định; ảnh công khai lưu trong disk `public` |
-
-Không commit `.env` hoặc khóa API thật.
-
-## Tài khoản demo
-
-Sau `migrate --seed` trong môi trường `local`, dữ liệu demo có thể bao gồm:
-
-| Tài khoản | Vai trò |
-| --- | --- |
-| `admin@gmail.com` | `admin` |
-| `staff@gmail.com` | `staff` |
-| `warehouse@gmail.com` | `warehouse` |
-| `customer1@gmail.com` đến `customer30@gmail.com` | `customer` |
-
-Mật khẩu mặc định của tài khoản demo là `password`.
-
-Chỉ dùng tài khoản demo trong môi trường development. Không sử dụng mật khẩu này trên production.
-
-## Dữ liệu và lệnh Artisan
-
-Nạp lại dữ liệu:
-
-```bash
-php artisan migrate --seed
-```
-
-Hoặc bằng Sail:
-
-```bash
-./vendor/bin/sail artisan migrate --seed
-```
-
-Dọn dữ liệu demo:
-
-```bash
-php artisan demo:clean
-```
-
-Lệnh `demo:clean` xóa catalog, đơn hàng, tồn kho, giỏ hàng, wishlist và dữ liệu liên quan. Lệnh giữ lại users, mã giảm giá và cấu hình vận chuyển.
-
-Chỉ chạy trong development:
-
-```bash
-php artisan demo:clean --force
-php artisan db:seed
-```
-
-Tạo biến thể mặc định cho sản phẩm đơn giản nếu dữ liệu cũ chưa có:
-
-```bash
-php artisan products:ensure-simple-variants
-```
-
-## Quy trình tồn kho và đơn hàng
-
-- Hệ thống không trừ tồn khi đơn hàng vừa được tạo.
-- Tồn kho được trừ khi admin chuyển đơn sang trạng thái `shipping`.
-- Chuyển sang `shipping` yêu cầu kho đủ tồn và được ghi vào `stock_movements`.
-- Hủy đơn hoặc hoàn trả thực hiện hoàn tồn theo giao dịch kho.
-- `product_variants.stock` là tổng tồn của kho, đồng bộ từ `inventories.quantity`.
-- Thông tin sản phẩm trong đơn hàng được lưu snapshot để giữ lịch sử.
-
-Trạng thái đơn:
-
-- `pending`
-- `confirmed`
-- `shipping`
-- `completed`
-- `cancelled`
-
-Trạng thái thanh toán:
-
-- `unpaid`
-- `paid`
-- `refunded`
+1. Mở hai phiên trình duyệt riêng cho khách hàng và nhân viên.
+2. Ở cửa hàng, chọn một biến thể còn hàng, thêm vào giỏ và đặt hàng bằng COD. Ghi lại mã đơn.
+3. Ở trang quản trị, tìm đơn theo mã, xác nhận đơn và kiểm tra số lượng của biến thể tại kho dự kiến giao.
+4. Chọn kho đủ hàng, chuyển đơn sang đang giao rồi đối chiếu lượng tồn đã giảm với số lượng khách đặt.
+5. Chuyển đơn sang hoàn thành. Quay lại tài khoản khách hàng để xem lịch sử đơn và đánh giá sản phẩm.
 
 ## Kiểm thử
 
-Cấu hình PHPUnit dùng SQLite in-memory.
-
-Chạy toàn bộ test:
+Chạy tất cả kiểm thử trên máy cá nhân bằng lệnh sau.
 
 ```bash
-php artisan test
+./vendor/bin/sail artisan test
 ```
 
-Hoặc:
+Có thể chạy riêng từng nhóm để kiểm tra thay đổi trong quá trình phát triển.
 
 ```bash
-./vendor/bin/sail test
+./vendor/bin/sail artisan test tests/Feature/Shop
+./vendor/bin/sail artisan test tests/Feature/Admin
+./vendor/bin/sail artisan test tests/Feature/BusinessFlows
+./vendor/bin/sail artisan test tests/Feature/Content
+./vendor/bin/sail artisan test --filter=AdminRelationsTest
 ```
 
-Chạy một file test:
+Ngày 21/12/2026, cả **533 trường hợp kiểm thử** đều đạt với 19.064 phép kiểm tra (assertions). Độ phủ dòng lệnh trong thư mục `app` đạt **90,5%**. Bộ kiểm thử dùng SQLite trong bộ nhớ. Các truy vấn thống kê phụ thuộc vào MySQL cần được kiểm tra thêm trên MySQL.
 
-```bash
-php artisan test tests/Feature/Shop/CheckoutControllerTest.php
-```
+Để đo độ phủ khi môi trường đã bật Xdebug hoặc PCOV, chạy `./vendor/bin/sail artisan test --coverage`.
 
-Định dạng PHP:
+## Mã nguồn chính
 
-```bash
-vendor/bin/pint --dirty --format agent
-```
-
-Build tài nguyên frontend:
-
-```bash
-npm run build
-```
-
-Chạy Vite dev server:
-
-```bash
-npm run dev
-```
-
-## Cấu trúc thư mục
-
-```text
-app/
-├── Console/Commands/     Lệnh Artisan
-├── Http/Controllers/     Controller cửa hàng và quản trị
-├── Http/Middleware/      Middleware bảo mật và tài khoản
-├── Http/Requests/        Form Request validation
-├── Models/               Eloquent models
-└── Services/             Nghiệp vụ giỏ hàng, đơn hàng, kho, coupon và AI
-
-database/
-├── factories/
-├── migrations/
-└── seeders/
-
-resources/
-├── css/
-├── js/
-└── views/
-    ├── admin/
-    ├── shop/
-    ├── components/
-    └── layouts/
-
-routes/
-├── web.php
-└── auth.php
-
-tests/
-└── Feature/
-```
-
-## Ghi chú triển khai
-
-- Chạy migration và seed trước khi sử dụng dữ liệu production/demo.
-- Chạy `npm run build` nếu Vite chưa có manifest hoặc frontend không cập nhật.
-- Chạy `php artisan storage:link` để truy cập ảnh public.
-- Cấu hình `APP_URL`, URL VNPay và proxy thật trước khi triển khai.
-- Không để `APP_DEBUG=true` trên production.
-- Trước production, kiểm tra lại khóa bí mật, tài khoản demo, mail, cache/session và quyền thư mục `storage`/`bootstrap/cache`.
+- [OrderController](app/Http/Controllers/Admin/OrderController.php) xử lý chuyển trạng thái đơn và ghi nhận nhân viên thực hiện.
+- [InventoryService](app/Services/InventoryService.php) kiểm tra tồn, xuất hàng và hoàn kho.
+- [ImportReceiptService](app/Services/ImportReceiptService.php) xử lý phiếu nhập và cập nhật giá vốn.
+- [AdminRelationsTest](tests/Feature/Admin/AdminRelationsTest.php) kiểm tra khóa ngoại, quyền của tài khoản và lịch sử xử lý đơn.
