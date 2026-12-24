@@ -3,6 +3,18 @@
 @section ('title', 'Chi tiết đơn hàng')
 
 @section ('content')
+@if ($order->payment_method === 'vnpay')
+    @foreach ($order->payments()->latest('id')->get() as $transaction)
+        <div class="mb-2 break-words rounded-lg bg-white p-3 text-sm">
+            @if ($transaction->status === 'review')
+                <strong class="text-red-700">Đã thu tiền, cần đối soát</strong>
+            @endif
+            VNPay • {{ $transaction->reference }} • {{ number_format($transaction->amount, 0, ',', '.') }} đ
+            • {{ $transaction->status }} • Mã VNPay {{ $transaction->gateway_number ?? '—' }}
+            • {{ $transaction->received_at ?? $transaction->created_at }}
+        </div>
+    @endforeach
+@endif
 {{-- ==================== HEADER ==================== --}}
 <div class="mb-3 rounded-lg bg-white p-3 shadow-sm sm:mb-4 sm:rounded-xl sm:p-4">
 
@@ -356,7 +368,7 @@
                 <x-admin.select name="payment_status"
                     class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm">
                     @foreach ($paymentStatuses as $key => $label)
-                    <option value="{{ $key }}" @disabled ($key==='refunded' && $order->payment_status === 'unpaid')
+                    <option value="{{ $key }}" @disabled (($key === 'refunded' && $order->payment_status === 'unpaid') || ($order->payment_method === 'vnpay' && $key !== 'refunded' && $key !== $order->payment_status))
                         @selected ($order->payment_status === $key)
                         >
                         {{ $label }}

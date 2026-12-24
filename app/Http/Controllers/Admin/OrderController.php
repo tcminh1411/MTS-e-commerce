@@ -168,6 +168,11 @@ class OrderController extends Controller
                 ->firstOrFail();
             $from = $order->status;
 
+            if ($order->payment_method === 'vnpay' && $order->payment_status === 'unpaid'
+                && $data['to_status'] !== 'cancelled') {
+                throw ValidationException::withMessages(['to_status' => 'Chưa nhận được xác nhận thanh toán VNPay.']);
+            }
+
             if ($data['to_status'] === $from) {
                 return false;
             }
@@ -239,6 +244,10 @@ class OrderController extends Controller
             'payment_status.in' => 'Trạng thái thanh toán không hợp lệ.',
             'note.max' => 'Ghi chú tối đa 500 ký tự.',
         ]);
+
+        if ($order->payment_method === 'vnpay' && $data['payment_status'] !== 'refunded') {
+            return back()->with('error', 'Trạng thái thu tiền VNPay do hệ thống cập nhật qua IPN.');
+        }
 
         if ($data['payment_status'] === $order->payment_status) {
             return back()->with('error', 'Trạng thái thanh toán mới trùng với trạng thái hiện tại.');

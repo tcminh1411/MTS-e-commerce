@@ -135,6 +135,7 @@ class CheckoutSessionTest extends TestCase
             ->assertSessionHasNoErrors()->assertRedirect($url)->assertSessionMissing('checkout.buy_now');
 
         $order = Order::sole();
+        $this->assertNull($order->payments()->sole()->cart_snapshot);
         $this->assertSame('pending', $order->status);
         $this->assertSame('vnpay', $order->payment_method);
         $this->assertSame('unpaid', $order->payment_status);
