@@ -34,12 +34,16 @@ class VNPayServiceTest extends TestCase
     {
         $order = $this->makeOrder(total: 100000);
 
+        $attempt = $order->payments()->create([
+            'reference' => (string) Str::ulid(), 'amount' => $order->total,
+            'expires_at' => now()->addMinutes(15),
+        ]);
         $url = app(VNPayService::class)->buildPaymentUrl($order, '127.0.0.1');
         parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
 
         $this->assertStringStartsWith('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?', $url);
         $this->assertStringContainsString('vnp_TmnCode=TESTTMN', $url);
-        $this->assertSame((string) $order->getKey(), $params['vnp_TxnRef']);
+        $this->assertSame($attempt->reference, $params['vnp_TxnRef']);
         $this->assertStringContainsString('vnp_Amount=10000000', $url);
         $this->assertStringContainsString('vnp_SecureHash=', $url);
         $this->assertMatchesRegularExpression('/^\d{14}$/', $params['vnp_CreateDate']);

@@ -3,6 +3,17 @@
 @section ('title', 'Đơn hàng ' . $order->order_number)
 
 @section ('content')
+    @if ($order->payment_method === 'vnpay')
+        @php $attempt = $order->payments()->latest('id')->first(); @endphp
+        @if ($order->payments()->where('status', 'review')->exists())
+            <p class="my-3 rounded-lg bg-amber-50 p-3">Cửa hàng đang đối soát giao dịch VNPay. Vui lòng không thanh toán lại.</p>
+        @elseif ($attempt?->retryable($order))
+            <form method="POST" action="{{ route('vnpay.retry', $order) }}" class="my-3">
+                @csrf
+                <button class="rounded-lg bg-indigo-700 px-4 py-2 text-white">Thanh toán lại trước {{ $attempt->expires_at->format('H:i:s') }}</button>
+            </form>
+        @endif
+    @endif
     <div class="max-w-4xl mx-auto">
         <div class="mb-4">
             <a

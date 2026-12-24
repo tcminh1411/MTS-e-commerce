@@ -132,7 +132,8 @@ class CustomerOrderFlowTest extends TestCase
 
     private function signed(array $params): array
     {
-        config(['vnpay.hash_secret' => 'local-test-only']);
+        config(['vnpay.tmn_code' => 'TESTTMN', 'vnpay.hash_secret' => 'local-test-only']);
+        $params['vnp_TmnCode'] = 'TESTTMN';
         ksort($params);
         $params['vnp_SecureHash'] = hash_hmac('sha512', http_build_query($params, '', '&'), config('vnpay.hash_secret'));
 
@@ -143,14 +144,14 @@ class CustomerOrderFlowTest extends TestCase
     {
         $order = $this->order(null, 'pending', 'vnpay');
         $url = route('vnpay.ipn', $this->signed([
-            'vnp_TxnRef' => $order->order_number, 'vnp_Amount' => 10000000,
+            'vnp_TxnRef' => (string) $order->id, 'vnp_Amount' => 10000000,
             'vnp_ResponseCode' => '24', 'vnp_TransactionStatus' => '02',
         ]));
         $this->getJson($url)->assertOk()->assertJsonPath('RspCode', '00');
-        $this->assertSame('cancelled', $order->fresh()->status);
-        $this->getJson($url)->assertOk()->assertJsonPath('RspCode', '00');
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->getJson($url)->assertOk()->assertJsonPath('RspCode', '02');
         $this->assertSame('unpaid', $order->refresh()->payment_status);
-        $this->assertSame('cancelled', $order->status);
+        $this->assertSame('pending', $order->status);
         $this->assertDatabaseCount('stock_movements', 0);
     }
 

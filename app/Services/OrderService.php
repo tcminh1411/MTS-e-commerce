@@ -198,6 +198,17 @@ class OrderService
                 $this->couponService->recordUsage($couponModel, $order, Auth::user());
             }
 
+            if ($order->payment_method === 'vnpay') {
+                $order->payments()->create([
+                    'reference' => (string) \Illuminate\Support\Str::ulid(),
+                    'amount' => $order->total,
+                    'expires_at' => $order->placed_at->copy()->addMinutes(15),
+                    'cart_snapshot' => $buyNowItem === null
+                        ? $items->map(fn ($item) => $item->only(['id', 'cart_id', 'variant_id', 'quantity']))->values()->all()
+                        : null,
+                ]);
+            }
+
             return $order;
         });
     }

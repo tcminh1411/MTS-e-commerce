@@ -15,6 +15,11 @@ class VNPayService
     {
         $cfg = config('vnpay');
 
+        $attempt = $order->payments()->latest('id')->firstOrFail();
+        abort_unless($attempt->status === 'pending' && $attempt->expires_at->isFuture()
+            && $order->payment_method === 'vnpay' && $order->payment_status === 'unpaid'
+            && $order->status === 'pending' && $attempt->amount === $order->total, 409);
+
         // VNPay dùng timezone GMT+7 (giờ VN), không dùng UTC
         $now = Carbon::now('Asia/Ho_Chi_Minh');
 
@@ -30,14 +35,14 @@ class VNPayService
             'vnp_TmnCode' => $cfg['tmn_code'],
             'vnp_Locale' => $cfg['locale'],
             'vnp_CurrCode' => $cfg['curr_code'],
-            'vnp_TxnRef' => (string) $order->getKey(),
+            'vnp_TxnRef' => $attempt->reference,
             'vnp_OrderInfo' => $orderInfo,
             'vnp_OrderType' => $cfg['order_type'],
             'vnp_Amount' => $amount,
             'vnp_ReturnUrl' => $cfg['return_url'],
             'vnp_IpAddr' => $ipAddr,
             'vnp_CreateDate' => $now->format('YmdHis'),
-            'vnp_ExpireDate' => $now->copy()->addMinutes(15)->format('YmdHis'),
+            'vnp_ExpireDate' => $attempt->expires_at->copy()->timezone('Asia/Ho_Chi_Minh')->format('YmdHis'),
         ];
 
         // Sắp xếp key theo alphabet — VNPay bắt buộc
@@ -72,7 +77,8 @@ class VNPayService
     {
         $cfg = config('vnpay');
 
-        if (empty($params['vnp_SecureHash'])) {
+        if (empty($cfg['hash_secret']) || empty($params['vnp_SecureHash'])
+            || array_filter($params, fn ($value) => ! is_scalar($value))) {
             return false;
         }
 

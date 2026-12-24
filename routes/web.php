@@ -189,6 +189,8 @@ ipn: VNPay gọi server-to-server để xác nhận giao dịch.
 */
 
 Route::middleware('throttle:30,1')->group(function () {
+    Route::post('/vnpay/{order}/retry', [VNPayController::class, 'retry'])->name('vnpay.retry');
+    Route::get('/vnpay/{order}/status', [VNPayController::class, 'status'])->name('vnpay.status');
     Route::get('/vnpay/return', [VNPayController::class, 'return'])->name('vnpay.return');
     Route::get('/vnpay/ipn', [VNPayController::class, 'ipn'])->name('vnpay.ipn');
 });
