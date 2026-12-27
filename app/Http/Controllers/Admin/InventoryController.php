@@ -97,7 +97,7 @@ class InventoryController extends Controller
     public function store(Request $request, InventoryService $inventoryService)
     {
         $data = $request->validate([
-            'warehouse_id' => ['required', 'exists:warehouses,id'],
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'type' => ['required', 'in:in,out,adjust'],
             'request_id' => ['required', 'uuid'],
             'note' => ['required', 'string', 'max:500'],
@@ -111,6 +111,13 @@ class InventoryController extends Controller
             'variants.*.id.distinct' => 'Không được chọn trùng biến thể.',
             'variants.*.quantity.min' => 'Số lượng không hợp lệ. Chỉ kiểm kê mới được đặt tồn bằng 0.',
             'variants.*.quantity.integer' => 'Số lượng phải là số nguyên.',
+            'warehouse_id.integer' => 'Mã kho không hợp lệ.',
+            'warehouse_id.exists' => 'Không tìm thấy kho.',
+            'type.in' => 'Loại thao tác không hợp lệ.',
+            'type.required' => 'Vui lòng chọn loại thao tác.',
+            'note.max' => 'Lý do không quá 500 ký tự.',
+            'variants.*.id.exists' => 'Biến thể không tồn tại.',
+            'variants.*.quantity.max' => 'Số lượng vượt giới hạn tồn kho.',
             'warehouse_id.required' => 'Vui lòng chọn kho.',
             'variants.required' => 'Vui lòng chọn ít nhất một biến thể.',
             'variants.*.quantity.required' => 'Vui lòng nhập số lượng cho biến thể đã chọn.',

@@ -4,9 +4,9 @@
 
 @section ('content')
 <x-admin.form-page title="Thêm nhập / xuất kho hàng loạt"
-    :back-url="route('admin.import_receipts.index')" wide>
+    :back-url="route('admin.inventories.index')" wide>
 <div class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 max-w-6xl" id="bulkWrap" data-products='@json($products)'
-    data-type='@json(old(' type', 'in' ))' data-warehouse='@json(old(' warehouse_id', $selectedWarehouseId ?? '' ))'
+    data-type='@json(old('type', 'in' ))' data-warehouse='@json(old('warehouse_id', $selectedWarehouseId ?? '' ))'
     x-data="inventoryBulkForm">
     <form id="bulkForm" method="POST" action="{{ route('admin.inventories.store') }}" @submit.prevent="openConfirm()">
         @csrf
@@ -216,13 +216,27 @@
                         'adjust' ? 'Bạn sắp điều chỉnh tồn kho hàng loạt.' :
                         'Bạn sắp nhập kho hàng loạt, không qua phiếu nhập.';
                 },
+                validQuantity(value) {
+                    const qty = Number(value);
+                    return value !== '' && value != null && Number.isInteger(qty)
+                        && qty >= (this.actionType === 'adjust' ? 0 : 1) && qty <= 2147483647;
+                },
                 openConfirm() {
                     if (this.cart.length === 0) return;
+                    if (this.cart.some(item => !this.validQuantity(item.quantity))) {
+                        window.notify.warning('Vui lòng kiểm tra lại số lượng cho loại thao tác đã chọn.');
+                        return;
+                    }
+                    if (this.actionType === 'out' && this.cart.some(item => item.quantity > this.stockOf(item.id))) {
+                        window.notify.warning('Số lượng xuất vượt tồn tại kho đã chọn. Vui lòng kiểm tra lại.');
+                        return;
+                    }
                     this.showConfirm = true;
                 },
                 confirmSubmit() {
                     this.showConfirm = false;
-                    document.getElementById('bulkForm').submit();
+                    const form = document.getElementById('bulkForm');
+                    if (form.reportValidity()) form.submit();
                 },
                 get availableVariants() {
                     if (!this.selectedProductId) return [];
@@ -267,11 +281,16 @@
                     let product = this.productsData.find(p => String(p.id) === String(this
                         .selectedProductId));
                     if (!product) return;
+                    if (this.selectedVariantIds.some(id => !this.validQuantity(this.quantities[id]))) {
+                        window.notify.warning(this.actionType === 'adjust'
+                            ? 'Số lượng kiểm kê phải là số nguyên từ 0 trở lên.'
+                            : 'Số lượng nhập, xuất phải là số nguyên dương.');
+                        return;
+                    }
                     let addedCount = 0;
                     this.selectedVariantIds.forEach(vId => {
                         vId = String(vId);
                         const qty = Number(this.quantities[vId]);
-                        if (this.quantities[vId] === '' || !Number.isInteger(qty) || qty < (this.actionType === 'adjust' ? 0 : 1)) return;
                         let variant = product.variants.find(v => String(v.id) === vId);
                         if (!variant) return;
                         let existing = this.cart.find(c => String(c.id) === vId);

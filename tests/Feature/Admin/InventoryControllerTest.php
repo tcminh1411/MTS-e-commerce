@@ -362,6 +362,23 @@ class InventoryControllerTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 1);
     }
 
+    public function test_batch_rejects_duplicate_lines_zero_exports_and_missing_request_ids(): void
+    {
+        [$warehouse,$variant] = $this->setupInventory(5);
+        $this->actingAs($this->admin());
+        $url = route('admin.inventories.store');
+        $line = ['id' => $variant->id, 'quantity' => 1];
+        $data = ['type' => 'out', 'warehouse_id' => $warehouse->id, 'note' => 'Kiểm kê', 'variants' => [$line]];
+        $this->post($url, $data)->assertSessionHasErrors('request_id');
+        $data['request_id'] = (string) Str::uuid();
+        $this->post($url, ['variants' => [$line, $line]] + $data)->assertSessionHasErrors('variants.0.id');
+        $this->post($url, ['variants' => [['quantity' => 0] + $line]] + $data)->assertSessionHasErrors('variants.0.quantity');
+        $this->post($url, ['warehouse_id' => [$warehouse->id]] + $data)->assertSessionHasErrors('warehouse_id');
+        $this->assertSame(5, $variant->fresh()->stock);
+        $this->assertSame(5, Inventory::sole()->quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
     private function admin(): User
     {
         $u = User::factory()->create();
