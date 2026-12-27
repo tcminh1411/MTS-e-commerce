@@ -148,9 +148,10 @@ class ReturnRequestControllerTest extends TestCase
     {
         $admin = $this->admin();
         $return = $this->makeReturnRequest('approved', orderTotal: 100000);
+        $return->update(['refund_amount' => 100000]);
 
         $this->actingAs($admin)
-            ->patch(route('admin.orders.returns.markRefunded', $return))
+            ->patch(route('admin.orders.returns.markRefunded', $return), ['returned_to_stock' => 1])
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -162,6 +163,7 @@ class ReturnRequestControllerTest extends TestCase
     {
         $admin = $this->admin();
         $return = $this->makeReturnRequest('approved', orderTotal: 100000);
+        $return->update(['refund_amount' => 100000]);
         $product = Product::create([
             'name' => 'Returned product',
             'slug' => 'returned-product',
@@ -206,7 +208,7 @@ class ReturnRequestControllerTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->patch(route('admin.orders.returns.markRefunded', $return))
+            ->patch(route('admin.orders.returns.markRefunded', $return), ['returned_to_stock' => 1])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
@@ -224,7 +226,7 @@ class ReturnRequestControllerTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->patch(route('admin.orders.returns.markRefunded', $return))
+            ->patch(route('admin.orders.returns.markRefunded', $return), ['returned_to_stock' => 1])
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -241,7 +243,7 @@ class ReturnRequestControllerTest extends TestCase
         $return = $this->makeReturnRequest('pending');
 
         $this->actingAs($admin)
-            ->patch(route('admin.orders.returns.markRefunded', $return))
+            ->patch(route('admin.orders.returns.markRefunded', $return), ['returned_to_stock' => 1])
             ->assertRedirect()
             ->assertSessionHas('error');
     }
@@ -253,12 +255,30 @@ class ReturnRequestControllerTest extends TestCase
         $return->order->update(['payment_status' => 'unpaid']);
 
         $this->actingAs($admin)
-            ->patch(route('admin.orders.returns.markRefunded', $return))
+            ->patch(route('admin.orders.returns.markRefunded', $return), ['returned_to_stock' => 1])
             ->assertRedirect()
             ->assertSessionHas('error', 'Không thể hoàn tiền cho đơn chưa thanh toán.');
 
         $this->assertSame('approved', $return->fresh()->status);
         $this->assertSame('unpaid', $return->order->fresh()->payment_status);
+    }
+
+    public function test_partial_return_without_restock_and_follow_up_refund_share_one_limit(): void
+    {
+        $return = $this->makeReturnRequest('approved', orderTotal: 100000);
+        $return->update(['refund_amount' => 40000]);
+        $url = route('admin.orders.returns.markRefunded', $return);
+        $this->actingAs($this->admin())->patch($url)->assertSessionHas('success');
+        $this->assertSame('partially_refunded', $return->order->payment_status);
+        $this->assertNotNull($return->fresh()->refunded_at);
+        $this->patch($url, ['returned_to_stock' => 1])->assertSessionHas('error');
+        $refund = route('admin.orders.refund', $return->order);
+        $data = ['reason' => 'Bổ sung', 'reference' => 'PT2', 'confirmed' => 1];
+        $this->post($refund, ['amount' => 60001] + $data)->assertSessionHas('error');
+        $this->post($refund, ['amount' => 60000] + $data)->assertSessionHas('success');
+        $this->assertSame('refunded', $return->order->fresh()->payment_status);
+        $this->assertDatabaseCount('order_refunds', 2);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     private function admin(): User

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Shop;
 
+use App\Models\Cart;
 use App\Models\Inventory;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -206,7 +207,7 @@ class VNPayControllerTest extends TestCase
 
     public function test_late_payment_is_recorded_once_for_cancelled_and_refunded_orders(): void
     {
-        foreach (['cancelled' => 'unpaid', 'completed' => 'refunded'] as $status => $payment) {
+        foreach ([['cancelled', 'unpaid'], ['completed', 'refunded'], ['completed', 'partially_refunded']] as [$status, $payment]) {
             $order = $this->makeOrder();
             $order->update(['status' => $status, 'payment_status' => $payment]);
             $tx = $this->attempt($order);
@@ -290,7 +291,7 @@ class VNPayControllerTest extends TestCase
     public function test_buy_now_preserves_cart_and_cart_payment_only_removes_purchased_units(): void
     {
         [$order, $variant] = $this->makeOrderWithStockDeducted(2);
-        $cart = \App\Models\Cart::create(['session_token' => (string) Str::uuid(), 'currency' => 'VND']);
+        $cart = Cart::create(['session_token' => (string) Str::uuid(), 'currency' => 'VND']);
         $row = $cart->items()->create([
             'product_id' => $variant->product_id, 'variant_id' => $variant->id,
             'quantity' => 2, 'unit_price' => 50000,

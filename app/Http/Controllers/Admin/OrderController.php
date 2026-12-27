@@ -35,11 +35,7 @@ class OrderController extends Controller
     ];
 
     /** Các trạng thái thanh toán hợp lệ */
-    public const PAYMENT_STATUSES = [
-        'unpaid' => 'Chưa thanh toán',
-        'paid' => 'Đã thanh toán',
-        'refunded' => 'Đã hoàn tiền',
-    ];
+    public const PAYMENT_STATUSES = Order::PAYMENT_STATUSES;
 
     /* ==================== INDEX ==================== */
 
@@ -116,6 +112,7 @@ class OrderController extends Controller
         return view('admin.orders.show', [
             'stockException' => $stockException,
             'order' => $order,
+            'refunds' => auth()->user()->can('order.refund') ? DB::table('order_refunds')->where('order_id', $order->id)->orderBy('id')->get() : collect(),
             'itemsMissingVariant' => $order->items
                 ->filter(fn ($item) => ! $item->variant_id || ! $item->variant)
                 ->pluck('product_name')

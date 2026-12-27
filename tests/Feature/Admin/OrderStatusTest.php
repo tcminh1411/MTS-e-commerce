@@ -503,6 +503,7 @@ class OrderStatusTest extends TestCase
         $order->update(['payment_status' => 'paid']);
         $this->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách đổi ý'])->assertSessionHas('success');
         $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertDatabaseCount('order_refunds', 0);
         $this->assertDatabaseCount('stock_movements', 0);
     }
 

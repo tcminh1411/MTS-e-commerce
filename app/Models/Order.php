@@ -12,6 +12,13 @@ class Order extends Model
 {
     use HasFactory;
 
+    public const PAYMENT_STATUSES = [
+        'unpaid' => 'Chưa thanh toán',
+        'paid' => 'Đã thanh toán',
+        'partially_refunded' => 'Đã hoàn một phần',
+        'refunded' => 'Đã hoàn tiền',
+    ];
+
     protected $fillable = [
         'processed_by_admin_id',
         'order_number',

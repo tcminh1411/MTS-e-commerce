@@ -410,6 +410,33 @@
                 </button>
             </form>
             @endif
+            @foreach ($refunds as $refund)
+                <p class="my-2 break-words text-sm">{{ $refund->created_at }} · {{ $refund->reference }} · {{ number_format($refund->amount, 0, ',', '.') }} ₫ · {{ $refund->note }}</p>
+            @endforeach
+            @if (in_array($order->status, ['completed', 'cancelled']) && in_array($order->payment_status, ['paid', 'partially_refunded']))
+                @if ($order->returnRequest?->status === 'approved')
+                    <a class="text-indigo-700 underline" href="{{ route('admin.orders.returns.show', $order->returnRequest) }}">Xử lý yêu cầu trả hàng đã duyệt</a>
+                @else
+                    <form method="POST" action="{{ route('admin.orders.refund', $order) }}" class="space-y-3 text-sm">
+                        @csrf
+                        <p>Ghi nhận hoàn tiền riêng, không nhập kho. Còn có thể hoàn {{ number_format($order->total - $refunds->sum('amount'), 0, ',', '.') }} ₫.</p>
+                        <label class="block">Số tiền (₫)
+                            <input class="w-full rounded-lg border p-2" name="amount" type="number" min="1" max="{{ $order->total - $refunds->sum('amount') }}" required>
+                        </label>
+                        <label class="block">Mã giao dịch hoặc phiếu chi
+                            <input class="w-full rounded-lg border p-2" name="reference" maxlength="90" required>
+                        </label>
+                        <label class="block">Lý do hoàn tiền
+                            <textarea class="w-full rounded-lg border p-2" name="reason" maxlength="500" required></textarea>
+                        </label>
+                        <label class="flex gap-2"><input type="checkbox" name="confirmed" value="1" required> Tôi đã hoàn số tiền trên cho khách</label>
+                        @foreach (['amount', 'reference', 'reason', 'confirmed'] as $field)
+                            @error($field) <x-admin.error>{{ $message }}</x-admin.error> @enderror
+                        @endforeach
+                        <button class="min-h-10 rounded-lg bg-indigo-700 px-3 py-2 text-white">Ghi nhận hoàn tiền</button>
+                    </form>
+                @endif
+            @endif
             @endcan
         </div>
 
