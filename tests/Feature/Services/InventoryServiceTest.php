@@ -271,6 +271,28 @@ class InventoryServiceTest extends TestCase
         ]);
     }
 
+    public function test_return_at_wrong_warehouse_blocks_a_second_restock(): void
+    {
+        [$order,$variant] = $this->makeOrderWithVariant(2);
+        $original = $this->makeWarehouse('ORIG');
+        $wrong = $this->makeWarehouse('OTHER');
+        $original->inventories()->create(['quantity' => 2, 'product_variant_id' => $variant->id]);
+        $service = app(InventoryService::class);
+        $service->deduct($order, $original->id);
+        $wrong->inventories()->create(['quantity' => 2, 'product_variant_id' => $variant->id]);
+        StockMovement::create(['warehouse_id' => $wrong->id, 'product_variant_id' => $variant->id, 'quantity' => 2,
+            'stock_before' => 0, 'stock_after' => 2, 'type' => 'return', 'reference_type' => 'order', 'reference_id' => $order->id]);
+        try {
+            $service->restoreShipment($order);
+            $this->fail('An inconsistent return must not be applied again');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('returned_to_stock', $e->errors());
+        }
+        $this->assertSame(0, $original->inventories()->sole()->quantity);
+        $this->assertSame(2, $wrong->inventories()->sole()->quantity);
+        $this->assertDatabaseCount('stock_movements', 2);
+    }
+
     public function test_restore_is_idempotent(): void
     {
         [$order, $variant] = $this->makeOrderWithVariant(qty: 2);

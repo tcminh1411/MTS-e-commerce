@@ -41,7 +41,15 @@ class InventoryService
             ->groupBy('warehouse_id');
 
         // Phần hàng đã trừ cho chính đơn này chưa được cộng lại vào tồn.
-        $reserved = $this->outstandingStock($order)->groupBy('warehouse_id');
+        $outstanding = $this->outstandingStock($order);
+        if ($outstanding->isNotEmpty()) {
+            try {
+                $this->verifiedShipment($order, $outstanding);
+            } catch (\DomainException) {
+                return [];
+            }
+        }
+        $reserved = $outstanding->groupBy('warehouse_id');
 
         return $warehouses->where('is_active', true)->filter(function ($warehouse) use ($required, $stock, $reserved) {
             $onHand = $stock->get($warehouse->id, collect())->pluck('quantity', 'product_variant_id');
@@ -76,14 +84,14 @@ class InventoryService
             $order->setRelation('items', $locked->items);
             if ($outstanding->isNotEmpty()) {
                 try {
-                    $this->verifiedShipment($locked);
+                    $this->verifiedShipment($locked, $outstanding);
+                    if ($outstanding->every(fn ($row) => $row->warehouse_id == $warehouseId)) {
+                        return;
+                    }
+                    $this->restock($locked, $outstanding, true);
                 } catch (\DomainException $e) {
                     throw ValidationException::withMessages(['warehouse_id' => $e->getMessage()]);
                 }
-                if ($outstanding->every(fn ($row) => $row->warehouse_id == $warehouseId)) {
-                    return;
-                }
-                $this->restock($locked, $outstanding, true);
             }
             $this->exportItems($locked, $warehouseId);
         }, 3);
@@ -150,13 +158,16 @@ class InventoryService
 
     public function hasUnreturnedOrderStock(Order $order): bool
     {
-        return $this->activeDeductionWarehouseIds($order)->isNotEmpty();
+        return $this->outstandingStock($order)->isNotEmpty();
     }
 
     private function outstandingStock(Order $order): Collection
     {
         return StockMovement::query()
-            ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as quantity')
+            ->selectRaw("warehouse_id, product_variant_id, SUM(quantity) AS quantity,
+                MAX(CASE WHEN stock_before + quantity <> stock_after OR stock_before < 0 OR stock_after < 0
+                    OR (type='out' AND quantity>=0) OR (type='return' AND quantity<=0)
+                    THEN 1 ELSE 0 END) AS inconsistent")
             ->where(function ($q) use ($order) {
                 $q->where(fn ($q) => $q->where('reference_type', 'order')->where('reference_id', $order->id))
                     ->orWhere(fn ($q) => $q->where('reference_type', 'return')->where('type', 'return')
@@ -164,9 +175,8 @@ class InventoryService
             })
             ->whereIn('type', ['out', 'return'])
             ->groupBy('warehouse_id', 'product_variant_id')
-            ->havingRaw('SUM(quantity) < 0')
-            ->get();
-
+            ->get()
+            ->filter(fn ($row) => $row->quantity !== 0 || $row->inconsistent);
     }
 
     public function restoreReturnedOrder(Order $order, ReturnRequest $returnRequest): void
@@ -189,7 +199,7 @@ class InventoryService
         }, 3);
     }
 
-    private function verifiedShipment(Order $order): Collection
+    private function verifiedShipment(Order $order, ?Collection $movements = null): Collection
     {
         $order->loadMissing('items');
         if ($order->items->isEmpty() || $order->items->contains(fn ($item) => ! $item->variant_id)) {
@@ -200,7 +210,10 @@ class InventoryService
             ->groupBy('variant_id')
             ->map(fn ($items) => (int) $items->sum('quantity'));
 
-        $movements = $this->outstandingStock($order);
+        $movements ??= $this->outstandingStock($order);
+        if ($movements->contains(fn ($row) => $row->quantity >= 0 || $row->inconsistent)) {
+            throw new \DomainException('Lịch sử xuất và hoàn theo kho không hợp lệ. Vui lòng đối soát trước khi tiếp tục.');
+        }
         $deductedQuantities = $movements
             ->groupBy(fn ($m) => (int) $m->product_variant_id)
             ->map(fn ($variantMovements) => (int) abs($variantMovements->sum('quantity')));
@@ -403,14 +416,6 @@ class InventoryService
                 ]);
             }
         }
-    }
-
-    private function activeDeductionWarehouseIds(Order $order): Collection
-    {
-        return $this->outstandingStock($order)
-            ->pluck('warehouse_id')
-            ->unique()
-            ->values();
     }
 
     /** Called only within the locked receipt transition. */
