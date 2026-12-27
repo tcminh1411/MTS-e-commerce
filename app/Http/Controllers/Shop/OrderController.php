@@ -181,6 +181,6 @@ class OrderController extends Controller
 
     private function canCustomerConfirmReceipt(Order $order): bool
     {
-        return $order->status === 'shipping';
+        return $order->status === 'shipping' && $order->canProgress();
     }
 }

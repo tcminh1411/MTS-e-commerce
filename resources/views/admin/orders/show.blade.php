@@ -298,12 +298,18 @@
                     </option>
                     @endforeach
                 </x-admin.select>
+                <div x-show="toStatus === 'cancelled'" x-cloak class="mb-3" style="display:none">
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Lý do hủy (bắt buộc)</x-admin.label>
+                    <textarea name="cancellation_reason" minlength="5" maxlength="1000" x-bind:required="toStatus === 'cancelled'"
+                        class="w-full border rounded-lg px-3 py-2 text-sm" rows="3">{{ old('cancellation_reason') }}</textarea>
+                    @error('cancellation_reason') <x-admin.error>{{ $message }}</x-admin.error> @enderror
+                </div>
                 @error ('to_status')
                 <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
                 <p class="mb-3 hidden text-gray-500 text-xs sm:text-sm md:block">
                     Trạng thái đơn hàng phải đi theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Có thể
-                    hủy đơn ở bất kỳ bước nào.
+                    hủy đơn trước khi hoàn thành.
                 </p>
 
                 <div x-show="toStatus === 'shipping'" x-cloak class="mb-3" style="display: none">

@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\Admin;
 use App\Http\Controllers\Controller;
-use App\Support\AdminSort;
+use App\Models\Admin;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Warehouse;
 use App\Services\InventoryService;
 use App\Services\OrderService;
+use App\Support\AdminSort;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +75,7 @@ class OrderController extends Controller
                 });
             })
             ->when(! empty($filters['date_from']), fn ($q) => $q->where('created_at', '>=', $filters['date_from'].' 00:00:00'))
-            ->when(! empty($filters['date_to']), fn ($q) => $q->where('created_at', '<', \Carbon\CarbonImmutable::parse($filters['date_to'])->addDay()->startOfDay()))
+            ->when(! empty($filters['date_to']), fn ($q) => $q->where('created_at', '<', CarbonImmutable::parse($filters['date_to'])->addDay()->startOfDay()))
             ->when(isset($filters['payment_method']), fn ($q) => $q->where('payment_method', $filters['payment_method']))
             ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(20)
@@ -114,7 +115,7 @@ class OrderController extends Controller
                 ->unique()
                 ->values(),
             'statuses' => self::STATUSES,
-            'availableStatuses' => $this->availableStatuses($order->status),
+            'availableStatuses' => $this->availableStatuses($order),
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'warehouses' => $warehouses,
             'availableWarehouseIds' => $order->status === 'confirmed'
@@ -123,9 +124,13 @@ class OrderController extends Controller
         ]);
     }
 
-    private function availableStatuses(string $currentStatus): array
+    private function availableStatuses(Order $order): array
     {
-        $nextStatus = auth()->user()->can('order.update') ? (self::NEXT_STATUSES[$currentStatus] ?? null) : null;
+        $currentStatus = $order->status;
+        if (! isset(self::NEXT_STATUSES[$currentStatus])) {
+            return [];
+        }
+        $nextStatus = $order->canProgress() && auth()->user()->can('order.update') ? (self::NEXT_STATUSES[$currentStatus] ?? null) : null;
         $cancel = auth()->user()->can('order.cancel') ? 'cancelled' : null;
 
         return array_filter(
@@ -154,7 +159,11 @@ class OrderController extends Controller
                 Rule::exists('warehouses', 'id')->where('is_active', true),
             ],
             'note' => ['nullable', 'string', 'max:500'],
+            'cancellation_reason' => ['required_if:to_status,cancelled', 'nullable', 'string', 'min:5', 'max:1000'],
         ], [
+            'cancellation_reason.required_if' => 'Vui lòng nhập lý do hủy đơn.',
+            'cancellation_reason.min' => 'Lý do hủy đơn cần ít nhất 5 ký tự.',
+            'cancellation_reason.max' => 'Lý do hủy đơn tối đa 1000 ký tự.',
             'to_status.required' => 'Vui lòng chọn trạng thái mới.',
             'to_status.in' => 'Trạng thái không hợp lệ.',
             'warehouse_id.exists' => 'Kho được chọn không tồn tại hoặc đã ngừng hoạt động.',
@@ -168,8 +177,10 @@ class OrderController extends Controller
                 ->firstOrFail();
             $from = $order->status;
 
-            if ($order->payment_method === 'vnpay' && $order->payment_status === 'unpaid'
-                && $data['to_status'] !== 'cancelled') {
+            if (! isset(self::NEXT_STATUSES[$from])) {
+                throw ValidationException::withMessages(['to_status' => 'Đơn đã hoàn thành hoặc đã hủy, không thể đổi trạng thái.']);
+            }
+            if (! $order->canProgress() && $data['to_status'] !== 'cancelled') {
                 throw ValidationException::withMessages(['to_status' => 'Chưa nhận được xác nhận thanh toán VNPay.']);
             }
 
@@ -177,11 +188,15 @@ class OrderController extends Controller
                 return false;
             }
 
+            if ($data['to_status'] === 'cancelled') {
+                $data['note'] = trim(($data['cancellation_reason'] ?? '').(! empty($data['note']) ? "\n".$data['note'] : ''));
+            }
+
             $nextStatus = self::NEXT_STATUSES[$from] ?? null;
 
             if ($data['to_status'] !== 'cancelled' && $data['to_status'] !== $nextStatus) {
                 throw ValidationException::withMessages([
-                    'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Đơn hàng có thể được hủy ở bất kỳ bước nào.',
+                    'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Chỉ có thể hủy trước khi hoàn thành.',
                 ]);
             }
 

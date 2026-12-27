@@ -59,6 +59,11 @@ class Order extends Model
         return $this->hasMany(PaymentTransaction::class);
     }
 
+    public function canProgress(): bool
+    {
+        return $this->payment_method !== 'vnpay' || $this->payment_status === 'paid';
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
@@ -98,6 +103,7 @@ class Order extends Model
     {
         return $this->hasMany(Review::class);
     }
+
     protected static function booted(): void
     {
         // Tự động cộng/trừ sold_count khi trạng thái đơn hàng thay đổi
@@ -106,7 +112,7 @@ class Order extends Model
             if ($order->wasChanged('status') && $order->status === 'completed') {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
-                        \App\Models\Product::where('id', $item->product_id)->increment('sold_count', $item->quantity);
+                        Product::where('id', $item->product_id)->increment('sold_count', $item->quantity);
                     }
                 }
             }
@@ -116,7 +122,7 @@ class Order extends Model
                 && $order->status === 'cancelled') {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
-                        \App\Models\Product::where('id', $item->product_id)->decrement('sold_count', $item->quantity);
+                        Product::where('id', $item->product_id)->decrement('sold_count', $item->quantity);
                     }
                 }
             }

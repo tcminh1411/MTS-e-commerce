@@ -54,7 +54,7 @@ class OrderStatusTest extends TestCase
             ->assertDontSee('WH-OFF')
             ->assertSee('Không đủ hàng');
 
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         $dom->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
         $xpath = new \DOMXPath($dom);
         foreach ([$enough, $short, $missing] as $warehouse) {
@@ -336,7 +336,7 @@ class OrderStatusTest extends TestCase
                 'to_status' => 'completed',
             ])
             ->assertSessionHasErrors([
-                'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Đơn hàng có thể được hủy ở bất kỳ bước nào.',
+                'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Chỉ có thể hủy trước khi hoàn thành.',
             ]);
 
         $this->assertSame('confirmed', $order->fresh()->status);
@@ -361,10 +361,16 @@ class OrderStatusTest extends TestCase
             'warehouse_id' => $warehouse->id,
         ])->assertRedirect()->assertSessionHasNoErrors();
 
+        $url = route('admin.orders.updateStatus', $order);
+        $this->patch($url, ['to_status' => 'cancelled'])->assertSessionHasErrors('cancellation_reason');
         $this->actingAs($admin)->patch(route('admin.orders.updateStatus', $order), [
             'to_status' => 'cancelled',
+            'cancellation_reason' => 'Khách yêu cầu hủy',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
+        $this->patch($url, ['to_status' => 'confirmed'])->assertSessionHasErrors('to_status');
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertDatabaseHas('order_status_history', ['order_id' => $order->id, 'note' => 'Khách yêu cầu hủy', 'changed_by_admin_id' => $admin->id]);
         $this->assertSame(5, $warehouse->inventories()->first()->quantity);
         $this->assertSame(7, $otherWarehouse->inventories()->first()->quantity);
         $this->assertDatabaseHas('stock_movements', [
@@ -387,6 +393,7 @@ class OrderStatusTest extends TestCase
         $this->actingAs($admin)
             ->patch(route('admin.orders.updateStatus', $order), [
                 'to_status' => 'cancelled',
+                'cancellation_reason' => 'Khách yêu cầu hủy',
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -413,7 +420,7 @@ class OrderStatusTest extends TestCase
                 'warehouse_id' => $warehouse->id,
             ])
             ->assertSessionHasErrors([
-                'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Đơn hàng có thể được hủy ở bất kỳ bước nào.',
+                'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Chỉ có thể hủy trước khi hoàn thành.',
             ]);
 
         $this->assertSame('pending', $order->fresh()->status);
@@ -435,6 +442,7 @@ class OrderStatusTest extends TestCase
         $this->actingAs($admin)
             ->patch(route('admin.orders.updateStatus', $order), [
                 'to_status' => 'cancelled',
+                'cancellation_reason' => 'Khách yêu cầu hủy',
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -455,6 +463,23 @@ class OrderStatusTest extends TestCase
         $admin->assignRole('admin');
 
         return $admin;
+    }
+
+    public function test_unpaid_vnpay_cannot_ship_and_paid_cancellation_does_not_refund(): void
+    {
+        $order = $this->makeOrderWithItem('confirmed');
+        $order->update(['payment_method' => 'vnpay']);
+        $warehouse = $this->makeWarehouse('WH-VNP');
+        $this->makeInventory($warehouse, $order->items->first()->variant, 5);
+        $url = route('admin.orders.updateStatus', $order);
+        $this->actingAs($this->admin())->patch($url, ['to_status' => 'shipping', 'warehouse_id' => $warehouse->id])->assertSessionHasErrors('to_status');
+        $this->assertSame('confirmed', $order->fresh()->status);
+        $this->patch(route('admin.orders.updatePaymentStatus', $order), ['payment_status' => 'paid'])->assertSessionHas('error');
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
+        $order->update(['payment_status' => 'paid']);
+        $this->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách đổi ý'])->assertSessionHas('success');
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     private function makeOrderWithItem(string $status = 'pending'): Order
