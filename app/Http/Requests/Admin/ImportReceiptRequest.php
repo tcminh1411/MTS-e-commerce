@@ -32,7 +32,7 @@ class ImportReceiptRequest extends FormRequest
 
             // Chi tiết: bắt buộc khi tạo mới; khi sửa có thể gửi kèm hoặc không
             'details' => [$isCreate ? 'required' : 'sometimes', 'array', 'min:1'],
-            'details.*.product_variant_id' => ['required', 'integer', 'exists:product_variants,id'],
+            'details.*.product_variant_id' => ['required', 'integer', 'distinct', 'exists:product_variants,id'],
             'details.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'details.*.unit_cost' => ['required', 'integer', 'min:0'],
             'details.*.discount_amount' => ['nullable', 'integer', 'min:0'],
@@ -46,6 +46,7 @@ class ImportReceiptRequest extends FormRequest
         return [
             'supplier_id.required' => 'Vui lòng chọn nhà cung cấp.',
             'warehouse_id.required' => 'Vui lòng chọn kho nhập.',
+            'details.*.product_variant_id.distinct' => 'Mỗi biến thể chỉ được xuất hiện một lần trên phiếu nhập.',
             'details.required' => 'Phiếu nhập phải có ít nhất 1 dòng hàng.',
             'details.min' => 'Phiếu nhập phải có ít nhất 1 dòng hàng.',
             'details.*.product_variant_id.required' => 'Thiếu biến thể sản phẩm.',

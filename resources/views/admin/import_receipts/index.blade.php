@@ -4,7 +4,7 @@
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
     <x-admin.list-page-header title="Danh sách phiếu nhập kho" :count="$receipts->total()"
-        :create-href="route('admin.import_receipts.create')" create-label="Thêm phiếu nhập" />
+        :create-href="auth()->user()->can('import-receipt.create') ? route('admin.import_receipts.create') : null" create-label="Thêm phiếu nhập" />
 
     <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
         <x-admin.filter-panel :fields="['status', 'supplier', 'warehouse_id', 'date_from', 'date_to']" placeholder="Mã phiếu / số hoá đơn" input-id="receipt-search">
@@ -73,7 +73,7 @@
                         {{ $r->created_at?->format('d/m/Y H:i') }}
                     </td>
                     <td data-card-field="actions" data-card-line="" class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
-                        @if ($r->isDraft())
+                        @if ($r->isDraft() && auth()->user()->can('import-receipt.update'))
                         <span class="mobile-action-text"><x-admin.edit-link :href="route('admin.import_receipts.edit', $r)" /></span><span class="desktop-action-icon"><x-admin.edit-link :href="route('admin.import_receipts.edit', $r)" icon-only /></span>
                         @endif
                         <span class="mobile-action-text"><x-admin.action-button :href="route('admin.import_receipts.show', $r)" label="Xem"

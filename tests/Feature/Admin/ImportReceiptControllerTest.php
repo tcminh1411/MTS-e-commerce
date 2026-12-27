@@ -207,7 +207,7 @@ class ImportReceiptControllerTest extends TestCase
         $receipt = ImportReceipt::query()->firstOrFail();
         $response->assertRedirect(route('admin.import_receipts.edit', $receipt))
             ->assertSessionHasNoErrors();
-        $this->get(route('admin.import_receipts.edit', $receipt))->assertOk();
+        $this->get(route('admin.import_receipts.edit', $receipt))->assertOk()->assertDontSee('@click="openConfirm()"', false);
         $this->post(route('admin.import_receipts.confirm', $receipt))->assertForbidden();
 
         $this->assertDatabaseHas('import_receipts', [

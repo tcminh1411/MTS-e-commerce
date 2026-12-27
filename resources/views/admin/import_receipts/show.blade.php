@@ -12,21 +12,21 @@
                     🖨 In phiếu nhập
                 </a>
 
-                @if ($receipt->isDraft())
+                @if ($receipt->isDraft() && auth()->user()->can('import-receipt.approve'))
                 <button type="button" @click="action = 'confirm'; showConfirm = true"
                     class="shrink-0 rounded-lg sm:rounded-xl bg-green-600 px-4 py-2 text-white hover:bg-green-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                     Xác nhận nhập kho
                 </button>
                 @endif
 
-                @if ($receipt->isCompleted())
+                @if ($receipt->isCompleted() && auth()->user()->can('import-receipt.cancel'))
                 <button type="button" @click="action = 'cancel'; showConfirm = true"
                     class="shrink-0 rounded-lg sm:rounded-xl bg-red-600 px-4 py-2 text-white hover:bg-red-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                     Huỷ phiếu
                 </button>
                 @endif
 
-                @if ($receipt->isDraft())
+                @if ($receipt->isDraft() && auth()->user()->can('import-receipt.update'))
                 <x-admin.edit-link :href="route('admin.import_receipts.edit', $receipt)" />
                 @endif
                 <x-admin.back-button :href="route('admin.import_receipts.index')" />

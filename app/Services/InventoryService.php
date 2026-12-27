@@ -413,107 +413,60 @@ class InventoryService
             ->values();
     }
 
-    /**
-     * Cộng tồn kho từ phiếu nhập đã confirm.
-     * PHẢI gọi bên trong DB::transaction của ImportReceiptService::confirm(),
-     * vì lockForUpdate chỉ có hiệu lực khi có transaction bao ngoài.
-     */
-    public function receive(ImportReceipt $receipt): void
+    /** Called only within the locked receipt transition. */
+    public function postReceipt(ImportReceipt $receipt, int $actor, bool $reverse): void
     {
-        $receipt->loadMissing('details');
-
-        foreach ($receipt->details as $detail) {
-            $this->applyInbound(
-                warehouseId: (int) $receipt->warehouse_id,
-                variantId: (int) $detail->product_variant_id,
-                quantity: (int) $detail->quantity,
-                unitCost: (int) $detail->unit_cost,
-                referenceType: 'import_receipt',
-                referenceId: (int) $receipt->id,
-                note: "Nhập kho theo phiếu {$receipt->code}",
-                userId: $receipt->confirmed_by ? (int) $receipt->confirmed_by : null,
-            );
+        if (! DB::transactionLevel() || ($reverse ? ! $receipt->isCancelled() : ! $receipt->isCompleted())) {
+            throw new \LogicException('Phiếu nhập chưa chuyển trạng thái trong giao dịch.');
         }
-    }
-
-    /**
-     * Cộng tồn kho cho 1 dòng. Lock variant trước để tránh deadlock với các
-     * luồng khác (đặt variant là resource trung tâm).
-     */
-    private function applyInbound(
-        int $warehouseId,
-        int $variantId,
-        int $quantity,
-        int $unitCost,
-        string $referenceType,
-        int $referenceId,
-        string $note,
-        ?int $userId,
-    ): void {
-        if ($quantity <= 0) {
-            return;
+        $details = $receipt->details()->orderBy('product_variant_id')->lockForUpdate()->get();
+        $ids = $details->pluck('product_variant_id');
+        if ($details->isEmpty() || $ids->unique()->count() !== $ids->count()) {
+            throw ValidationException::withMessages(['details' => 'Phiếu không có hàng hoặc trùng biến thể. Vui lòng đối soát.']);
         }
-
-        // 1) Lock variant
-        $variant = ProductVariant::query()
-            ->whereKey($variantId)
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        $oldStock = (int) $variant->stock;
-        $oldCost = (float) ($variant->cost_price ?? 0);
-
-        // 2) Đảm bảo row inventories tồn tại rồi lock nó
-        DB::table('inventories')->insertOrIgnore([
-            'warehouse_id' => $warehouseId,
-            'product_variant_id' => $variantId,
-            'quantity' => 0,
-            'low_stock_threshold' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $inventory = Inventory::query()
-            ->where('warehouse_id', $warehouseId)
-            ->where('product_variant_id', $variantId)
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        // Lấy tồn TRƯỚC khi cộng, phải lấy ở đây, trước khi save
-        $stockBefore = (int) $inventory->quantity;
-        $stockAfter = $stockBefore + $quantity;
-        $inventory->quantity = $stockBefore + $quantity;
-        $inventory->save();
-
-        // 3) Đồng bộ variant.stock = tổng tồn trên tất cả kho
-        $totalStock = (int) Inventory::where('product_variant_id', $variantId)->sum('quantity');
-
-        // 4) Giá vốn bình quân gia quyền (theo tồn cũ của variant trước khi cộng)
-        $totalQty = $oldStock + $quantity;
-        $weightedCost = $totalQty > 0
-            ? round(($oldStock * $oldCost + $quantity * $unitCost) / $totalQty, 2)
-            : $unitCost;
-
-        $variant->stock = $totalStock;
-        $variant->cost_price = $weightedCost;
-        $variant->save();
-
-        // 5) Ghi stock movement (audit trail)
-        StockMovement::create([
-            'warehouse_id' => $warehouseId,
-            'product_variant_id' => $variantId,
-            'type' => 'in',
-            'quantity' => $quantity,
-            'stock_before' => $stockBefore,
-            'stock_after' => $stockAfter,
-            'reference_type' => $referenceType,
-            'reference_id' => $referenceId,
-            'note' => $note.' — '.$quantity.' × '.number_format($unitCost, 0, ',', '.').'đ',
-            'created_by_admin_id' => Admin::record($userId),
-        ]);
-
-        if ($oldStock === 0 && $totalStock > 0) {
-            DB::afterCommit(fn () => $this->notifyStockAlerts($variantId, queue: true));
+        $this->lockWarehouses([$receipt->warehouse_id]);
+        $variants = $this->lockVariants($ids, 'details', $reverse);
+        $history = StockMovement::where('reference_type', 'import_receipt')->where('reference_id', $receipt->id)
+            ->lockForUpdate()->get();
+        if ($history->count() !== ($reverse ? $details->count() : 0)) {
+            throw ValidationException::withMessages(['details' => 'Lịch sử nhập kho không khớp với phiếu.']);
+        }
+        foreach ($details as $line) {
+            $variant = $variants[$line->product_variant_id];
+            $qty = $line->quantity;
+            $before = $this->totalStock($variant->id);
+            $balance = $this->balance($receipt->warehouse_id, $variant->id);
+            $delta = $reverse ? -$qty : $qty;
+            $after = $balance->quantity + $delta;
+            if ($qty < 1 || $line->unit_cost < 0 || $after < 0 || $before + $delta > 2147483647) {
+                throw ValidationException::withMessages(['details' => "Số lượng hoặc đơn giá không hợp lệ, hoặc không đủ tồn để hủy cho {$variant->sku}."]);
+            }
+            if ($reverse) {
+                $original = $history->firstWhere('product_variant_id', $variant->id);
+                if (! $original || $original->warehouse_id != $receipt->warehouse_id || $original->type !== 'in'
+                    || $original->quantity !== $qty || $original->stock_after - $original->stock_before !== $qty
+                    || $original->variant_stock_before === null || $original->variant_stock_before + $qty !== $before
+                    || $original->cost_after !== $variant->cost_price) {
+                    throw ValidationException::withMessages(['details' => "Không thể đảo chính xác tồn và giá vốn của {$variant->sku}. Vui lòng đối soát phiếu và các giao dịch phát sinh."]);
+                }
+                $cost = $original->cost_before;
+            } else {
+                // Keep the existing pre-tax unit cost convention.
+                $cost = round(($before * (float) $variant->cost_price + $qty * $line->unit_cost) / ($before + $qty), 2);
+            }
+            $movement = [
+                'warehouse_id' => $receipt->warehouse_id, 'product_variant_id' => $variant->id,
+                'type' => $reverse ? 'out' : 'in', 'quantity' => $delta,
+                'stock_before' => $balance->quantity, 'stock_after' => $after,
+                'variant_stock_before' => $before, 'cost_before' => $variant->cost_price, 'cost_after' => $cost,
+                'reference_type' => 'import_receipt', 'reference_id' => $receipt->id,
+                'note' => ($reverse ? 'Đảo kho do hủy phiếu ' : 'Nhập kho theo phiếu ').$receipt->code,
+                'created_by_admin_id' => $actor,
+            ];
+            $balance->update(['quantity' => $after]);
+            $variant->update(['cost_price' => $cost]);
+            $this->syncVariantStock($variant->id, true);
+            StockMovement::create($movement);
         }
     }
 }

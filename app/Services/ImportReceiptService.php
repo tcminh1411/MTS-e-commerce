@@ -5,10 +5,9 @@ namespace App\Services;
 use App\Models\Admin;
 use App\Models\ImportReceipt;
 use App\Models\ImportReceiptDetail;
-use App\Models\Inventory;
 use App\Models\ProductVariant;
-use App\Models\StockMovement;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +20,7 @@ class ImportReceiptService
     public function create(array $data, User $user): ImportReceipt
     {
         return DB::transaction(function () use ($data, $user) {
+            $this->checkWarehouse((int) $data['warehouse_id']);
             $receipt = ImportReceipt::create([
                 'code' => $data['code'] ?? ImportReceipt::nextCode(),
                 'supplier_id' => $data['supplier_id'],
@@ -39,7 +39,7 @@ class ImportReceiptService
             $this->recalculateTotals($receipt);
 
             return $receipt->fresh('details');
-        });
+        }, 3);
     }
 
     public function update(ImportReceipt $receipt, array $data): ImportReceipt
@@ -53,6 +53,7 @@ class ImportReceiptService
                 ]);
             }
 
+            $this->checkWarehouse((int) ($data['warehouse_id'] ?? $receipt->warehouse_id));
             $receipt->fill([
                 'supplier_id' => $data['supplier_id'] ?? $receipt->supplier_id,
                 'warehouse_id' => $data['warehouse_id'] ?? $receipt->warehouse_id,
@@ -72,7 +73,7 @@ class ImportReceiptService
             $this->recalculateTotals($receipt);
 
             return $receipt->fresh('details');
-        });
+        }, 3);
     }
 
     public function delete(ImportReceipt $receipt): void
@@ -88,7 +89,7 @@ class ImportReceiptService
 
             // FK detail cascadeOnDelete → chỉ cần xoá header
             $receipt->delete();
-        });
+        }, 3);
     }
 
     public function confirm(ImportReceipt $receipt, User $user): ImportReceipt
@@ -102,30 +103,16 @@ class ImportReceiptService
                 ]);
             }
 
-            $details = $receipt->details()->get();
-            if ($details->isEmpty()) {
-                throw ValidationException::withMessages([
-                    'details' => 'Phiếu nhập chưa có dòng hàng.',
-                ]);
-            }
-
-            // Cộng kho — dùng lockForUpdate bên trong applyInbound
-            $this->inventory->receive($receipt);
-
             $receipt->update([
                 'status' => ImportReceipt::STATUS_COMPLETED,
                 'confirmed_by' => Admin::record($user->id),
                 'confirmed_at' => now(),
             ]);
+            $this->inventory->postReceipt($receipt, $receipt->confirmed_by, false);
 
             return $receipt->fresh('details');
-        });
+        }, 3);
     }
-
-    // Hủy phiếu đã hoàn tất.
-    // LƯU Ý: chưa tính lại cost_price sau khi hủy. Nếu sau này cần chính xác
-    // giá vốn, phải replay toàn bộ import + adjust theo thứ tự thời gian.
-    // Với nghiệp vụ demo hiện tại, chỉ đảo tồn kho là đủ.
 
     public function cancel(ImportReceipt $receipt, User $user, ?string $reason = null): ImportReceipt
     {
@@ -138,36 +125,14 @@ class ImportReceiptService
                 ]);
             }
 
-            $receipt->loadMissing('details');
-
-            // Kiểm tra từng dòng còn đủ tồn để đảo
-            foreach ($receipt->details as $detail) {
-                $available = (int) Inventory::query()
-                    ->where('warehouse_id', $receipt->warehouse_id)
-                    ->where('product_variant_id', $detail->product_variant_id)
-                    ->lockForUpdate()
-                    ->value('quantity');
-
-                if ($available < $detail->quantity) {
-                    throw ValidationException::withMessages([
-                        'details' => "Không đủ tồn để hủy: variant #{$detail->product_variant_id} "
-                            ."còn {$available}, cần đảo {$detail->quantity}.",
-                    ]);
-                }
-            }
-
-            // Đảo kho
-            foreach ($receipt->details as $detail) {
-                $this->applyInboundReversal($receipt, $detail, $user);
-            }
-
             $receipt->update([
                 'status' => ImportReceipt::STATUS_CANCELLED,
                 'note' => trim(($receipt->note ?? '')."\n[Hủy] ".($reason ?? '')),
             ]);
+            $this->inventory->postReceipt($receipt, Admin::record($user->id), true);
 
             return $receipt->fresh('details');
-        });
+        }, 3);
     }
 
     protected function syncDetails(ImportReceipt $receipt, array $rows): void
@@ -179,8 +144,11 @@ class ImportReceiptService
             ->unique()
             ->values();
 
+        if ($variantIds->count() !== count($rows)) {
+            throw ValidationException::withMessages(['details' => 'Phiếu chứa biến thể trùng hoặc không hợp lệ.']);
+        }
         $variants = ProductVariant::with('product:id,name')
-            ->whereIn('id', $variantIds)
+            ->whereIn('id', $variantIds)->orderBy('id')->lockForUpdate()
             ->get()
             ->keyBy('id');
 
@@ -190,8 +158,8 @@ class ImportReceiptService
             $variantId = (int) ($row['product_variant_id'] ?? 0);
             $variant = $variants->get($variantId);
 
-            if (! $variant) {
-                continue;
+            if (! $variant?->product || ($row['quantity'] ?? 0) < 1 || ($row['unit_cost'] ?? -1) < 0) {
+                throw ValidationException::withMessages(['details' => 'Sản phẩm, số lượng hoặc giá nhập không hợp lệ.']);
             }
 
             $detail = new ImportReceiptDetail([
@@ -243,46 +211,10 @@ class ImportReceiptService
         ]);
     }
 
-    /**
-     * Đảo 1 dòng khi hủy phiếu: trừ tồn + ghi movement out reference cancel.
-     * KHÔNG đụng cost_price (xem chú thích ở cancel()).
-     */
-    private function applyInboundReversal(ImportReceipt $receipt, ImportReceiptDetail $detail, User $user): void
+    private function checkWarehouse(int $id): void
     {
-        $variant = ProductVariant::query()
-            ->whereKey($detail->product_variant_id)
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        $inventory = Inventory::query()
-            ->where('warehouse_id', $receipt->warehouse_id)
-            ->where('product_variant_id', $detail->product_variant_id)
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        // Lấy tồn TRƯỚC khi trừ - phải lấy trước khi save
-        $stockBefore = (int) $inventory->quantity;
-
-        $inventory->quantity = $stockBefore - (int) $detail->quantity;
-        $inventory->save();
-
-        $stockAfter = (int) $inventory->quantity;
-
-        $variant->stock = (int) Inventory::where('product_variant_id', $detail->product_variant_id)
-            ->sum('quantity');
-        $variant->save();
-
-        StockMovement::create([
-            'warehouse_id' => $receipt->warehouse_id,
-            'product_variant_id' => $detail->product_variant_id,
-            'type' => 'out',
-            'quantity' => -(int) $detail->quantity,
-            'stock_before' => $stockBefore,
-            'stock_after' => $stockAfter,
-            'reference_type' => 'import_receipt',
-            'reference_id' => $receipt->id,
-            'note' => "Đảo kho do hủy phiếu {$receipt->code}",
-            'created_by_admin_id' => Admin::record($user->id),
-        ]);
+        if (! Warehouse::lockForUpdate()->find($id)?->is_active) {
+            throw ValidationException::withMessages(['warehouse_id' => 'Kho không tồn tại hoặc đã ngừng hoạt động.']);
+        }
     }
 }

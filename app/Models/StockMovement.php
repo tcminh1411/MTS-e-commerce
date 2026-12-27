@@ -23,6 +23,9 @@ class StockMovement extends Model
 
     protected $fillable = [
         'request_id',
+        'cost_before',
+        'cost_after',
+        'variant_stock_before',
         'created_by_admin_id',
         'warehouse_id',
         'product_variant_id',
@@ -37,6 +40,9 @@ class StockMovement extends Model
     ];
 
     protected $casts = [
+        'cost_before' => 'decimal:2',
+        'cost_after' => 'decimal:2',
+        'variant_stock_before' => 'integer',
         'quantity' => 'integer',
         'stock_before' => 'integer',
         'stock_after' => 'integer',

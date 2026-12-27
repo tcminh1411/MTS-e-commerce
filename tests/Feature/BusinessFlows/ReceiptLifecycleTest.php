@@ -24,10 +24,15 @@ class ReceiptLifecycleTest extends TestCase
     use RefreshDatabase;
 
     private ImportReceiptService $service;
+
     private User $creator;
+
     private User $approver;
+
     private Warehouse $warehouse;
+
     private ProductVariant $variant;
+
     private Supplier $supplier;
 
     protected function setUp(): void
@@ -105,6 +110,28 @@ class ReceiptLifecycleTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
     }
 
+    public function test_duplicate_details_and_inactive_warehouse_cannot_post_stock(): void
+    {
+        $draft = $this->draft();
+        $line = $draft->details->sole()->toArray();
+        $this->rejected('details', fn () => $this->service->update($draft, ['details' => [$line, $line]]));
+        $this->warehouse->update(['is_active' => false]);
+        $this->rejected('warehouse_id', fn () => $this->service->confirm($draft, $this->approver));
+        $this->assertTrue($draft->fresh()->isDraft());
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseCount('inventories', 0);
+    }
+
+    public function test_reversal_rejects_legacy_cost_without_a_snapshot(): void
+    {
+        $receipt = $this->service->confirm($this->draft(), $this->approver);
+        StockMovement::query()->update(['variant_stock_before' => null]);
+        $this->rejected('details', fn () => $this->service->cancel($receipt, $this->approver));
+        $this->assertTrue($receipt->fresh()->isCompleted());
+        $this->assertSame(3, Inventory::sole()->quantity);
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
     public function test_empty_receipt_cannot_be_confirmed(): void
     {
         $draft = $this->service->update($this->draft(), ['details' => []]);
@@ -157,6 +184,8 @@ class ReceiptLifecycleTest extends TestCase
 
         $cancelled = $this->service->cancel($receipt, $this->approver, 'Sai chứng từ');
         $this->assertTrue($cancelled->isCancelled());
+        $this->assertSame('80000.00', $this->variant->fresh()->cost_price);
+        $this->assertDatabaseHas('stock_movements', ['type' => 'in', 'reference_id' => $receipt->id, 'created_by_admin_id' => $this->approver->id]);
         $this->assertStringContainsString('Sai chứng từ', $cancelled->note);
         $this->rejected('status', fn () => $this->service->cancel($receipt, $this->approver));
         $this->assertSame(2, (int) $this->variant->fresh()->stock);

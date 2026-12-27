@@ -12,11 +12,12 @@ use App\Models\ProductVariant;
 use App\Models\StockAlert;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\ImportReceiptService;
 use App\Services\InventoryService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -192,11 +193,13 @@ class InventoryServiceTest extends TestCase
             'unit_cost' => 10000,
         ]);
 
-        DB::transaction(function () use ($receipt): void {
-            app(InventoryService::class)->receive($receipt);
-        });
+        $service = app(ImportReceiptService::class);
+        $user = User::factory()->create();
+        $service->confirm($receipt, $user);
 
         $this->assertSame(10000.08, (float) $variant->fresh()->cost_price);
+        $service->cancel($receipt, $user);
+        $this->assertSame(10000.25, (float) $variant->fresh()->cost_price);
     }
 
     public function test_deduct_moves_stock_between_warehouses(): void
