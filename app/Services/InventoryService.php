@@ -12,6 +12,7 @@ use App\Models\ReturnRequest;
 use App\Models\StockAlert;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -40,19 +41,11 @@ class InventoryService
             ->groupBy('warehouse_id');
 
         // Phần hàng đã trừ cho chính đơn này chưa được cộng lại vào tồn.
-        $reserved = StockMovement::query()
-            ->where('reference_type', 'order')
-            ->where('reference_id', $order->id)
-            ->whereIn('type', ['out', 'return'])
-            ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as net_quantity')
-            ->groupBy('warehouse_id', 'product_variant_id')
-            ->havingRaw('SUM(quantity) < 0')
-            ->get()
-            ->groupBy('warehouse_id');
+        $reserved = $this->outstandingStock($order)->groupBy('warehouse_id');
 
-        return $warehouses->filter(function ($warehouse) use ($required, $stock, $reserved) {
+        return $warehouses->where('is_active', true)->filter(function ($warehouse) use ($required, $stock, $reserved) {
             $onHand = $stock->get($warehouse->id, collect())->pluck('quantity', 'product_variant_id');
-            $deducted = $reserved->get($warehouse->id, collect())->pluck('net_quantity', 'product_variant_id');
+            $deducted = $reserved->get($warehouse->id, collect())->pluck('quantity', 'product_variant_id');
 
             return $required->every(fn ($qty, $id) => (int) $onHand->get($id, 0) + abs((int) $deducted->get($id, 0)) >= $qty
             );
@@ -64,55 +57,42 @@ class InventoryService
      */
     public function deduct(Order $order, int $warehouseId): void
     {
-        $warehouse = Warehouse::query()
-            ->whereKey($warehouseId)
-            ->where('is_active', true)
-            ->lockForUpdate()
-            ->first();
+        DB::transaction(function () use ($order, $warehouseId) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+            $locked->load('items');
+            if ($locked->items->isEmpty() || $locked->items->contains(fn ($line) => ! $line->variant_id || $line->quantity < 1)) {
+                throw ValidationException::withMessages(['warehouse_id' => 'Đơn thiếu biến thể hoặc số lượng không hợp lệ.']);
+            }
+            $outstanding = $this->outstandingStock($locked);
+            $this->lockWarehouses([...$outstanding->pluck('warehouse_id'), $warehouseId]);
+            $variants = $this->lockVariants($locked->items->pluck('variant_id'), 'warehouse_id');
+            foreach ($locked->items as $line) {
+                $variant = $variants->get($line->variant_id);
+                if ($variant->product_id != $line->product_id) {
+                    throw ValidationException::withMessages(['warehouse_id' => 'Biến thể không thuộc sản phẩm trong đơn.']);
+                }
+                $line->setRelation('variant', $variant);
+            }
+            $order->setRelation('items', $locked->items);
+            if ($outstanding->isNotEmpty()) {
+                try {
+                    $this->verifiedShipment($locked);
+                } catch (\DomainException $e) {
+                    throw ValidationException::withMessages(['warehouse_id' => $e->getMessage()]);
+                }
+                if ($outstanding->every(fn ($row) => $row->warehouse_id == $warehouseId)) {
+                    return;
+                }
+                $this->restock($locked, $outstanding, true);
+            }
+            $this->exportItems($locked, $warehouseId);
+        }, 3);
+    }
 
-        if (! $warehouse) {
-            throw ValidationException::withMessages([
-                'warehouse_id' => 'Kho đã chọn không còn hoạt động.',
-            ]);
-        }
-
-        $activeWarehouseIds = $this->activeDeductionWarehouseIds($order);
-        if ($activeWarehouseIds->count() === 1 && (int) $activeWarehouseIds->first() === $warehouse->id) {
-            return;
-        }
-        if ($activeWarehouseIds->isNotEmpty()) {
-            $this->restore($order, byAdmin: true);
-        }
-
-        $order->loadMissing('items.variant');
-
+    private function exportItems(Order $order, int $warehouseId): void
+    {
         foreach ($order->items as $item) {
-            if (! $item->variant_id || ! $item->variant) {
-                throw ValidationException::withMessages([
-                    'warehouse_id' => "Không thể giao '{$item->product_name}': đơn hàng chưa liên kết sản phẩm với biến thể hợp lệ để quản lý tồn kho.",
-                ]);
-            }
-
-            $inventory = Inventory::query()
-                ->where('warehouse_id', $warehouse->id)
-                ->where('product_variant_id', $item->variant_id)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $inventory) {
-                $inventory = Inventory::firstOrCreate(
-                    [
-                        'warehouse_id' => $warehouse->id,
-                        'product_variant_id' => $item->variant_id,
-                    ],
-                    ['quantity' => 0, 'low_stock_threshold' => 5]
-                );
-                $inventory = Inventory::query()
-                    ->whereKey($inventory->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-            }
-
+            $inventory = $this->balance($warehouseId, $item->variant_id);
             $stockBefore = (int) $inventory->quantity;
             $qty = (int) $item->quantity;
 
@@ -129,7 +109,7 @@ class InventoryService
             $this->syncVariantStock($item->variant_id);
 
             StockMovement::create([
-                'warehouse_id' => $warehouse->id,
+                'warehouse_id' => $warehouseId,
                 'product_variant_id' => $item->variant_id,
                 'type' => 'out',
                 'quantity' => -$qty,
@@ -148,13 +128,21 @@ class InventoryService
      */
     public function restore(Order $order, bool $byAdmin = false): void
     {
-        $this->restock($order, $this->outstandingStock($order), $byAdmin);
+        DB::transaction(function () use ($order, $byAdmin) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+            if ($this->hasUnreturnedOrderStock($locked)) {
+                $this->restock($locked, $this->verifiedShipment($locked), $byAdmin);
+            }
+        }, 3);
     }
 
     public function restoreShipment(Order $order): void
     {
         try {
-            $this->restock($order, $this->verifiedShipment($order), true);
+            DB::transaction(function () use ($order) {
+                $locked = Order::lockForUpdate()->findOrFail($order->id);
+                $this->restock($locked, $this->verifiedShipment($locked), true);
+            }, 3);
         } catch (\DomainException $e) {
             throw ValidationException::withMessages(['returned_to_stock' => $e->getMessage()]);
         }
@@ -169,8 +157,11 @@ class InventoryService
     {
         return StockMovement::query()
             ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as quantity')
-            ->where('reference_type', 'order')
-            ->where('reference_id', $order->id)
+            ->where(function ($q) use ($order) {
+                $q->where(fn ($q) => $q->where('reference_type', 'order')->where('reference_id', $order->id))
+                    ->orWhere(fn ($q) => $q->where('reference_type', 'return')->where('type', 'return')
+                        ->whereIn('reference_id', ReturnRequest::select('id')->where('order_id', $order->id)));
+            })
             ->whereIn('type', ['out', 'return'])
             ->groupBy('warehouse_id', 'product_variant_id')
             ->havingRaw('SUM(quantity) < 0')
@@ -180,16 +171,22 @@ class InventoryService
 
     public function restoreReturnedOrder(Order $order, ReturnRequest $returnRequest): void
     {
-        if (StockMovement::query()
-            ->where('reference_type', 'return')
-            ->where('reference_id', $returnRequest->id)
-            ->where('type', 'return')
-            ->exists()
-        ) {
-            return;
-        }
+        DB::transaction(function () use ($order, $returnRequest) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            if ($returnRequest->order_id != $order->id) {
+                throw new \DomainException('Yêu cầu trả hàng không thuộc đơn này.');
+            }
+            if (StockMovement::query()
+                ->where('reference_type', 'return')
+                ->where('reference_id', $returnRequest->id)
+                ->where('type', 'return')
+                ->exists()
+            ) {
+                return;
+            }
 
-        $this->restock($order, $this->verifiedShipment($order), true, $returnRequest);
+            $this->restock($order, $this->verifiedShipment($order), true, $returnRequest);
+        }, 3);
     }
 
     private function verifiedShipment(Order $order): Collection
@@ -223,6 +220,8 @@ class InventoryService
 
     private function restock(Order $order, Collection $movements, bool $byAdmin, ?ReturnRequest $returnRequest = null): void
     {
+        $this->lockWarehouses($movements->pluck('warehouse_id')->all());
+        $this->lockVariants($movements->pluck('product_variant_id'), 'returned_to_stock', true);
         foreach ($movements as $movement) {
             if (! $movement->warehouse_id) {
                 throw new \DomainException('Không thể hoàn kho vì kho đã xuất sản phẩm không còn tồn tại.');
@@ -240,6 +239,9 @@ class InventoryService
 
             $stockBefore = (int) $inventory->quantity;
             $quantity = abs((int) $movement->quantity);
+            if ($stockBefore < 0 || $stockBefore + $quantity > 2147483647) {
+                throw new \DomainException('Tồn kho bất thường, cần đối soát trước khi nhập lại.');
+            }
             $stockAfter = $stockBefore + $quantity;
 
             $inventory->update(['quantity' => $stockAfter]);
@@ -355,25 +357,52 @@ class InventoryService
         });
     }
 
-    /**
-     * Recompute variant.stock = SUM(inventories.quantity).
-     * Nếu stock chuyển từ 0 → >0, gửi email cho các subscriber (sau khi transaction commit).
-     */
-    private function syncVariantStock(int $variantId): void
+    // Global order: document, warehouses by ID, variants by ID, inventory rows.
+    private function lockWarehouses(array $ids): void
     {
-        $variant = ProductVariant::find($variantId);
-        $stockBefore = $variant ? (int) $variant->stock : 0;
-
-        $sum = (int) Inventory::where('product_variant_id', $variantId)->sum('quantity');
-        ProductVariant::where('id', $variantId)->update(['stock' => $sum]);
-
-        // 0 → >0: có hàng trở lại → gửi mail alert
-        if ($stockBefore === 0 && $sum > 0) {
-            // Chạy sau khi transaction commit để mail fail không rollback inventory
-            DB::afterCommit(function () use ($variantId) {
-                $this->notifyStockAlerts($variantId);
-            });
+        $rows = Warehouse::whereKey($ids)->orderBy('id')->lockForUpdate()->get();
+        if ($rows->count() !== count(array_unique($ids)) || $rows->contains(fn ($row) => ! $row->is_active)) {
+            throw ValidationException::withMessages(['warehouse_id' => 'Kho đã chọn không tồn tại hoặc đã ngừng hoạt động.']);
         }
+    }
+
+    private function lockVariants(Collection $ids, string $field, bool $includeDeleted = false): Collection
+    {
+        $rows = ProductVariant::withTrashed($includeDeleted)->whereKey($ids->all())
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        if ($rows->count() !== $ids->unique()->count() || (! $includeDeleted && $rows->load('product')->contains(fn ($v) => ! $v->product))) {
+            throw ValidationException::withMessages([$field => 'Sản phẩm hoặc biến thể đã bị xóa hoặc không còn khả dụng.']);
+        }
+
+        return $rows;
+    }
+
+    private function balance(int $warehouseId, int $variantId): Inventory
+    {
+        $key = ['warehouse_id' => $warehouseId, 'product_variant_id' => $variantId];
+
+        return Inventory::where($key)->lockForUpdate()->first() ?? Inventory::create($key + ['quantity' => 0]);
+    }
+
+    // A locking read also sees commits made after a MySQL REPEATABLE READ snapshot.
+    private function totalStock(int $variantId): int
+    {
+        $rows = Inventory::where('product_variant_id', $variantId)->orderBy('warehouse_id')->lockForUpdate()->get(['quantity']);
+        if ($rows->contains(fn ($row) => $row->quantity < 0) || $rows->sum('quantity') > 2147483647) {
+            throw ValidationException::withMessages(['quantity' => 'Tồn kho bất thường, cần đối soát trước khi tiếp tục.']);
+        }
+
+        return (int) $rows->sum('quantity');
+    }
+
+    private function syncVariantStock(int $variantId, bool $queue = false): void
+    {
+        $variant = ProductVariant::withTrashed()->lockForUpdate()->findOrFail($variantId);
+        $sum = $this->totalStock($variantId);
+        if (! $variant->stock && $sum > 0) {
+            DB::afterCommit(fn () => $this->notifyStockAlerts($variantId, $queue));
+        }
+        $variant->update(['stock' => $sum]);
     }
 
     /**

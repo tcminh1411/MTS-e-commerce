@@ -61,6 +61,42 @@ class InventoryServiceTest extends TestCase
         ]);
     }
 
+    public function test_short_second_line_rolls_back_the_whole_shipment(): void
+    {
+        [$order,$variant] = $this->makeOrderWithVariant(2);
+        $warehouse = $this->makeWarehouse('ROLLBACK');
+        $other = $this->makeVariant();
+        $line = $order->items->first()->replicate();
+        $line->fill(['variant_id' => $other->id, 'product_id' => $other->product_id])->save();
+        $variant->update(['stock' => 5]);
+        $warehouse->inventories()->create(['product_variant_id' => $variant->id, 'quantity' => 5]);
+        try {
+            app(InventoryService::class)->deduct($order, $warehouse->id);
+            $this->fail('Expected a stock shortage');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('warehouse_id', $e->errors());
+        }
+        $this->assertSame(5, $variant->fresh()->stock);
+        $this->assertSame(5, Inventory::sole()->quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_return_request_and_order_cannot_both_restock_the_same_shipment(): void
+    {
+        [$order,$variant] = $this->makeOrderWithVariant(2);
+        $warehouse = $this->makeWarehouse('RETURN');
+        $warehouse->inventories()->create(['product_variant_id' => $variant->id, 'quantity' => 5]);
+        $service = app(InventoryService::class);
+        $service->deduct($order, $warehouse->id);
+        $return = $order->returnRequest()->create(['reason' => 'Trả đủ hàng', 'status' => 'approved']);
+        $service->restoreReturnedOrder($order, $return);
+        $service->restore($order);
+        $this->assertFalse($service->hasUnreturnedOrderStock($order));
+        $this->assertSame(5, $variant->fresh()->stock);
+        $this->assertSame(5, Inventory::sole()->quantity);
+        $this->assertSame(1, StockMovement::where('type', 'return')->count());
+    }
+
     public function test_deduct_reduces_inventory_and_writes_movement(): void
     {
         [$order, $variant] = $this->makeOrderWithVariant(qty: 2);

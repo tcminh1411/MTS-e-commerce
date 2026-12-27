@@ -104,7 +104,7 @@ class OrderController extends Controller
         $warehouses = Warehouse::query()
             ->where('is_active', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'code']);
+            ->get(['id', 'name', 'code', 'is_active']);
 
         $stockException = in_array($order->status, ['pending', 'confirmed'], true)
             && $inventoryService->hasUnreturnedOrderStock($order);
