@@ -163,10 +163,10 @@ class ImportReceiptController extends Controller
     public function cancel(Request $request, ImportReceipt $import_receipt)
     {
         $data = $request->validate([
-            'reason' => ['nullable', 'string', 'max:1000'],
-        ]);
+            'reason' => ['required', 'string', 'max:1000'],
+        ], ['reason.required' => 'Vui lòng nhập lý do hủy phiếu.', 'reason.max' => 'Lý do hủy không quá 1000 ký tự.']);
 
-        $this->service->cancel($import_receipt, Auth::user(), $data['reason'] ?? null);
+        $this->service->cancel($import_receipt, Auth::user(), $data['reason']);
 
         return redirect()
             ->route('admin.import_receipts.show', $import_receipt)
@@ -183,7 +183,10 @@ class ImportReceiptController extends Controller
             'confirmer:id,full_name',
         ]);
 
-        return view('admin.import_receipts.show', ['receipt' => $import_receipt]);
+        return view('admin.import_receipts.show', [
+            'receipt' => $import_receipt,
+            'canCancel' => auth()->user()->can('import-receipt.cancel') && $this->service->canCancel($import_receipt),
+        ]);
     }
 
     /**

@@ -48,6 +48,14 @@ class StockMovement extends Model
         'stock_after' => 'integer',
     ];
 
+    public function matchesReceipt(int $warehouseId, int $quantity, int $total, ?string $cost): bool
+    {
+        return $this->warehouse_id == $warehouseId && $this->type === 'in'
+            && $this->quantity === $quantity && $this->stock_after - $this->stock_before === $quantity
+            && $this->variant_stock_before !== null && $this->variant_stock_before + $quantity === $total
+            && $this->cost_after !== null && $this->cost_after === $cost;
+    }
+
     public function createdByAdmin(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'created_by_admin_id', 'user_id');

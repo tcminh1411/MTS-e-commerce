@@ -140,6 +140,9 @@ class ImportReceiptControllerTest extends TestCase
             'product_variant_id' => $variant->id,
             'quantity' => 2,
         ]);
+        $this->get(route('admin.import_receipts.show', $receipt))->assertOk()->assertViewHas('canCancel', true);
+        $this->post(route('admin.import_receipts.cancel', $receipt))->assertSessionHasErrors('reason');
+        $this->assertTrue($receipt->fresh()->isCompleted());
         Notification::assertSentTo(
             $notificationRecipient,
             AdminActivityNotification::class,

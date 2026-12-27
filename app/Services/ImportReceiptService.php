@@ -6,6 +6,7 @@ use App\Models\Admin;
 use App\Models\ImportReceipt;
 use App\Models\ImportReceiptDetail;
 use App\Models\ProductVariant;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +113,28 @@ class ImportReceiptService
 
             return $receipt->fresh('details');
         }, 3);
+    }
+
+    /** Read-only preview. The write path checks again under row locks. */
+    public function canCancel(ImportReceipt $receipt): bool
+    {
+        if (! $receipt->isCompleted() || ! $receipt->warehouse?->is_active || $receipt->details->isEmpty()) {
+            return false;
+        }
+        $history = StockMovement::where('reference_type', 'import_receipt')
+            ->where('reference_id', $receipt->id)->get()->keyBy('product_variant_id');
+        $variants = ProductVariant::withTrashed()->with('balances')->whereKey($receipt->details->pluck('product_variant_id')->all())
+            ->get()->keyBy('id');
+
+        return $variants->count() === $receipt->details->count() && $history->count() === $variants->count()
+            && $receipt->details->every(function ($line) use ($variants, $history, $receipt) {
+                $variant = $variants[$line->product_variant_id];
+                $balance = $variant->balances->firstWhere('warehouse_id', $receipt->warehouse_id);
+
+                return $balance && $balance->quantity >= $line->quantity && $history->get($variant->id)?->matchesReceipt(
+                    $receipt->warehouse_id, $line->quantity, $variant->balances->sum('quantity'), $variant->cost_price
+                );
+            });
     }
 
     public function cancel(ImportReceipt $receipt, User $user, ?string $reason = null): ImportReceipt

@@ -126,6 +126,7 @@ class ReceiptLifecycleTest extends TestCase
     {
         $receipt = $this->service->confirm($this->draft(), $this->approver);
         StockMovement::query()->update(['variant_stock_before' => null]);
+        $this->assertFalse($this->service->canCancel($receipt));
         $this->rejected('details', fn () => $this->service->cancel($receipt, $this->approver));
         $this->assertTrue($receipt->fresh()->isCompleted());
         $this->assertSame(3, Inventory::sole()->quantity);

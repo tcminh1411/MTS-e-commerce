@@ -448,10 +448,7 @@ class InventoryService
             }
             if ($reverse) {
                 $original = $history->firstWhere('product_variant_id', $variant->id);
-                if (! $original || $original->warehouse_id != $receipt->warehouse_id || $original->type !== 'in'
-                    || $original->quantity !== $qty || $original->stock_after - $original->stock_before !== $qty
-                    || $original->variant_stock_before === null || $original->variant_stock_before + $qty !== $before
-                    || $original->cost_after !== $variant->cost_price) {
+                if (! $original?->matchesReceipt($receipt->warehouse_id, $qty, $before, $variant->cost_price)) {
                     throw ValidationException::withMessages(['details' => "Không thể đảo chính xác tồn và giá vốn của {$variant->sku}. Vui lòng đối soát phiếu và các giao dịch phát sinh."]);
                 }
                 $cost = $original->cost_before;
