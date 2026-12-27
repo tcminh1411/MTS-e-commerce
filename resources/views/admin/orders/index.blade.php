@@ -8,7 +8,7 @@
 
     {{-- ==================== FILTER ==================== --}}
     <div class="rounded-lg sm:rounded-xl bg-white p-3 sm:p-4 shadow">
-        <x-admin.filter-panel :fields="['status', 'payment_status', 'payment_method', 'date_from', 'date_to']" placeholder="Mã đơn / SĐT / Tên / Email" search-name="search">
+        <x-admin.filter-panel :fields="['status', 'payment_status', 'payment_method', 'date_from', 'date_to', 'cod_reconciliation']" placeholder="Mã đơn / SĐT / Tên / Email" search-name="search">
             <div class="min-w-0">
                 <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Trạng thái đơn
                 </x-admin.label>
@@ -35,6 +35,10 @@
                 </x-admin.select>
             </div>
             <x-admin.list-filter name="payment_method" label="Phương thức" :options="['cod' => 'COD', 'vnpay' => 'VNPay']" />
+            <label class="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" name="cod_reconciliation" value="1" @checked(($filters['cod_reconciliation'] ?? false))>
+                Chờ đối soát COD ({{ $codReconciliationCount }})
+            </label>
             <x-admin.list-filter name="date_from" label="Ngày tạo từ" kind="date" />
             <x-admin.list-filter name="date_to" label="Đến ngày" kind="date" />
         </x-admin.filter-panel>
@@ -100,6 +104,7 @@
                         </td>
                         <td data-sort-value="{{ $o->payment_status }}"
                             class="hidden md:table-cell px-4 py-3 text-center">
+                            @if ($o->awaitingCod()) <span class="block text-xs text-amber-700">Chờ đối soát COD</span> @endif
                             <x-admin.order-status :value="$o->payment_status" :labels="$paymentStatuses" layout="table" />
                             <div class="text-gray-500 mt-1 uppercase text-xs sm:text-sm">
                                 {{ $o->payment_method }}
@@ -131,7 +136,8 @@
                                         title="{{ $o->recipient_name }}">
                                         {{ $o->recipient_name }}
                                     </div>
-                                    <x-admin.order-status :value="$o->payment_status" :labels="$paymentStatuses" layout="compact" />
+                                    @if ($o->awaitingCod()) <span class="block text-xs text-amber-700">Chờ đối soát COD</span> @endif
+                            <x-admin.order-status :value="$o->payment_status" :labels="$paymentStatuses" layout="compact" />
                                 </div>
 
                                 <div

@@ -157,7 +157,7 @@
                             <x-admin.label class="block font-medium text-gray-600 mb-1 text-xs sm:text-sm">Số tiền hoàn
                                 (₫) *</x-admin.label>
                             <x-admin.input type="number" name="refund_amount"
-                                value="{{ old('refund_amount', $return->order->total) }}" min="0"
+                                value="{{ old('refund_amount', $return->order->total) }}" min="1"
                                 max="{{ $return->order->total }}" required
                                 class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 text-sm" />
                             @error ('refund_amount')
@@ -231,11 +231,15 @@
                     <h2 class="font-semibold mb-3 text-blue-700">
                         Đánh dấu đã hoàn tiền
                     </h2>
-                    @if ($return->order->payment_status === 'paid')
+                    @if (in_array($return->order->payment_status, ['paid', 'partially_refunded']))
                     <p class="text-gray-500 mb-3 text-xs sm:text-sm">Sau khi chuyển khoản / hoàn tiền mặt cho khách, bấm
                         nút dưới
                         để đánh dấu đơn đã hoàn.</p>
                     <form method="POST" action="{{ route('admin.orders.returns.markRefunded', $return) }}">
+                        <label class="my-3 flex gap-2 text-sm">
+                            <input type="checkbox" name="returned_to_stock" value="1">
+                            Đã nhận đủ hàng đạt điều kiện nhập kho. Bỏ chọn nếu chỉ hoàn tiền hoặc hàng thiếu, hỏng.
+                        </label>
                         @csrf
                         @method ('PATCH')
                         <button type="submit"

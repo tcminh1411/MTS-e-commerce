@@ -9,7 +9,7 @@
         'cancelled' => 'bg-red-600 text-white',
         'unpaid' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300',
         'paid' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600',
-        'refunded' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500',
+        'partially_refunded', 'refunded' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500',
         default => 'bg-gray-100 text-gray-700',
     };
     $label = $labels[$value] ?? $value;

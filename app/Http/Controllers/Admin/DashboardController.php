@@ -10,6 +10,7 @@ use App\Models\OrderItem;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -39,7 +40,8 @@ class DashboardController extends Controller
         }
 
         // Chỉ tính doanh thu từ đơn đã hoàn tất và đã thanh toán.
-        $paidValues = ['paid', 'completed'];
+        $paidValues = ['paid', 'completed', 'partially_refunded'];
+        $net = 'orders.total - COALESCE((SELECT SUM(r.amount) FROM order_refunds r WHERE r.order_id = orders.id), 0)';
 
         $totalRevenue = 0;
         $totalCogs = 0;
@@ -61,7 +63,7 @@ class DashboardController extends Controller
         $totalRevenue = (int) Order::where('status', 'completed')
             ->whereIn('payment_status', $paidValues)
             ->whereBetween('placed_at', [$startDate, $endDate])
-            ->sum('total');
+            ->sum(DB::raw($net));
 
         $totalOrders = Order::where('status', 'completed')
             ->whereIn('payment_status', $paidValues)
@@ -96,9 +98,10 @@ class DashboardController extends Controller
         $groupByMonth = $days > 62;
 
         if ($groupByMonth) {
+            $month = DB::getDriverName() === 'sqlite' ? "strftime('%Y-%m', placed_at)" : "DATE_FORMAT(placed_at, '%Y-%m')";
             $revenueRaw = Order::where('status', 'completed')->whereIn('payment_status', $paidValues)
                 ->whereBetween('placed_at', [$startDate, $endDate])
-                ->selectRaw('DATE_FORMAT(placed_at, "%Y-%m") as d, SUM(total) as total')
+                ->selectRaw($month.' as d, SUM('.$net.') as total')
                 ->groupBy('d')->pluck('total', 'd');
             $avgCogsRatio = $totalRevenue > 0 ? $totalCogs / $totalRevenue : 0;
             for ($i = 0; $i < 12; $i++) {
@@ -112,7 +115,7 @@ class DashboardController extends Controller
         } else {
             $revenueRaw = Order::where('status', 'completed')->whereIn('payment_status', $paidValues)
                 ->whereBetween('placed_at', [$startDate, $endDate])
-                ->selectRaw('DATE(placed_at) as d, SUM(total) as total')
+                ->selectRaw('DATE(placed_at) as d, SUM('.$net.') as total')
                 ->groupBy('d')->pluck('total', 'd');
             $avgCogsRatio = $totalRevenue > 0 ? $totalCogs / $totalRevenue : 0;
             for ($i = 0; $i < $days; $i++) {
@@ -140,8 +143,9 @@ class DashboardController extends Controller
         $topProductsData = $topProducts->pluck('total_qty')->map(fn ($v) => (int) $v)->all();
 
         if ($groupByMonth) {
+            $month = DB::getDriverName() === 'sqlite' ? "strftime('%Y-%m', created_at)" : "DATE_FORMAT(created_at, '%Y-%m')";
             $userRaw = User::whereBetween('created_at', [$startDate, $endDate])
-                ->selectRaw('DATE_FORMAT(created_at, "%Y-%m") as d, COUNT(*) as c')->groupBy('d')->pluck('c', 'd');
+                ->selectRaw($month.' as d, COUNT(*) as c')->groupBy('d')->pluck('c', 'd');
             for ($i = 0; $i < 12; $i++) {
                 $date = $startDate->copy()->addMonths($i);
                 $userLabels[] = $date->format('m/Y');

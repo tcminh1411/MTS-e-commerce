@@ -281,6 +281,9 @@
         {{-- Form đổi trạng thái --}}
         <div id="order-status" class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 scroll-mt-16">
             <h2 class="font-semibold mb-3">Cập nhật trạng thái</h2>
+            @if ($stockException)
+                <p role="alert" class="mb-3 text-sm text-amber-700">Không thể hủy vì còn hàng đã xuất kho. Hãy kiểm tra lịch sử tồn kho và xử lý ngoại lệ.</p>
+            @endif
             @if (count($availableStatuses) > 1)
             <form method="POST" action="{{ route('admin.orders.updateStatus', $order) }}"
                 x-data="{ toStatus: @js(old('to_status', $order->status)) }">
@@ -298,12 +301,31 @@
                     </option>
                     @endforeach
                 </x-admin.select>
+                <div x-show="toStatus === 'cancelled'" x-cloak class="mb-3" style="display:none">
+                    <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Lý do hủy (bắt buộc)</x-admin.label>
+                    <textarea name="cancellation_reason" minlength="5" maxlength="1000" x-bind:required="toStatus === 'cancelled'"
+                        class="w-full border rounded-lg px-3 py-2 text-sm" rows="3">{{ old('cancellation_reason') }}</textarea>
+                    @error('cancellation_reason') <x-admin.error>{{ $message }}</x-admin.error> @enderror
+                    @if ($order->status === 'shipping')
+                    <label class="mt-3 flex gap-2 text-sm">
+                        <input type="checkbox" name="returned_to_stock" value="1" x-bind:required="toStatus === 'cancelled'" :disabled="toStatus !== 'cancelled'">
+                        Đã nhận đủ hàng và hàng đủ điều kiện nhập lại kho xuất
+                    </label>
+                    @error('returned_to_stock') <x-admin.error>{{ $message }}</x-admin.error> @enderror
+                    @endif
+                </div>
+                @if ($order->status === 'shipping' && $order->canCollectCod() && auth()->user()->can('order.refund') && isset($availableStatuses['completed']))
+                <label x-show="toStatus === 'completed'" x-cloak class="mb-3 flex gap-2 text-sm">
+                    <input type="checkbox" name="collect_cod" value="1" :disabled="toStatus !== 'completed'">
+                    Tôi đã thu đủ {{ number_format($order->total, 0, ',', '.') }} ₫ COD và xác nhận hoàn thành đơn
+                </label>
+                @endif
                 @error ('to_status')
                 <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
                 <p class="mb-3 hidden text-gray-500 text-xs sm:text-sm md:block">
                     Trạng thái đơn hàng phải đi theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Có thể
-                    hủy đơn ở bất kỳ bước nào.
+                    hủy đơn trước khi hoàn thành.
                 </p>
 
                 <div x-show="toStatus === 'shipping'" x-cloak class="mb-3" style="display: none">
@@ -358,26 +380,18 @@
 
         {{-- Form đổi payment status --}}
         <div id="order-payment" class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 scroll-mt-16">
-            <h2 class="font-semibold mb-3">Cập nhật thanh toán</h2>
+            <h2 class="font-semibold mb-3">Thanh toán và hoàn tiền</h2>
+            <p class="mb-2 text-sm">{{ $paymentStatuses[$order->payment_status] ?? $order->payment_status }}</p>
+            @if ($order->awaitingCod())
+                <p class="mb-2 text-sm text-amber-700">Chờ đối soát COD</p>
+            @endif
             @can('order.refund')
+            @if ($order->canCollectCod())
             <form method="POST" action="{{ route('admin.orders.updatePaymentStatus', $order) }}">
                 @csrf
                 @method ('PATCH')
 
-                <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm">Trạng thái thanh toán</x-admin.label>
-                <x-admin.select name="payment_status"
-                    class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 mb-3 text-sm">
-                    @foreach ($paymentStatuses as $key => $label)
-                    <option value="{{ $key }}" @disabled (($key === 'refunded' && $order->payment_status === 'unpaid') || ($order->payment_method === 'vnpay' && $key !== 'refunded' && $key !== $order->payment_status))
-                        @selected ($order->payment_status === $key)
-                        >
-                        {{ $label }}
-                        @if ($order->payment_status === $key)
-                        (hiện tại)
-                        @endif
-                    </option>
-                    @endforeach
-                </x-admin.select>
+                <input type="hidden" name="payment_status" value="paid">
                 @error ('payment_status')
                 <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
                 @enderror
@@ -392,16 +406,37 @@
 
                 <button type="submit"
                     class="w-full px-3 py-2 rounded-lg sm:rounded-xl bg-green-600 text-white hover:bg-green-700 text-xs sm:text-sm min-h-10 sm:w-auto">
-                    Cập nhật thanh toán
+                    Xác nhận đã thu đủ tiền COD
                 </button>
             </form>
-            @else
-            <div class="text-gray-500 italic text-xs sm:text-sm">
-                Chỉ admin có quyền đổi trạng thái thanh toán.<br />
-                Hiện tại:
-                <strong
-                    class="not-italic text-gray-800">{{ $paymentStatuses[$order->payment_status] ?? $order->payment_status }}</strong>
-            </div>
+            @endif
+            @foreach ($refunds as $refund)
+                <p class="my-2 break-words text-sm">{{ $refund->created_at }} · {{ $refund->reference }} · {{ number_format($refund->amount, 0, ',', '.') }} ₫ · {{ $refund->note }}</p>
+            @endforeach
+            @if (in_array($order->status, ['completed', 'cancelled']) && in_array($order->payment_status, ['paid', 'partially_refunded']))
+                @if ($order->returnRequest?->status === 'approved')
+                    <a class="text-indigo-700 underline" href="{{ route('admin.orders.returns.show', $order->returnRequest) }}">Xử lý yêu cầu trả hàng đã duyệt</a>
+                @else
+                    <form method="POST" action="{{ route('admin.orders.refund', $order) }}" class="space-y-3 text-sm">
+                        @csrf
+                        <p>Ghi nhận hoàn tiền riêng, không nhập kho. Còn có thể hoàn {{ number_format($order->total - $refunds->sum('amount'), 0, ',', '.') }} ₫.</p>
+                        <label class="block">Số tiền (₫)
+                            <input class="w-full rounded-lg border p-2" name="amount" type="number" min="1" max="{{ $order->total - $refunds->sum('amount') }}" required>
+                        </label>
+                        <label class="block">Mã giao dịch hoặc phiếu chi
+                            <input class="w-full rounded-lg border p-2" name="reference" maxlength="90" required>
+                        </label>
+                        <label class="block">Lý do hoàn tiền
+                            <textarea class="w-full rounded-lg border p-2" name="reason" maxlength="500" required></textarea>
+                        </label>
+                        <label class="flex gap-2"><input type="checkbox" name="confirmed" value="1" required> Tôi đã hoàn số tiền trên cho khách</label>
+                        @foreach (['amount', 'reference', 'reason', 'confirmed'] as $field)
+                            @error($field) <x-admin.error>{{ $message }}</x-admin.error> @enderror
+                        @endforeach
+                        <button class="min-h-10 rounded-lg bg-indigo-700 px-3 py-2 text-white">Ghi nhận hoàn tiền</button>
+                    </form>
+                @endif
+            @endif
             @endcan
         </div>
 

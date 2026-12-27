@@ -10,6 +10,8 @@
                 Cửa hàng đã nhận thông tin giao dịch và đang đối soát. Vui lòng không thanh toán lại.
             @elseif ($state === 'failed')
                 Giao dịch chưa thành công. Bạn có thể thử lại trong chi tiết đơn trước khi hết hạn.
+            @elseif ($order->payment_status === 'partially_refunded')
+                Đơn hàng đã được hoàn tiền một phần.
             @elseif ($order->status === 'cancelled')
                 Đơn đã hủy. Nếu tài khoản đã bị trừ tiền, hãy liên hệ cửa hàng.
             @elseif ($order->payment_status === 'refunded')

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Admin;
 use App\Mail\StockAvailableMail;
+use App\Models\Admin;
 use App\Models\ImportReceipt;
 use App\Models\Inventory;
 use App\Models\Order;
@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 
 class InventoryService
 {
@@ -55,8 +54,7 @@ class InventoryService
             $onHand = $stock->get($warehouse->id, collect())->pluck('quantity', 'product_variant_id');
             $deducted = $reserved->get($warehouse->id, collect())->pluck('net_quantity', 'product_variant_id');
 
-            return $required->every(fn ($qty, $id) =>
-                (int) $onHand->get($id, 0) + abs((int) $deducted->get($id, 0)) >= $qty
+            return $required->every(fn ($qty, $id) => (int) $onHand->get($id, 0) + abs((int) $deducted->get($id, 0)) >= $qty
             );
         })->pluck('id')->all();
     }
@@ -121,7 +119,7 @@ class InventoryService
             if ($qty > $stockBefore) {
                 throw ValidationException::withMessages([
                     'warehouse_id' => "Sản phẩm '{$item->product_name}' không đủ tồn kho tại kho đã chọn. "
-                        . "Cần {$qty}, chỉ còn {$stockBefore}.",
+                        ."Cần {$qty}, chỉ còn {$stockBefore}.",
                 ]);
             }
 
@@ -150,7 +148,26 @@ class InventoryService
      */
     public function restore(Order $order, bool $byAdmin = false): void
     {
-        $movements = StockMovement::query()
+        $this->restock($order, $this->outstandingStock($order), $byAdmin);
+    }
+
+    public function restoreShipment(Order $order): void
+    {
+        try {
+            $this->restock($order, $this->verifiedShipment($order), true);
+        } catch (\DomainException $e) {
+            throw ValidationException::withMessages(['returned_to_stock' => $e->getMessage()]);
+        }
+    }
+
+    public function hasUnreturnedOrderStock(Order $order): bool
+    {
+        return $this->activeDeductionWarehouseIds($order)->isNotEmpty();
+    }
+
+    private function outstandingStock(Order $order): Collection
+    {
+        return StockMovement::query()
             ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as quantity')
             ->where('reference_type', 'order')
             ->where('reference_id', $order->id)
@@ -159,42 +176,6 @@ class InventoryService
             ->havingRaw('SUM(quantity) < 0')
             ->get();
 
-        foreach ($movements as $movement) {
-            if (! $movement->warehouse_id) {
-                throw new RuntimeException('Không thể hoàn kho vì kho đã xuất sản phẩm không còn tồn tại.');
-            }
-
-            $inventory = Inventory::query()
-                ->where('warehouse_id', $movement->warehouse_id)
-                ->where('product_variant_id', $movement->product_variant_id)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $inventory) {
-                throw new RuntimeException('Không tìm thấy tồn kho của kho đã xuất sản phẩm.');
-            }
-
-            $stockBefore = (int) $inventory->quantity;
-            $quantity = abs((int) $movement->quantity);
-            $stockAfter = $stockBefore + $quantity;
-
-            $inventory->update(['quantity' => $stockAfter]);
-            $this->syncVariantStock((int) $movement->product_variant_id);
-
-            StockMovement::create([
-                'warehouse_id' => $movement->warehouse_id,
-                'product_variant_id' => $movement->product_variant_id,
-                'type' => 'return',
-                'quantity' => $quantity,
-                'stock_before' => $stockBefore,
-                'stock_after' => $stockAfter,
-                'reference_type' => 'order',
-                'reference_id' => $order->id,
-                'note' => "Hoàn kho do hủy đơn {$order->order_number}",
-                'created_by_user_id' => $byAdmin ? null : Auth::id(),
-                'created_by_admin_id' => $byAdmin ? Admin::record(Auth::id()) : null,
-            ]);
-        }
     }
 
     public function restoreReturnedOrder(Order $order, ReturnRequest $returnRequest): void
@@ -208,41 +189,43 @@ class InventoryService
             return;
         }
 
+        $this->restock($order, $this->verifiedShipment($order), true, $returnRequest);
+    }
+
+    private function verifiedShipment(Order $order): Collection
+    {
         $order->loadMissing('items');
-        if ($order->items->isEmpty() || $order->items->contains(fn($item) => ! $item->variant_id)) {
-            throw new RuntimeException('Không thể nhập hàng hoàn vì đơn có sản phẩm chưa được quản lý theo biến thể.');
+        if ($order->items->isEmpty() || $order->items->contains(fn ($item) => ! $item->variant_id)) {
+            throw new \DomainException('Không thể nhập hàng hoàn vì đơn có sản phẩm chưa được quản lý theo biến thể.');
         }
 
         $expectedQuantities = $order->items
             ->groupBy('variant_id')
-            ->map(fn($items) => (int) $items->sum('quantity'));
+            ->map(fn ($items) => (int) $items->sum('quantity'));
 
-        $movements = StockMovement::query()
-            ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) as quantity')
-            ->where('reference_type', 'order')
-            ->where('reference_id', $order->id)
-            ->whereIn('type', ['out', 'return'])
-            ->groupBy('warehouse_id', 'product_variant_id')
-            ->havingRaw('SUM(quantity) < 0')
-            ->get();
-
+        $movements = $this->outstandingStock($order);
         $deductedQuantities = $movements
-            ->groupBy(fn($m) => (int) $m->product_variant_id)
-            ->map(fn($variantMovements) => (int) abs($variantMovements->sum('quantity')));
+            ->groupBy(fn ($m) => (int) $m->product_variant_id)
+            ->map(fn ($variantMovements) => (int) abs($variantMovements->sum('quantity')));
 
         if ($deductedQuantities->count() !== $expectedQuantities->count()) {
-            throw new RuntimeException('Không thể nhập hàng hoàn vì lịch sử xuất kho không khớp với sản phẩm trong đơn.');
+            throw new \DomainException('Không thể nhập hàng hoàn vì lịch sử xuất kho không khớp với sản phẩm trong đơn.');
         }
 
         foreach ($expectedQuantities as $variantId => $quantity) {
             if ((int) ($deductedQuantities[$variantId] ?? 0) !== $quantity) {
-                throw new RuntimeException('Không thể nhập hàng hoàn vì lịch sử xuất kho không khớp với sản phẩm trong đơn.');
+                throw new \DomainException('Không thể nhập hàng hoàn vì lịch sử xuất kho không khớp với sản phẩm trong đơn.');
             }
         }
 
+        return $movements;
+    }
+
+    private function restock(Order $order, Collection $movements, bool $byAdmin, ?ReturnRequest $returnRequest = null): void
+    {
         foreach ($movements as $movement) {
             if (! $movement->warehouse_id) {
-                throw new RuntimeException('Không thể nhập hàng hoàn vì kho đã xuất sản phẩm không còn tồn tại.');
+                throw new \DomainException('Không thể hoàn kho vì kho đã xuất sản phẩm không còn tồn tại.');
             }
 
             $inventory = Inventory::query()
@@ -252,7 +235,7 @@ class InventoryService
                 ->first();
 
             if (! $inventory) {
-                throw new RuntimeException('Không tìm thấy tồn kho của kho đã xuất sản phẩm.');
+                throw new \DomainException('Không tìm thấy tồn kho của kho đã xuất sản phẩm.');
             }
 
             $stockBefore = (int) $inventory->quantity;
@@ -269,10 +252,11 @@ class InventoryService
                 'quantity' => $quantity,
                 'stock_before' => $stockBefore,
                 'stock_after' => $stockAfter,
-                'reference_type' => 'return',
-                'reference_id' => $returnRequest->id,
-                'note' => "Nhập lại kho do hoàn đơn {$order->order_number}",
-                'created_by_admin_id' => Admin::record(Auth::id()),
+                'reference_type' => $returnRequest ? 'return' : 'order',
+                'reference_id' => $returnRequest?->id ?? $order->id,
+                'note' => $returnRequest ? "Nhập lại kho do hoàn đơn {$order->order_number}" : "Hoàn kho do hủy đơn {$order->order_number}",
+                'created_by_user_id' => $byAdmin ? null : Auth::id(),
+                'created_by_admin_id' => $byAdmin ? Admin::record(Auth::id()) : null,
             ]);
         }
     }
@@ -435,13 +419,7 @@ class InventoryService
 
     private function activeDeductionWarehouseIds(Order $order): Collection
     {
-        return StockMovement::query()
-            ->selectRaw('warehouse_id, product_variant_id')
-            ->where('reference_type', 'order')
-            ->where('reference_id', $order->id)
-            ->whereIn('type', ['out', 'return'])
-            ->groupBy('warehouse_id', 'product_variant_id')
-            ->havingRaw('SUM(quantity) < 0')
+        return $this->outstandingStock($order)
             ->pluck('warehouse_id')
             ->unique()
             ->values();
@@ -542,7 +520,7 @@ class InventoryService
             'stock_after' => $stockAfter,
             'reference_type' => $referenceType,
             'reference_id' => $referenceId,
-            'note' => $note . ' — ' . $quantity . ' × ' . number_format($unitCost, 0, ',', '.') . 'đ',
+            'note' => $note.' — '.$quantity.' × '.number_format($unitCost, 0, ',', '.').'đ',
             'created_by_admin_id' => Admin::record($userId),
         ]);
 

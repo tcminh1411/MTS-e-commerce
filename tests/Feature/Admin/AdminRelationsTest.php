@@ -77,7 +77,7 @@ class AdminRelationsTest extends TestCase
         $this->actingAs($buyer)->patch($url, ['to_status' => 'confirmed'])->assertForbidden();
         $this->assertNull($order->fresh()->processed_by_admin_id);
         $this->actingAs($first)->patch($url, ['to_status' => 'confirmed'])->assertSessionHasNoErrors();
-        $this->actingAs($second)->patch($url, ['to_status' => 'cancelled'])->assertSessionHasNoErrors();
+        $this->actingAs($second)->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách yêu cầu hủy'])->assertSessionHasNoErrors();
         $order->refresh();
         $this->assertTrue($order->user->is($buyer));
         $this->assertSame($first->id, $order->processor->user_id);

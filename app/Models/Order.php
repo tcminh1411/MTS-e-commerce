@@ -12,6 +12,18 @@ class Order extends Model
 {
     use HasFactory;
 
+    public const PAYMENT_STATUSES = [
+        'unpaid' => 'Chưa thanh toán',
+        'paid' => 'Đã thanh toán',
+        'partially_refunded' => 'Đã hoàn một phần',
+        'refunded' => 'Đã hoàn tiền',
+    ];
+
+    public function paymentLabel(): string
+    {
+        return $this->awaitingCod() ? 'Chờ đối soát COD' : (self::PAYMENT_STATUSES[$this->payment_status] ?? $this->payment_status);
+    }
+
     protected $fillable = [
         'processed_by_admin_id',
         'order_number',
@@ -59,6 +71,21 @@ class Order extends Model
         return $this->hasMany(PaymentTransaction::class);
     }
 
+    public function canCollectCod(): bool
+    {
+        return $this->payment_method === 'cod' && $this->payment_status === 'unpaid' && $this->status !== 'cancelled';
+    }
+
+    public function awaitingCod(): bool
+    {
+        return $this->canCollectCod() && $this->status === 'completed';
+    }
+
+    public function canProgress(): bool
+    {
+        return $this->payment_method !== 'vnpay' || $this->payment_status === 'paid';
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
@@ -98,6 +125,7 @@ class Order extends Model
     {
         return $this->hasMany(Review::class);
     }
+
     protected static function booted(): void
     {
         // Tự động cộng/trừ sold_count khi trạng thái đơn hàng thay đổi
@@ -106,7 +134,7 @@ class Order extends Model
             if ($order->wasChanged('status') && $order->status === 'completed') {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
-                        \App\Models\Product::where('id', $item->product_id)->increment('sold_count', $item->quantity);
+                        Product::where('id', $item->product_id)->increment('sold_count', $item->quantity);
                     }
                 }
             }
@@ -116,7 +144,7 @@ class Order extends Model
                 && $order->status === 'cancelled') {
                 foreach ($order->items as $item) {
                     if ($item->product_id) {
-                        \App\Models\Product::where('id', $item->product_id)->decrement('sold_count', $item->quantity);
+                        Product::where('id', $item->product_id)->decrement('sold_count', $item->quantity);
                     }
                 }
             }

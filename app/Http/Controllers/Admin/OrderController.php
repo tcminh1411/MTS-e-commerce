@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\Admin;
 use App\Http\Controllers\Controller;
-use App\Support\AdminSort;
+use App\Models\Admin;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Warehouse;
 use App\Services\InventoryService;
 use App\Services\OrderService;
+use App\Support\AdminSort;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -34,11 +35,7 @@ class OrderController extends Controller
     ];
 
     /** Các trạng thái thanh toán hợp lệ */
-    public const PAYMENT_STATUSES = [
-        'unpaid' => 'Chưa thanh toán',
-        'paid' => 'Đã thanh toán',
-        'refunded' => 'Đã hoàn tiền',
-    ];
+    public const PAYMENT_STATUSES = Order::PAYMENT_STATUSES;
 
     /* ==================== INDEX ==================== */
 
@@ -51,6 +48,7 @@ class OrderController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('date_from'), 'after_or_equal:date_from')],
+            'cod_reconciliation' => ['nullable', 'boolean'],
         ]);
 
         $columnMap = [
@@ -74,8 +72,9 @@ class OrderController extends Controller
                 });
             })
             ->when(! empty($filters['date_from']), fn ($q) => $q->where('created_at', '>=', $filters['date_from'].' 00:00:00'))
-            ->when(! empty($filters['date_to']), fn ($q) => $q->where('created_at', '<', \Carbon\CarbonImmutable::parse($filters['date_to'])->addDay()->startOfDay()))
+            ->when(! empty($filters['date_to']), fn ($q) => $q->where('created_at', '<', CarbonImmutable::parse($filters['date_to'])->addDay()->startOfDay()))
             ->when(isset($filters['payment_method']), fn ($q) => $q->where('payment_method', $filters['payment_method']))
+            ->when(($filters['cod_reconciliation'] ?? false), fn ($q) => $q->where('payment_method', 'cod')->where('status', 'completed')->where('payment_status', 'unpaid'))
             ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(20)
             ->withQueryString();
@@ -85,6 +84,7 @@ class OrderController extends Controller
             'filters' => $filters,
             'statuses' => self::STATUSES,
             'paymentStatuses' => self::PAYMENT_STATUSES,
+            'codReconciliationCount' => Order::where('payment_method', 'cod')->where('status', 'completed')->where('payment_status', 'unpaid')->count(),
         ]);
     }
 
@@ -106,15 +106,20 @@ class OrderController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'code']);
 
+        $stockException = in_array($order->status, ['pending', 'confirmed'], true)
+            && $inventoryService->hasUnreturnedOrderStock($order);
+
         return view('admin.orders.show', [
+            'stockException' => $stockException,
             'order' => $order,
+            'refunds' => auth()->user()->can('order.refund') ? DB::table('order_refunds')->where('order_id', $order->id)->orderBy('id')->get() : collect(),
             'itemsMissingVariant' => $order->items
                 ->filter(fn ($item) => ! $item->variant_id || ! $item->variant)
                 ->pluck('product_name')
                 ->unique()
                 ->values(),
             'statuses' => self::STATUSES,
-            'availableStatuses' => $this->availableStatuses($order->status),
+            'availableStatuses' => $this->availableStatuses($order, $stockException),
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'warehouses' => $warehouses,
             'availableWarehouseIds' => $order->status === 'confirmed'
@@ -123,10 +128,14 @@ class OrderController extends Controller
         ]);
     }
 
-    private function availableStatuses(string $currentStatus): array
+    private function availableStatuses(Order $order, bool $stockException): array
     {
-        $nextStatus = auth()->user()->can('order.update') ? (self::NEXT_STATUSES[$currentStatus] ?? null) : null;
-        $cancel = auth()->user()->can('order.cancel') ? 'cancelled' : null;
+        $currentStatus = $order->status;
+        if (! isset(self::NEXT_STATUSES[$currentStatus])) {
+            return [];
+        }
+        $nextStatus = $order->canProgress() && auth()->user()->can('order.update') ? (self::NEXT_STATUSES[$currentStatus] ?? null) : null;
+        $cancel = auth()->user()->can('order.cancel') && ! $stockException ? 'cancelled' : null;
 
         return array_filter(
             self::STATUSES,
@@ -154,7 +163,15 @@ class OrderController extends Controller
                 Rule::exists('warehouses', 'id')->where('is_active', true),
             ],
             'note' => ['nullable', 'string', 'max:500'],
+            'cancellation_reason' => ['required_if:to_status,cancelled', 'nullable', 'string', 'min:5', 'max:1000'],
+            'collect_cod' => ['sometimes', 'accepted'],
+            'returned_to_stock' => ['sometimes', 'accepted'],
         ], [
+            'cancellation_reason.required_if' => 'Vui lòng nhập lý do hủy đơn.',
+            'cancellation_reason.min' => 'Lý do hủy đơn cần ít nhất 5 ký tự.',
+            'cancellation_reason.max' => 'Lý do hủy đơn tối đa 1000 ký tự.',
+            'returned_to_stock.accepted' => 'Cần xác nhận đã nhận đủ hàng đạt điều kiện nhập kho.',
+            'collect_cod.accepted' => 'Cần xác nhận đã thu đủ tiền COD.',
             'to_status.required' => 'Vui lòng chọn trạng thái mới.',
             'to_status.in' => 'Trạng thái không hợp lệ.',
             'warehouse_id.exists' => 'Kho được chọn không tồn tại hoặc đã ngừng hoạt động.',
@@ -168,8 +185,10 @@ class OrderController extends Controller
                 ->firstOrFail();
             $from = $order->status;
 
-            if ($order->payment_method === 'vnpay' && $order->payment_status === 'unpaid'
-                && $data['to_status'] !== 'cancelled') {
+            if (! isset(self::NEXT_STATUSES[$from])) {
+                throw ValidationException::withMessages(['to_status' => 'Đơn đã hoàn thành hoặc đã hủy, không thể đổi trạng thái.']);
+            }
+            if (! $order->canProgress() && $data['to_status'] !== 'cancelled') {
                 throw ValidationException::withMessages(['to_status' => 'Chưa nhận được xác nhận thanh toán VNPay.']);
             }
 
@@ -177,11 +196,26 @@ class OrderController extends Controller
                 return false;
             }
 
+            if ($data['to_status'] === 'cancelled') {
+                $data['note'] = trim(($data['cancellation_reason'] ?? '').(! empty($data['note']) ? "\n".$data['note'] : ''));
+                if (in_array($from, ['pending', 'confirmed'], true)
+                    && $inventoryService->hasUnreturnedOrderStock($order)) {
+                    throw ValidationException::withMessages([
+                        'to_status' => 'Phát hiện hàng đã xuất kho chưa được hoàn lại. Vui lòng kiểm tra lịch sử tồn kho trước khi hủy.',
+                    ]);
+                }
+                if ($from === 'shipping' && empty($data['returned_to_stock'])) {
+                    throw ValidationException::withMessages([
+                        'returned_to_stock' => 'Cần xác nhận đã nhận đủ hàng đạt điều kiện nhập kho trước khi hủy đơn đang giao.',
+                    ]);
+                }
+            }
+
             $nextStatus = self::NEXT_STATUSES[$from] ?? null;
 
             if ($data['to_status'] !== 'cancelled' && $data['to_status'] !== $nextStatus) {
                 throw ValidationException::withMessages([
-                    'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Đơn hàng có thể được hủy ở bất kỳ bước nào.',
+                    'to_status' => 'Trạng thái đơn hàng phải được cập nhật theo thứ tự: Chờ xử lý → Đã xác nhận → Đang giao → Hoàn thành. Chỉ có thể hủy trước khi hoàn thành.',
                 ]);
             }
 
@@ -197,14 +231,20 @@ class OrderController extends Controller
             }
 
             $actorId = Admin::record(Auth::id());
+            if (! empty($data['collect_cod'])) {
+                abort_unless(auth()->user()->can('order.refund'), 403);
+                if ($data['to_status'] !== 'completed' || ! $order->canCollectCod()) {
+                    throw ValidationException::withMessages(['to_status' => 'Chỉ xác nhận thu COD khi hoàn thành đơn chưa thanh toán.']);
+                }
+                $this->collectCod($order, $actorId);
+            }
             $order->update([
                 'status' => $data['to_status'],
                 'processed_by_admin_id' => $order->processed_by_admin_id ?? $actorId,
             ]);
 
-            // Nếu chuyển sang 'cancelled' → hoàn kho (idempotent)
-            if ($data['to_status'] === 'cancelled') {
-                $inventoryService->restore($order, byAdmin: true);
+            if ($data['to_status'] === 'cancelled' && $from === 'shipping') {
+                $inventoryService->restoreShipment($order);
             }
 
             OrderStatusHistory::create([
@@ -245,37 +285,29 @@ class OrderController extends Controller
             'note.max' => 'Ghi chú tối đa 500 ký tự.',
         ]);
 
-        if ($order->payment_method === 'vnpay' && $data['payment_status'] !== 'refunded') {
-            return back()->with('error', 'Trạng thái thu tiền VNPay do hệ thống cập nhật qua IPN.');
-        }
-
-        if ($data['payment_status'] === $order->payment_status) {
-            return back()->with('error', 'Trạng thái thanh toán mới trùng với trạng thái hiện tại.');
-        }
-
-        if ($data['payment_status'] === 'refunded' && $order->payment_status === 'unpaid') {
-            return back()->with('error', 'Không thể hoàn tiền cho đơn chưa thanh toán.');
-        }
-
-        DB::transaction(function () use ($order, $data) {
-            $actorId = Admin::record(Auth::id());
-            $from = $order->payment_status;
-            $order->update(['payment_status' => $data['payment_status']]);
-
-            $note = '[Payment] '.$from.' → '.$data['payment_status'];
-            if (! empty($data['note'])) {
-                $note .= ' - '.$data['note'];
+        $updated = DB::transaction(function () use ($order, $data) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            if ($data['payment_status'] !== 'paid' || ! $order->canCollectCod()) {
+                return false;
             }
+            $this->collectCod($order, Admin::record(Auth::id()), $data['note'] ?? null);
 
-            OrderStatusHistory::create([
-                'order_id' => $order->id,
-                'from_status' => $order->status,
-                'to_status' => $order->status,
-                'note' => $note,
-                'changed_by_admin_id' => $actorId,
-            ]);
+            return true;
         });
+        if (! $updated) {
+            return back()->with('error', 'Chỉ có thể xác nhận thu tiền cho đơn COD chưa thanh toán và chưa hủy.');
+        }
 
         return back()->with('success', 'Đã cập nhật trạng thái thanh toán.');
+    }
+
+    private function collectCod(Order $order, int $actor, ?string $note = null): void
+    {
+        $order->update(['payment_status' => 'paid']);
+        OrderStatusHistory::create([
+            'order_id' => $order->id, 'changed_by_admin_id' => $actor,
+            'from_status' => $order->status, 'to_status' => $order->status,
+            'note' => '[Payment] unpaid → paid • COD '.$order->total.' đ'.($note ? ' - '.$note : ''),
+        ]);
     }
 }

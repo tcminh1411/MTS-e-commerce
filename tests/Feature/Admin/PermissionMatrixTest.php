@@ -165,7 +165,7 @@ class PermissionMatrixTest extends TestCase
         $add('inventories.create inventories.store', 'inventory.adjust');
         $add('orders.index orders.show orders.invoice', 'order.view');
         $add('orders.updateStatus', 'order.update|order.cancel');
-        $add('orders.returns.index orders.returns.show orders.returns.approve orders.returns.reject orders.returns.markRefunded orders.updatePaymentStatus', 'order.refund');
+        $add('orders.returns.index orders.returns.show orders.returns.approve orders.returns.reject orders.returns.markRefunded orders.updatePaymentStatus orders.refund', 'order.refund');
         $add('users.index', 'user.view');
         $add('users.edit users.update', 'user.update');
         $add('users.create users.store users.role users.permissions', 'user.update', 'role.update');

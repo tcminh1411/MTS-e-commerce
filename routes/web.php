@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\ImportReceiptController;
 use App\Http\Controllers\Admin\InventoryController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PostCategoryController;
@@ -344,6 +345,7 @@ Route::middleware(['auth'])
             Route::get('/{order}', [OrderController::class, 'show'])->middleware('permission:order.view')->name('show');
             Route::get('/{order}/invoice', [InvoiceController::class, 'download'])->middleware('permission:order.view')->name('invoice');
             Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->middleware('permission:order.update|order.cancel')->name('updateStatus');
+            Route::post('/{order}/refunds', [ReturnRequestController::class, 'refund'])->middleware('permission:order.refund')->name('refund');
             Route::patch('/{order}/payment-status', [OrderController::class, 'updatePaymentStatus'])->middleware('permission:order.refund')->name('updatePaymentStatus');
         });
 
@@ -436,7 +438,7 @@ Route::middleware(['auth'])
 
         Route::prefix('notifications')->name('notifications.')
             ->middleware('role:admin|staff|sales|catalog|warehouse')
-            ->controller(\App\Http\Controllers\Admin\NotificationController::class)
+            ->controller(NotificationController::class)
             ->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::post('read-all', 'readAll')->name('read-all');

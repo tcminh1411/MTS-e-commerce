@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\Admin;
 use App\Http\Controllers\Controller;
-use App\Support\AdminSort;
+use App\Models\Admin;
 use App\Models\Order;
 use App\Models\ReturnRequest;
-use App\Services\InventoryService;
+use App\Services\OrderRefundService;
+use App\Support\AdminSort;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ReturnRequestController extends Controller
@@ -20,11 +23,11 @@ class ReturnRequestController extends Controller
     {
         $extra = request()->validate([
             'date_from' => ['nullable', 'date_format:Y-m-d'],
-            'date_to' => ['nullable', 'date_format:Y-m-d', \Illuminate\Validation\Rule::when(request()->filled('date_from'), 'after_or_equal:date_from')],
+            'date_to' => ['nullable', 'date_format:Y-m-d', Rule::when(request()->filled('date_from'), 'after_or_equal:date_from')],
         ]);
 
         $columnMap = [
-            1 => fn () => \App\Models\Order::query()->select('orders.order_number')->whereColumn('orders.id', 'return_requests.order_id'),
+            1 => fn () => Order::query()->select('orders.order_number')->whereColumn('orders.id', 'return_requests.order_id'),
             5 => 'requested_at',
         ];
 
@@ -33,7 +36,7 @@ class ReturnRequestController extends Controller
             'user:id,full_name,email',
         ])
             ->when(isset($extra['date_from']), fn ($q) => $q->where('requested_at', '>=', $extra['date_from'].' 00:00:00'))
-            ->when(isset($extra['date_to']), fn ($q) => $q->where('requested_at', '<', \Carbon\CarbonImmutable::parse($extra['date_to'])->addDay()->startOfDay()))
+            ->when(isset($extra['date_to']), fn ($q) => $q->where('requested_at', '<', CarbonImmutable::parse($extra['date_to'])->addDay()->startOfDay()))
             ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap));
 
         if ($request->filled('status') && array_key_exists($request->status, ReturnRequest::STATUSES)) {
@@ -77,9 +80,10 @@ class ReturnRequestController extends Controller
 
         $data = $request->validate([
             'admin_note' => ['nullable', 'string', 'max:1000'],
-            'refund_amount' => ['required', 'integer', 'min:0', 'max:'.$returnRequest->order->total],
+            'refund_amount' => ['required', 'integer', 'min:1', 'max:'.$returnRequest->order->total],
             'refund_method' => ['required', 'string', 'in:'.implode(',', array_keys(ReturnRequest::REFUND_METHODS))],
         ], [
+            'refund_amount.min' => 'Số tiền hoàn phải lớn hơn 0.',
             'refund_amount.required' => 'Vui lòng nhập số tiền hoàn.',
             'refund_amount.max' => 'Số tiền hoàn không được vượt quá tổng đơn hàng.',
             'refund_method.required' => 'Vui lòng chọn hình thức hoàn tiền.',
@@ -87,7 +91,12 @@ class ReturnRequestController extends Controller
         ]);
 
         DB::transaction(function () use ($returnRequest, $data) {
-            $returnRequest->update([
+            $order = Order::lockForUpdate()->findOrFail($returnRequest->order_id);
+            $remaining = $order->total - DB::table('order_refunds')->where('order_id', $order->id)->sum('amount');
+            if ($order->payment_status === 'refunded' || $data['refund_amount'] > $remaining) {
+                throw ValidationException::withMessages(['refund_amount' => 'Số tiền vượt phần còn có thể hoàn.']);
+            }
+            $changed = ReturnRequest::whereKey($returnRequest->id)->where('status', 'pending')->update([
                 'status' => 'approved',
                 'admin_note' => $data['admin_note'] ?? null,
                 'refund_amount' => $data['refund_amount'],
@@ -95,6 +104,7 @@ class ReturnRequestController extends Controller
                 'processed_by_admin_id' => Admin::record(Auth::id()),
                 'processed_at' => now(),
             ]);
+            abort_unless($changed, 409, 'Yêu cầu đã được xử lý.');
         });
 
         return back()->with('success', 'Đã chấp nhận yêu cầu trả hàng.');
@@ -113,65 +123,58 @@ class ReturnRequestController extends Controller
             'admin_note.min' => 'Lý do từ chối cần ít nhất 5 ký tự.',
         ]);
 
-        $returnRequest->update([
+        $changed = ReturnRequest::whereKey($returnRequest->id)->where('status', 'pending')->update([
             'status' => 'rejected',
             'admin_note' => $data['admin_note'],
             'processed_by_admin_id' => Admin::record(Auth::id()),
             'processed_at' => now(),
         ]);
 
+        abort_unless($changed, 409, 'Yêu cầu đã được xử lý.');
+
         return back()->with('success', 'Đã từ chối yêu cầu trả hàng.');
     }
 
-    public function markRefunded(
-        ReturnRequest $returnRequest,
-        InventoryService $inventoryService
-    ): RedirectResponse {
+    public function markRefunded(Request $request, ReturnRequest $returnRequest, OrderRefundService $refunds): RedirectResponse
+    {
+        $request->validate(['returned_to_stock' => ['sometimes', 'accepted']]);
         try {
-            $updated = DB::transaction(function () use ($returnRequest, $inventoryService): bool {
-                $returnRequest = ReturnRequest::query()
-            ->addSelect([
-                'order_number' => \App\Models\Order::query()->select('order_number')->whereColumn('orders.id', 'return_requests.order_id')->limit(1),
-                'order_total'  => \App\Models\Order::query()->select('total')->whereColumn('orders.id', 'return_requests.order_id')->limit(1),
-            ])
-                    ->whereKey($returnRequest->getKey())
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if ($returnRequest->status !== 'approved') {
-                    return false;
-                }
-
-                $order = Order::query()
-                    ->whereKey($returnRequest->order_id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if ($order->payment_status !== 'paid') {
-                    throw new \RuntimeException('Không thể hoàn tiền cho đơn chưa thanh toán.');
-                }
-
-                $inventoryService->restoreReturnedOrder($order, $returnRequest);
-
-                $returnRequest->update([
-                    'status' => 'refunded',
-                    'refunded_at' => now(),
-                ]);
-
-                $order->update([
-                    'payment_status' => 'refunded',
-                ]);
-
-                return true;
-            });
-        } catch (\RuntimeException $exception) {
+            $refunds->record(
+                $returnRequest->order,
+                (int) $returnRequest->refund_amount,
+                'return-'.$returnRequest->id,
+                'Trả hàng #'.$returnRequest->id.' '.$returnRequest->refund_method,
+                $returnRequest,
+                $request->boolean('returned_to_stock'),
+            );
+        } catch (\DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
-        if (! $updated) {
-            return back()->with('error', 'Chỉ có thể đánh dấu hoàn tiền cho yêu cầu đã chấp nhận.');
+        return back()->with('success', 'Đã đánh dấu hoàn tiền thành công.');
+    }
+
+    public function refund(Request $request, Order $order, OrderRefundService $refunds): RedirectResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'integer', 'min:1'],
+            'reference' => ['required', 'string', 'max:90'],
+            'reason' => ['required', 'string', 'max:500'],
+            'confirmed' => ['accepted'],
+        ], [
+            'amount.min' => 'Số tiền hoàn phải lớn hơn 0.',
+            'amount.integer' => 'Số tiền hoàn phải là số nguyên.',
+            'confirmed.accepted' => 'Cần xác nhận đã hoàn tiền cho khách.',
+            'reference.required' => 'Vui lòng nhập mã giao dịch hoàn tiền.',
+            'reason.required' => 'Vui lòng nhập lý do hoàn tiền.',
+            'amount.required' => 'Vui lòng nhập số tiền hoàn.',
+        ]);
+        try {
+            $refunds->record($order, (int) $data['amount'], 'manual-'.$data['reference'], $data['reason']);
+        } catch (\DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', 'Đã đánh dấu hoàn tiền thành công.');
+        return back()->with('success', 'Đã ghi nhận khoản hoàn tiền.');
     }
 }

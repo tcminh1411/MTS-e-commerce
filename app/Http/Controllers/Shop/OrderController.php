@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrderController extends Controller
@@ -67,7 +68,7 @@ class OrderController extends Controller
 
         return view('shop.orders.show', [
             'order' => $order,
-            'canCancel' => $this->canCustomerCancel($order),
+            'canCancel' => $this->canCustomerCancel($order) && ! app(InventoryService::class)->hasUnreturnedOrderStock($order),
             'canConfirmReceipt' => $this->canCustomerConfirmReceipt($order),
         ]);
     }
@@ -123,9 +124,11 @@ class OrderController extends Controller
                 return false;
             }
 
+            if ($inventoryService->hasUnreturnedOrderStock($order)) {
+                throw ValidationException::withMessages(['order' => 'Đơn đã phát sinh xuất kho. Vui lòng liên hệ cửa hàng để xử lý.']);
+            }
             $previousStatus = $order->status;
             $order->update(['status' => 'cancelled']);
-            $inventoryService->restore($order);
 
             OrderStatusHistory::create([
                 'order_id' => $order->id,
@@ -181,6 +184,6 @@ class OrderController extends Controller
 
     private function canCustomerConfirmReceipt(Order $order): bool
     {
-        return $order->status === 'shipping';
+        return $order->status === 'shipping' && $order->canProgress();
     }
 }

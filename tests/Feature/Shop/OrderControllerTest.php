@@ -19,7 +19,7 @@ class OrderControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_customer_can_cancel_pending_unpaid_cod_order_and_restore_inventory(): void
+    public function test_customer_cannot_cancel_with_unreturned_export(): void
     {
         $user = User::factory()->create();
         $order = $this->makeOrder($user);
@@ -67,6 +67,19 @@ class OrderControllerTest extends TestCase
             'reference_id' => $order->id,
         ]);
 
+        $this->actingAs($user)->get(route('orders.show', $order))->assertOk()->assertDontSee(route('orders.cancel', $order));
+        $this->post(route('orders.cancel', $order))->assertSessionHasErrors('order');
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(8, $variant->fresh()->stock);
+        $this->assertSame(8, $warehouse->inventories()->first()->quantity);
+        $this->assertDatabaseMissing('stock_movements', ['type' => 'return', 'reference_id' => $order->id]);
+        $this->assertDatabaseCount('order_status_history', 0);
+    }
+
+    public function test_customer_can_cancel_pending_unpaid_cod_without_stock_change(): void
+    {
+        $user = User::factory()->create();
+        $order = $this->makeOrder($user);
         $this->actingAs($user)
             ->get(route('orders.show', $order))
             ->assertOk()
@@ -79,15 +92,7 @@ class OrderControllerTest extends TestCase
             ->assertSessionHas('success', 'Đã hủy đơn hàng '.$order->order_number.'.');
 
         $this->assertSame('cancelled', $order->fresh()->status);
-        $this->assertSame(10, $variant->fresh()->stock);
-        $this->assertSame(10, $warehouse->inventories()->first()->quantity);
-        $this->assertDatabaseHas('stock_movements', [
-            'product_variant_id' => $variant->id,
-            'type' => 'return',
-            'quantity' => 2,
-            'reference_type' => 'order',
-            'reference_id' => $order->id,
-        ]);
+        $this->assertDatabaseCount('stock_movements', 0);
         $this->assertDatabaseHas('order_status_history', [
             'order_id' => $order->id,
             'from_status' => 'pending',
@@ -156,6 +161,7 @@ class OrderControllerTest extends TestCase
             ->assertSessionHas('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.');
 
         $this->assertSame('completed', $order->fresh()->status);
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
         $this->assertDatabaseHas('order_status_history', [
             'order_id' => $order->id,
             'from_status' => 'shipping',
@@ -187,6 +193,7 @@ class OrderControllerTest extends TestCase
             ->assertSessionHas('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.');
 
         $this->assertSame('completed', $order->fresh()->status);
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
         $this->assertDatabaseHas('order_status_history', [
             'order_id' => $order->id,
             'from_status' => 'shipping',
@@ -275,6 +282,7 @@ class OrderControllerTest extends TestCase
         $this->actingAs(User::factory()->create())->patchJson($url)->assertForbidden();
         $response = $this->actingAs($owner)->patchJson($url)->assertOk()->assertJsonPath('ok', true);
         $this->assertSame('completed', $order->fresh()->status);
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
         $this->assertStringNotContainsString($url, $response->json('html'));
         $this->patchJson($url)->assertStatus(409)->assertJsonPath('ok', false);
         $this->assertSame(1, $order->statusHistory()->where('to_status', 'completed')->count());

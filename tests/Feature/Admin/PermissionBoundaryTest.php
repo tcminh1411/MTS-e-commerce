@@ -55,13 +55,13 @@ class PermissionBoundaryTest extends TestCase
         $url = route('admin.orders.updateStatus', $order);
         $staff = $this->account('staff');
         $cancelOnly = $this->account('sales', ['order.cancel']);
-        $this->actingAs($staff)->patch($url, ['to_status' => 'cancelled'])->assertForbidden();
+        $this->actingAs($staff)->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách yêu cầu hủy'])->assertForbidden();
         $this->actingAs($cancelOnly)->patch($url, ['to_status' => 'confirmed'])->assertForbidden();
         $this->assertSame('pending', $order->fresh()->status);
         $this->assertSame(0, $order->statusHistory()->count());
         $this->actingAs($staff)->patch($url, ['to_status' => 'confirmed'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('confirmed', $order->fresh()->status);
-        $this->actingAs($cancelOnly)->patch($url, ['to_status' => 'cancelled'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($cancelOnly)->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách yêu cầu hủy'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('cancelled', $order->fresh()->status);
     }
 

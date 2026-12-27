@@ -26,6 +26,7 @@
     $paymentLabels = [
     'unpaid' => ['label' => 'Chưa thanh toán', 'class' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300'],
     'paid' => ['label' => 'Đã thanh toán', 'class' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600'],
+    'partially_refunded' => ['label' => 'Đã hoàn một phần', 'class' => 'bg-yellow-50 text-ink'],
     'refunded' => ['label' => 'Đã hoàn tiền', 'class' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500'],
     ];
     @endphp
@@ -80,7 +81,7 @@
                     <td class="block px-0 py-0 md:table-cell md:px-4 md:py-3 md:text-center">
                         <span class="mb-1 block text-xs text-gray-500 md:hidden">Thanh toán</span>
                         <x-shop.badge class="{{ $pm['class'] }} w-32 justify-center !text-sm">
-                            {{ $pm['label'] }}
+                            {{ $order->paymentLabel() }}
                         </x-shop.badge>
                     </td>
                     <td class="col-span-2 block px-0 py-0 text-left md:table-cell md:px-4 md:py-3 md:text-right">
