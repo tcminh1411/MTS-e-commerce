@@ -6,8 +6,10 @@ use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\ImportReceiptService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -123,6 +125,9 @@ class WarehouseControllerTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('warehouses', ['id' => $w->id]);
+        $this->put(route('admin.warehouses.update', $w), ['name' => $w->name, 'code' => $w->code, 'is_active' => 0])->assertSessionHasErrors('is_active');
+        $this->assertTrue($w->fresh()->is_active);
+        $this->get(route('admin.warehouses.index'))->assertOk()->assertDontSee('action="'.route('admin.warehouses.destroy', $w).'"', false);
     }
 
     public function test_destroy_succeeds_when_all_stock_is_zero(): void
@@ -165,6 +170,35 @@ class WarehouseControllerTest extends TestCase
 
         $this->assertModelExists($warehouse);
         $this->assertModelExists($movement);
+    }
+
+    public function test_draft_prevents_warehouse_and_variant_removal(): void
+    {
+        $warehouse = Warehouse::create(['name' => 'Draft', 'code' => 'DRAFT', 'is_active' => true]);
+        $variant = $this->makeVariant();
+        $supplier = Supplier::create(['name' => 'Supplier']);
+        $admin = $this->admin();
+        $this->actingAs($admin);
+        $draft = app(ImportReceiptService::class)->create(['warehouse_id' => $warehouse->id, 'supplier_id' => $supplier->id,
+            'details' => [['product_variant_id' => $variant->id, 'quantity' => 1, 'unit_cost' => 1000]]], $admin);
+        $this->delete(route('admin.warehouses.destroy', $warehouse))->assertSessionHas('error');
+        $this->put(route('admin.warehouses.update', $warehouse), ['name' => 'Draft', 'code' => 'DRAFT', 'is_active' => 0])->assertSessionHasErrors('is_active');
+        $this->delete(route('admin.products.variants.destroy', [$variant->product, $variant]))->assertSessionHasErrors('variants');
+        $this->delete(route('admin.products.destroy', $variant->product))->assertSessionHasErrors('variants');
+        $this->assertFalse($variant->fresh()->trashed());
+        $this->assertTrue($draft->fresh()->isDraft());
+        $this->assertTrue($warehouse->fresh()->is_active);
+    }
+
+    public function test_actual_warehouse_balance_blocks_removal_even_when_cached_stock_is_zero(): void
+    {
+        $warehouse = Warehouse::create(['name' => 'Kho', 'code' => 'WH-01', 'is_active' => true]);
+        $variant = $this->makeVariant();
+        $warehouse->inventories()->create(['product_variant_id' => $variant->id, 'quantity' => 2]);
+        $this->actingAs($this->admin())->delete(route('admin.products.variants.destroy', [$variant->product, $variant]))->assertSessionHasErrors('variants');
+        $this->delete(route('admin.products.destroy', $variant->product))->assertSessionHasErrors('variants');
+        $this->assertSame(2, Inventory::sole()->quantity);
+        $this->assertFalse($variant->fresh()->trashed());
     }
 
     private function admin(): User

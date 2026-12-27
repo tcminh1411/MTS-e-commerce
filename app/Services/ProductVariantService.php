@@ -6,9 +6,20 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ProductVariantService
 {
+    /** Caller holds the product lock until the soft delete commits. */
+    public function assertRemovable(Product $product, array $keepIds = []): void
+    {
+        $variants = $product->variants()->reorder('id')->whereNotIn('id', $keepIds);
+        $ids = $variants->lockForUpdate()->pluck('id');
+        if ($ids->isNotEmpty() && ProductVariant::whereKey($ids->all())->inUse()->lockForUpdate()->first()) {
+            throw ValidationException::withMessages(['variants' => 'Không thể xóa biến thể còn tồn kho, phiếu nháp hoặc đơn chưa xử lý xong. Hãy tạm ngừng kinh doanh.']);
+        }
+    }
+
     public function ensureDefaultForSimpleProduct(Product $product): ProductVariant
     {
         return DB::transaction(function () use ($product): ProductVariant {

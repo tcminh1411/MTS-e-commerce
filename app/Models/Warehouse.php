@@ -29,11 +29,30 @@ class Warehouse extends Model
         return $this->hasMany(StockMovement::class);
     }
 
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(ImportReceipt::class);
+    }
+
+    public function canDeactivate(): bool
+    {
+        if ($this->inventories()->where('quantity', '!=', 0)->exists()
+            || $this->receipts()->where('status', ImportReceipt::STATUS_DRAFT)->exists()) {
+            return false;
+        }
+
+        return ! $this->movements()->where('reference_type', 'order')
+            ->whereIn('reference_id', Order::select('id')->whereIn('status', ['pending', 'confirmed', 'shipping'])
+                ->orWhereHas('returnRequest', fn ($q) => $q->whereIn('status', ['pending', 'approved'])))
+            ->selectRaw('reference_id, product_variant_id')
+            ->groupBy('reference_id', 'product_variant_id')->havingRaw('SUM(quantity)<0')->exists();
+    }
+
     public function variants()
     {
         return $this->hasManyThrough(
-            \App\Models\ProductVariant::class,
-            \App\Models\Inventory::class,
+            ProductVariant::class,
+            Inventory::class,
             'warehouse_id',
             'id',
             'id',

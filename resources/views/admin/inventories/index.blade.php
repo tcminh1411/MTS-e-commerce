@@ -5,7 +5,7 @@
 @section ('content')
 <div class="space-y-3 sm:space-y-6">
     <x-admin.list-page-header title="Danh sách tồn kho" :count="$inventories->total()"
-        :create-href="route('admin.inventories.create')" create-label="Thêm nhập / xuất kho" />
+        :create-href="auth()->user()->can('inventory.adjust') ? route('admin.inventories.create') : null" create-label="Thêm nhập / xuất kho" />
 
     <div class="min-w-0 rounded-lg bg-white p-3 shadow sm:rounded-xl sm:p-4">
         <x-admin.filter-panel :fields="['warehouse_id', 'stock_state']" placeholder="SKU hoặc tên sản phẩm..." input-id="inventory-search">

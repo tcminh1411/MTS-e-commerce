@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSort;
+use App\Models\Product;
 use App\Models\Warehouse;
+use App\Support\AdminSort;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class WarehouseController extends Controller
 {
@@ -27,7 +30,7 @@ class WarehouseController extends Controller
 
         $warehouses = Warehouse::query()
             ->addSelect([
-                'products_count' => \App\Models\Product::query()
+                'products_count' => Product::query()
                     ->selectRaw('COUNT(DISTINCT products.id)')
                     ->join('product_variants', 'product_variants.product_id', '=', 'products.id')
                     ->join('inventories', 'inventories.product_variant_id', '=', 'product_variants.id')
@@ -40,6 +43,7 @@ class WarehouseController extends Controller
                 });
             })
             ->withCount('inventories')
+            ->withExists(['receipts', 'movements', 'inventories as has_stock' => fn ($q) => $q->where('quantity', '!=', 0)])
             ->orderBy('id')
             ->when(isset($extra['active_state']), fn ($q) => $q->where('is_active', $extra['active_state'] === 'active'))
             ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap, defaultHasKey: true))->paginate(15)
@@ -115,39 +119,31 @@ class WarehouseController extends Controller
 
         $data['is_active'] = $request->boolean('is_active', false);
 
-        $warehouse->update($data);
+        DB::transaction(function () use ($warehouse, $data) {
+            $warehouse = Warehouse::lockForUpdate()->findOrFail($warehouse->id);
+            if ($warehouse->is_active && ! $data['is_active'] && ! $warehouse->canDeactivate()) {
+                throw ValidationException::withMessages(['is_active' => 'Kho còn tồn, phiếu nháp hoặc đơn hàng chưa xử lý xong.']);
+            }
+            $warehouse->update($data);
+        }, 3);
 
         return redirect()
             ->route('admin.warehouses.index')
             ->with('success', 'Đã cập nhật kho "'.$warehouse->name.'".');
     }
 
-    /**
-     * Xóa kho — chặn nếu còn inventory quantity != 0.
-     */
     public function destroy(Warehouse $warehouse)
     {
-        $hasStock = $warehouse->inventories()
-            ->where('quantity', '!=', 0)
-            ->exists();
+        return DB::transaction(function () use ($warehouse) {
+            $warehouse = Warehouse::lockForUpdate()->findOrFail($warehouse->id);
+            $redirect = redirect()->route('admin.warehouses.index');
+            if ($warehouse->inventories()->where('quantity', '!=', 0)->exists()
+                || $warehouse->movements()->exists() || $warehouse->receipts()->exists()) {
+                return $redirect->with('error', 'Không thể xóa kho còn tồn hàng, phiếu nhập hoặc lịch sử biến động.');
+            }
+            $warehouse->delete();
 
-        if ($hasStock) {
-            return redirect()
-                ->route('admin.warehouses.index')
-                ->with('error', 'Không thể xóa kho "'.$warehouse->name.'" vì vẫn còn tồn kho. Vui lòng chuyển hoặc xuất hết hàng trước.');
-        }
-
-        if ($warehouse->movements()->exists()) {
-            return redirect()
-                ->route('admin.warehouses.index')
-                ->with('error', 'Không thể xóa kho "'.$warehouse->name.'" vì vẫn còn lịch sử biến động kho.');
-        }
-
-        $name = $warehouse->name;
-        $warehouse->delete();
-
-        return redirect()
-            ->route('admin.warehouses.index')
-            ->with('success', 'Đã xóa kho "'.$name.'".');
+            return $redirect->with('success', 'Đã xóa kho '.$warehouse->name.'.');
+        }, 3);
     }
 }

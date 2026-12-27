@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -38,6 +39,25 @@ class ProductVariant extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function balances(): HasMany
+    {
+        return $this->hasMany(Inventory::class);
+    }
+
+    public function receiptLines(): HasMany
+    {
+        return $this->hasMany(ImportReceiptDetail::class);
+    }
+
+    public function scopeInUse(Builder $query): void
+    {
+        $query->where(fn ($q) => $q->where('stock', '!=', 0)
+            ->orWhereHas('balances', fn ($q) => $q->where('quantity', '!=', 0))
+            ->orWhereHas('receiptLines.receipt', fn ($q) => $q->where('status', 'draft'))
+            ->orWhereHas('orderItems.order', fn ($q) => $q->whereIn('status', ['pending', 'confirmed', 'shipping'])
+                ->orWhereHas('returnRequest', fn ($q) => $q->whereIn('status', ['pending', 'approved']))));
     }
 
     public function orderItems(): HasMany
