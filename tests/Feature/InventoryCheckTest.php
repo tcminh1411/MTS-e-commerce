@@ -30,6 +30,8 @@ class InventoryCheckTest extends TestCase
         $this->assertSame(-1, $balance->fresh()->quantity);
         $this->assertSame(5, $variant->fresh()->stock);
         $this->assertDatabaseCount('stock_movements', 2);
+        StockMovement::create(['warehouse_id' => $b->id, 'type' => 'return', 'quantity' => 3, 'stock_before' => 0, 'stock_after' => 3] + $data);
+        $this->artisan('inventory:check')->expectsOutputToContain('Hoàn vượt 1')->expectsOutputToContain('Hoàn vượt 3')->assertFailed();
         $balance->update(['quantity' => 2]);
         $this->artisan('inventory:check')->expectsOutputToContain('SKU CHECK-1: stock=5, tổng kho=4, chênh lệch=1')->assertFailed();
     }

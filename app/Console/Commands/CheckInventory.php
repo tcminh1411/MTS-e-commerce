@@ -48,7 +48,11 @@ class CheckInventory extends Command
             ->whereIn('m.type', ['out', 'return'])
             ->selectRaw('COALESCE(r.order_id,m.reference_id) AS order_id, m.warehouse_id, m.product_variant_id, v.sku, SUM(m.quantity) AS excess')
             ->groupByRaw('COALESCE(r.order_id,m.reference_id), m.warehouse_id, m.product_variant_id, v.sku')
-            ->havingRaw("SUM(m.quantity)>0 AND SUM(CASE WHEN m.type='out' THEN 1 ELSE 0 END)>0");
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('stock_movements as shipment')
+                ->where('shipment.reference_type', 'order')->where('shipment.type', 'out')
+                ->whereColumn('shipment.product_variant_id', 'm.product_variant_id')
+                ->whereRaw('shipment.reference_id = COALESCE(r.order_id,m.reference_id)'))
+            ->havingRaw('SUM(m.quantity)>0')->orderBy('m.warehouse_id');
         foreach ($excess->cursor() as $row) {
             $this->warn("Hoàn vượt {$row->excess} cho đơn #{$row->order_id}, kho #{$row->warehouse_id}, biến thể #{$row->product_variant_id} SKU {$row->sku}");
             $issues++;
