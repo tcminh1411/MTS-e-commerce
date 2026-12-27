@@ -83,6 +83,8 @@ class PaymentStatusTest extends TestCase
         $this->assertSame('partially_refunded', $order->fresh()->payment_status);
         $this->post($url, $data)->assertSessionHas('error');
         $this->post($url, ['amount' => 70001, 'reference' => 'A2'] + $data)->assertSessionHas('error');
+        $this->get(route('admin.dashboard'))->assertViewHas('totalRevenue', 70000)->assertViewHas('revenueData', fn ($values) => array_sum($values) === 70000);
+        $this->get(route('admin.dashboard', ['period' => 'this_year']))->assertOk()->assertViewHas('revenueData', fn ($values) => array_sum($values) === 70000);
         $this->get(route('admin.orders.show', $order))->assertOk()->assertSee('Đã hoàn một phần')->assertSee('manual-A1');
         $this->post($url, ['amount' => 70000, 'reference' => 'A2'] + $data)->assertSessionHas('success');
         $this->assertSame('refunded', $order->fresh()->payment_status);
@@ -91,6 +93,7 @@ class PaymentStatusTest extends TestCase
         $this->assertDatabaseHas('order_refunds', ['order_id' => $order->id, 'admin_id' => $admin->id, 'amount' => 70000]);
         $this->assertSame(2, $order->statusHistory()->count());
         $this->assertDatabaseCount('stock_movements', 0);
+        $this->get(route('admin.dashboard'))->assertViewHas('totalRevenue', 0);
     }
 
     public function test_collect_and_complete_requires_both_permissions(): void
