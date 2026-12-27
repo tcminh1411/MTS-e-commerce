@@ -266,95 +266,54 @@ class InventoryService
     /**
      * Nhập, xuất hoặc điều chỉnh tồn kho thủ công.
      */
-    public function adjust(
-        int $warehouseId,
-        int $variantId,
-        string $type,
-        int $quantity,
-        ?string $note = null,
-    ): void {
-        DB::transaction(function () use ($warehouseId, $variantId, $type, $quantity, $note): void {
-            $variant = ProductVariant::query()
-                ->whereKey($variantId)
-                ->whereHas('product')
-                ->lockForUpdate()
-                ->first();
-
-            if (! $variant) {
-                throw ValidationException::withMessages([
-                    'product_variant_id' => 'Sản phẩm đã bị xóa hoặc không còn khả dụng.',
-                ]);
+    public function adjustBatch(int $warehouseId, array $lines, string $type, string $note, string $requestId): void
+    {
+        if (trim($note) === '' || ! $lines || ! in_array($type, ['in', 'out', 'adjust'], true)) {
+            throw ValidationException::withMessages(['note' => 'Vui lòng nhập lý do và chọn thao tác hợp lệ.']);
+        }
+        try {
+            DB::transaction(function () use ($warehouseId, $lines, $type, $note, $requestId) {
+                $this->lockWarehouses([$warehouseId]);
+                $lines = collect($lines)->sortBy('id');
+                $variants = $this->lockVariants($lines->pluck('id'), 'product_variant_id');
+                if ($variants->count() !== $lines->count()) {
+                    throw ValidationException::withMessages(['variants' => 'Không được chọn trùng biến thể.']);
+                }
+                if (StockMovement::where('request_id', $requestId)->lockForUpdate()->exists()) {
+                    throw ValidationException::withMessages(['request_id' => 'Yêu cầu này đã được xử lý. Vui lòng kiểm tra tồn kho.']);
+                }
+                // One unique key on the first movement protects the entire atomic batch.
+                foreach ($lines as $line) {
+                    $id = (int) $line['id'];
+                    $qty = (int) $line['quantity'];
+                    $inventory = $this->balance($warehouseId, $id);
+                    $before = $inventory->quantity;
+                    $after = match ($type) {
+                        'in' => $before + $qty,
+                        'out' => $before - $qty,
+                        'adjust' => $qty,
+                    };
+                    if ($qty < 0 || ($type !== 'adjust' && ! $qty) || $after < 0 || $after > 2147483647 || $before < 0) {
+                        throw ValidationException::withMessages(['quantity' => "Số lượng không hợp lệ cho {$variants[$id]->sku}. Tồn hiện tại: {$before}."]);
+                    }
+                    $inventory->update(['quantity' => $after]);
+                    $this->syncVariantStock($id);
+                    StockMovement::create([
+                        'warehouse_id' => $warehouseId, 'product_variant_id' => $id,
+                        'type' => $type, 'quantity' => $after - $before,
+                        'stock_before' => $before, 'stock_after' => $after,
+                        'reference_type' => 'manual', 'request_id' => $requestId,
+                        'note' => $note, 'created_by_admin_id' => Admin::record(Auth::id()),
+                    ]);
+                    $requestId = null;
+                }
+            }, 3);
+        } catch (UniqueConstraintViolationException $e) {
+            if (! StockMovement::where('request_id', $requestId)->exists()) {
+                throw $e;
             }
-
-            $warehouse = Warehouse::query()
-                ->whereKey($warehouseId)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $inventory = Inventory::firstOrCreate(
-                [
-                    'warehouse_id' => $warehouse->id,
-                    'product_variant_id' => $variantId,
-                ],
-                ['quantity' => 0, 'low_stock_threshold' => 5]
-            );
-            $inventory = Inventory::query()
-                ->whereKey($inventory->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $stockBefore = (int) $inventory->quantity;
-            $variantStockBefore = (int) $variant->stock;
-
-            if ($type === 'out' && $quantity > $stockBefore) {
-                throw ValidationException::withMessages([
-                    'quantity' => "Không thể xuất {$quantity} - tồn kho hiện tại chỉ còn {$stockBefore}.",
-                ]);
-            }
-
-            if (! in_array($type, ['in', 'out', 'adjust'], true)) {
-                throw ValidationException::withMessages([
-                    'type' => 'Loại điều chỉnh không hợp lệ.',
-                ]);
-            }
-
-            if ($quantity < 0) {
-                throw ValidationException::withMessages([
-                    'quantity' => 'Số lượng điều chỉnh không thể âm.',
-                ]);
-            }
-
-            $stockAfter = match ($type) {
-                'in' => $stockBefore + $quantity,
-                'out' => $stockBefore - $quantity,
-                'adjust' => $quantity,
-            };
-
-            $inventory->update(['quantity' => $stockAfter]);
-            $newVariantStock = (int) Inventory::query()
-                ->where('product_variant_id', $variant->id)
-                ->sum('quantity');
-            $variant->update(['stock' => $newVariantStock]);
-
-            if ($variantStockBefore === 0 && $newVariantStock > 0) {
-                DB::afterCommit(function () use ($variantId): void {
-                    $this->notifyStockAlerts($variantId);
-                });
-            }
-
-            StockMovement::create([
-                'warehouse_id' => $warehouse->id,
-                'product_variant_id' => $variant->id,
-                'type' => $type,
-                'quantity' => $stockAfter - $stockBefore,
-                'stock_before' => $stockBefore,
-                'stock_after' => $stockAfter,
-                'reference_type' => 'manual',
-                'reference_id' => null,
-                'note' => $note,
-                'created_by_admin_id' => Admin::record(Auth::id()),
-            ]);
-        });
+            throw ValidationException::withMessages(['request_id' => 'Mã yêu cầu đã được sử dụng.']);
+        }
     }
 
     // Global order: document, warehouses by ID, variants by ID, inventory rows.

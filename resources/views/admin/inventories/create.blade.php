@@ -10,6 +10,10 @@
     x-data="inventoryBulkForm">
     <form id="bulkForm" method="POST" action="{{ route('admin.inventories.store') }}" @submit.prevent="openConfirm()">
         @csrf
+        <input type="hidden" name="request_id" value="{{ Str::uuid() }}">
+        @foreach ($errors->all() as $error)
+            <p role="alert" class="mb-2 text-sm text-red-600">{{ $error }}</p>
+        @endforeach
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-4 mb-3 sm:mb-6 pb-6 border-b">
             <div>
                 <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="warehouse_id">Kho <span
@@ -81,7 +85,7 @@
                 <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                     <template x-for="variant in availableVariants" :key="variant.id">
                         <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">
-                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Ch?n</span><x-admin.input type="checkbox" x-bind:value="variant.id"
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Chọn</span><x-admin.input type="checkbox" x-bind:value="variant.id"
                                     x-model="selectedVariantIds" @change="toggleVariant(variant.id)"
                                     class="rounded-lg sm:rounded-xl border-gray-300 text-indigo-600" /></td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-medium text-gray-800" x-text="variant.name"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Biến thể</span></td>
@@ -89,7 +93,7 @@
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-bold"
                                 :class="stockOf(variant.id) > 0 ? 'text-green-600' : 'text-gray-400'"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tồn kho</span><span
                                     x-text="stockOf(variant.id)"></span></td>
-                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số lượng</span><x-admin.input type="number" min="1" x-model="quantities[variant.id]"
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số lượng</span><x-admin.input type="number" x-bind:min="actionType === 'adjust' ? 0 : 1" step="1" max="2147483647" x-model="quantities[variant.id]"
                                     x-bind:disabled="!selectedVariantIds.includes(String(variant.id))"
                                     class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 disabled:bg-gray-100 disabled:text-gray-400 text-sm"
                                     placeholder="0" /></td>
@@ -140,8 +144,8 @@
         @error ('variants') <x-admin.error class="text-red-600 mb-3 sm:mb-4 text-xs sm:text-sm">{{ $message }}</x-admin.error> @enderror
 
         <div class="border-t pt-4">
-            <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="note">Ghi chú chung</x-admin.label>
-            <textarea name="note" id="note" rows="2" maxlength="500"
+            <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="note">Lý do thay đổi tồn kho (bắt buộc)</x-admin.label>
+            <textarea name="note" required id="note" rows="2" maxlength="500"
                 class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">{{ old('note') }}</textarea>
         </div>
 
@@ -266,13 +270,13 @@
                     let addedCount = 0;
                     this.selectedVariantIds.forEach(vId => {
                         vId = String(vId);
-                        let qty = parseInt(this.quantities[vId]);
-                        if (isNaN(qty) || qty <= 0) return;
+                        const qty = Number(this.quantities[vId]);
+                        if (this.quantities[vId] === '' || !Number.isInteger(qty) || qty < (this.actionType === 'adjust' ? 0 : 1)) return;
                         let variant = product.variants.find(v => String(v.id) === vId);
                         if (!variant) return;
                         let existing = this.cart.find(c => String(c.id) === vId);
                         if (existing) {
-                            existing.quantity += qty;
+                            existing.quantity = this.actionType === 'adjust' ? qty : existing.quantity + qty;
                         } else {
                             this.cart.push({
                                 id: vId,

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSort;
 use App\Models\Inventory;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Warehouse;
 use App\Services\InventoryService;
+use App\Support\AdminSort;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class InventoryController extends Controller
 {
@@ -20,8 +20,8 @@ class InventoryController extends Controller
         ]);
 
         $columnMap = [
-            1 => fn () => \App\Models\ProductVariant::query()->select('product_variants.sku')->whereColumn('product_variants.id', 'inventories.product_variant_id'),
-            3 => fn () => \App\Models\Product::query()
+            1 => fn () => ProductVariant::query()->select('product_variants.sku')->whereColumn('product_variants.id', 'inventories.product_variant_id'),
+            3 => fn () => Product::query()
                 ->select('products.name')
                 ->join('product_variants', 'product_variants.product_id', '=', 'products.id')
                 ->whereColumn('product_variants.id', 'inventories.product_variant_id'),
@@ -89,7 +89,7 @@ class InventoryController extends Controller
 
         return view('admin.inventories.create', [
             'products' => $products,
-            'warehouses' => Warehouse::all(),
+            'warehouses' => Warehouse::where('is_active', true)->get(),
             'selectedWarehouseId' => old('warehouse_id'),
         ]);
     }
@@ -99,11 +99,18 @@ class InventoryController extends Controller
         $data = $request->validate([
             'warehouse_id' => ['required', 'exists:warehouses,id'],
             'type' => ['required', 'in:in,out,adjust'],
-            'note' => ['nullable', 'string', 'max:500'],
+            'request_id' => ['required', 'uuid'],
+            'note' => ['required', 'string', 'max:500'],
             'variants' => ['required', 'array', 'min:1'],
-            'variants.*.id' => ['required', 'exists:product_variants,id'],
-            'variants.*.quantity' => ['required', 'integer', 'min:0'],
+            'variants.*.id' => ['required', 'integer', 'distinct', 'exists:product_variants,id'],
+            'variants.*.quantity' => ['required', 'integer', $request->input('type') === 'adjust' ? 'min:0' : 'min:1', 'max:2147483647'],
         ], [
+            'note.required' => 'Vui lòng nhập lý do thay đổi tồn kho.',
+            'request_id.required' => 'Thiếu mã yêu cầu, vui lòng tải lại trang.',
+            'request_id.uuid' => 'Mã yêu cầu không hợp lệ.',
+            'variants.*.id.distinct' => 'Không được chọn trùng biến thể.',
+            'variants.*.quantity.min' => 'Số lượng không hợp lệ. Chỉ kiểm kê mới được đặt tồn bằng 0.',
+            'variants.*.quantity.integer' => 'Số lượng phải là số nguyên.',
             'warehouse_id.required' => 'Vui lòng chọn kho.',
             'variants.required' => 'Vui lòng chọn ít nhất một biến thể.',
             'variants.*.quantity.required' => 'Vui lòng nhập số lượng cho biến thể đã chọn.',
@@ -113,17 +120,7 @@ class InventoryController extends Controller
             abort_unless($request->user()->can('inventory.bulk'), 403);
         }
 
-        DB::transaction(function () use ($data, $inventoryService) {
-            foreach ($data['variants'] as $variant) {
-                $inventoryService->adjust(
-                    (int) $data['warehouse_id'],
-                    (int) $variant['id'],
-                    $data['type'],
-                    (int) $variant['quantity'],
-                    $data['note'] ?? null,
-                );
-            }
-        });
+        $inventoryService->adjustBatch((int) $data['warehouse_id'], $data['variants'], $data['type'], $data['note'], $data['request_id']);
 
         return redirect()
             ->route('admin.inventories.index', ['warehouse_id' => $data['warehouse_id']])

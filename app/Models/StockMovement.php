@@ -22,6 +22,7 @@ class StockMovement extends Model
     ];
 
     protected $fillable = [
+        'request_id',
         'created_by_admin_id',
         'warehouse_id',
         'product_variant_id',
