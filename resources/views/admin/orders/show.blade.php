@@ -281,6 +281,9 @@
         {{-- Form đổi trạng thái --}}
         <div id="order-status" class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 scroll-mt-16">
             <h2 class="font-semibold mb-3">Cập nhật trạng thái</h2>
+            @if ($stockException)
+                <p role="alert" class="mb-3 text-sm text-amber-700">Không thể hủy vì còn hàng đã xuất kho. Hãy kiểm tra lịch sử tồn kho và xử lý ngoại lệ.</p>
+            @endif
             @if (count($availableStatuses) > 1)
             <form method="POST" action="{{ route('admin.orders.updateStatus', $order) }}"
                 x-data="{ toStatus: @js(old('to_status', $order->status)) }">
@@ -303,6 +306,13 @@
                     <textarea name="cancellation_reason" minlength="5" maxlength="1000" x-bind:required="toStatus === 'cancelled'"
                         class="w-full border rounded-lg px-3 py-2 text-sm" rows="3">{{ old('cancellation_reason') }}</textarea>
                     @error('cancellation_reason') <x-admin.error>{{ $message }}</x-admin.error> @enderror
+                    @if ($order->status === 'shipping')
+                    <label class="mt-3 flex gap-2 text-sm">
+                        <input type="checkbox" name="returned_to_stock" value="1" x-bind:required="toStatus === 'cancelled'" :disabled="toStatus !== 'cancelled'">
+                        Đã nhận đủ hàng và hàng đủ điều kiện nhập lại kho xuất
+                    </label>
+                    @error('returned_to_stock') <x-admin.error>{{ $message }}</x-admin.error> @enderror
+                    @endif
                 </div>
                 @error ('to_status')
                 <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>

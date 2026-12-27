@@ -363,11 +363,16 @@ class OrderStatusTest extends TestCase
 
         $url = route('admin.orders.updateStatus', $order);
         $this->patch($url, ['to_status' => 'cancelled'])->assertSessionHasErrors('cancellation_reason');
+        $this->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Thiếu hàng'])->assertSessionHasErrors('returned_to_stock');
+        $this->assertSame('shipping', $order->fresh()->status);
+        $this->assertDatabaseMissing('stock_movements', ['type' => 'return']);
         $this->actingAs($admin)->patch(route('admin.orders.updateStatus', $order), [
             'to_status' => 'cancelled',
+            'returned_to_stock' => 1,
             'cancellation_reason' => 'Khách yêu cầu hủy',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
+        $this->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Lặp yêu cầu', 'returned_to_stock' => 1])->assertSessionHasErrors('to_status');
         $this->patch($url, ['to_status' => 'confirmed'])->assertSessionHasErrors('to_status');
         $this->assertSame('cancelled', $order->fresh()->status);
         $this->assertDatabaseHas('order_status_history', ['order_id' => $order->id, 'note' => 'Khách yêu cầu hủy', 'changed_by_admin_id' => $admin->id]);
@@ -463,6 +468,25 @@ class OrderStatusTest extends TestCase
         $admin->assignRole('admin');
 
         return $admin;
+    }
+
+    public function test_admin_cannot_cancel_an_inconsistent_order_or_a_completed_order(): void
+    {
+        $this->actingAs($this->admin());
+        $warehouse = $this->makeWarehouse('WH-ERR');
+        foreach (['pending', 'confirmed', 'shipping', 'completed'] as $status) {
+            $order = $this->makeOrderWithItem($status);
+            $variant = $order->items->first()->variant;
+            $this->makeInventory($warehouse, $variant, 5);
+            StockMovement::create(['warehouse_id' => $warehouse->id, 'product_variant_id' => $variant->id, 'type' => 'out', 'quantity' => -1, 'stock_before' => 6, 'stock_after' => 5, 'reference_type' => 'order', 'reference_id' => $order->id]);
+            $url = route('admin.orders.updateStatus', $order);
+            $this->patch($url, ['to_status' => 'cancelled', 'returned_to_stock' => 1, 'cancellation_reason' => 'Khách đổi ý'])
+                ->assertSessionHasErrors($status === 'shipping' ? 'returned_to_stock' : 'to_status');
+            $this->assertSame($status, $order->fresh()->status);
+            $this->assertSame(5, $variant->fresh()->stock);
+        }
+        $this->assertDatabaseMissing('stock_movements', ['type' => 'return']);
+        $this->assertDatabaseCount('order_status_history', 0);
     }
 
     public function test_unpaid_vnpay_cannot_ship_and_paid_cancellation_does_not_refund(): void

@@ -140,7 +140,7 @@ class VNPayPayments
     private function cancelIfDue(Order $order, PaymentTransaction $tx): void
     {
         if ($order->payment_method === 'vnpay' && $order->status === 'pending'
-            && $order->payment_status === 'unpaid' && now()->gte($tx->expires_at)) {
+            && $order->payment_status === 'unpaid' && now()->gte($tx->expires_at) && ! app(InventoryService::class)->hasUnreturnedOrderStock($order)) {
             $order->update(['status' => 'cancelled']);
             $order->payments()->where('status', 'pending')->update(['status' => 'expired']);
             $this->history($order, 'pending', 'Hết 15 phút chờ thanh toán VNPay.');

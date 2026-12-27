@@ -164,7 +164,7 @@ class ReturnRequestController extends Controller
 
                 return true;
             });
-        } catch (\RuntimeException $exception) {
+        } catch (\RuntimeException|\DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 

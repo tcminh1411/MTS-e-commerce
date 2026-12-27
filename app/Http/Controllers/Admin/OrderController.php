@@ -107,7 +107,11 @@ class OrderController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'code']);
 
+        $stockException = in_array($order->status, ['pending', 'confirmed'], true)
+            && $inventoryService->hasUnreturnedOrderStock($order);
+
         return view('admin.orders.show', [
+            'stockException' => $stockException,
             'order' => $order,
             'itemsMissingVariant' => $order->items
                 ->filter(fn ($item) => ! $item->variant_id || ! $item->variant)
@@ -115,7 +119,7 @@ class OrderController extends Controller
                 ->unique()
                 ->values(),
             'statuses' => self::STATUSES,
-            'availableStatuses' => $this->availableStatuses($order),
+            'availableStatuses' => $this->availableStatuses($order, $stockException),
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'warehouses' => $warehouses,
             'availableWarehouseIds' => $order->status === 'confirmed'
@@ -124,14 +128,14 @@ class OrderController extends Controller
         ]);
     }
 
-    private function availableStatuses(Order $order): array
+    private function availableStatuses(Order $order, bool $stockException): array
     {
         $currentStatus = $order->status;
         if (! isset(self::NEXT_STATUSES[$currentStatus])) {
             return [];
         }
         $nextStatus = $order->canProgress() && auth()->user()->can('order.update') ? (self::NEXT_STATUSES[$currentStatus] ?? null) : null;
-        $cancel = auth()->user()->can('order.cancel') ? 'cancelled' : null;
+        $cancel = auth()->user()->can('order.cancel') && ! $stockException ? 'cancelled' : null;
 
         return array_filter(
             self::STATUSES,
@@ -160,10 +164,12 @@ class OrderController extends Controller
             ],
             'note' => ['nullable', 'string', 'max:500'],
             'cancellation_reason' => ['required_if:to_status,cancelled', 'nullable', 'string', 'min:5', 'max:1000'],
+            'returned_to_stock' => ['sometimes', 'accepted'],
         ], [
             'cancellation_reason.required_if' => 'Vui lòng nhập lý do hủy đơn.',
             'cancellation_reason.min' => 'Lý do hủy đơn cần ít nhất 5 ký tự.',
             'cancellation_reason.max' => 'Lý do hủy đơn tối đa 1000 ký tự.',
+            'returned_to_stock.accepted' => 'Cần xác nhận đã nhận đủ hàng đạt điều kiện nhập kho.',
             'to_status.required' => 'Vui lòng chọn trạng thái mới.',
             'to_status.in' => 'Trạng thái không hợp lệ.',
             'warehouse_id.exists' => 'Kho được chọn không tồn tại hoặc đã ngừng hoạt động.',
@@ -190,6 +196,17 @@ class OrderController extends Controller
 
             if ($data['to_status'] === 'cancelled') {
                 $data['note'] = trim(($data['cancellation_reason'] ?? '').(! empty($data['note']) ? "\n".$data['note'] : ''));
+                if (in_array($from, ['pending', 'confirmed'], true)
+                    && $inventoryService->hasUnreturnedOrderStock($order)) {
+                    throw ValidationException::withMessages([
+                        'to_status' => 'Phát hiện hàng đã xuất kho chưa được hoàn lại. Vui lòng kiểm tra lịch sử tồn kho trước khi hủy.',
+                    ]);
+                }
+                if ($from === 'shipping' && empty($data['returned_to_stock'])) {
+                    throw ValidationException::withMessages([
+                        'returned_to_stock' => 'Cần xác nhận đã nhận đủ hàng đạt điều kiện nhập kho trước khi hủy đơn đang giao.',
+                    ]);
+                }
             }
 
             $nextStatus = self::NEXT_STATUSES[$from] ?? null;
@@ -217,9 +234,8 @@ class OrderController extends Controller
                 'processed_by_admin_id' => $order->processed_by_admin_id ?? $actorId,
             ]);
 
-            // Nếu chuyển sang 'cancelled' → hoàn kho (idempotent)
-            if ($data['to_status'] === 'cancelled') {
-                $inventoryService->restore($order, byAdmin: true);
+            if ($data['to_status'] === 'cancelled' && $from === 'shipping') {
+                $inventoryService->restoreShipment($order);
             }
 
             OrderStatusHistory::create([
