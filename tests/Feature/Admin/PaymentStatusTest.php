@@ -72,13 +72,40 @@ class PaymentStatusTest extends TestCase
         $this->assertStringContainsString('Đã nhận tiền COD', $h->note);
     }
 
-    public function test_admin_can_refund(): void
+    public function test_payment_endpoint_rejects_direct_refunds(): void
     {
-        $order = $this->makeOrder(['payment_status' => 'paid']);
-        $this->actingAs($this->admin())
-            ->patch(route('admin.orders.updatePaymentStatus', $order), ['payment_status' => 'refunded'])
-            ->assertRedirect();
-        $this->assertSame('refunded', $order->fresh()->payment_status);
+        $admin = $this->admin();
+        $order = $this->makeOrder(['status' => 'completed', 'payment_status' => 'paid']);
+        $this->actingAs($admin)->patch(route('admin.orders.updatePaymentStatus', $order), ['payment_status' => 'refunded'])->assertSessionHas('error');
+        $this->assertSame('paid', $order->fresh()->payment_status);
+    }
+
+    public function test_collect_and_complete_requires_both_permissions(): void
+    {
+        $order = $this->makeOrder(['status' => 'shipping']);
+        $url = route('admin.orders.updateStatus', $order);
+        $data = ['to_status' => 'completed', 'collect_cod' => 1];
+        $staff = $this->staff();
+        $staff->givePermissionTo('order.update');
+        $this->actingAs($staff)->patch($url, $data)->assertForbidden();
+        $this->assertSame('shipping', $order->fresh()->status);
+        $this->actingAs($this->admin())->patch($url, $data)->assertSessionHas('success');
+        $this->assertSame('completed', $order->fresh()->status);
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->patch($url, $data)->assertSessionHasErrors('to_status');
+        $this->patch(route('admin.orders.updatePaymentStatus', $order), ['payment_status' => 'unpaid'])->assertSessionHas('error');
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame(2, $order->statusHistory()->count());
+    }
+
+    public function test_cod_reconciliation_filter(): void
+    {
+        $order = $this->makeOrder(['status' => 'completed']);
+        $this->makeOrder(['status' => 'completed', 'payment_method' => 'vnpay']);
+        $this->makeOrder(['status' => 'completed', 'payment_status' => 'paid']);
+        $this->makeOrder();
+        $this->actingAs($this->admin())->get(route('admin.orders.index', ['cod_reconciliation' => 1]))
+            ->assertSee('Chờ đối soát COD')->assertViewHas('orders', fn ($orders) => $orders->pluck('id')->all() === [$order->id]);
     }
 
     public function test_admin_cannot_refund_unpaid_order(): void

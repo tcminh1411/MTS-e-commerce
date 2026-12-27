@@ -161,6 +161,7 @@ class OrderControllerTest extends TestCase
             ->assertSessionHas('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.');
 
         $this->assertSame('completed', $order->fresh()->status);
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
         $this->assertDatabaseHas('order_status_history', [
             'order_id' => $order->id,
             'from_status' => 'shipping',
@@ -192,6 +193,7 @@ class OrderControllerTest extends TestCase
             ->assertSessionHas('success', 'Cảm ơn bạn đã xác nhận đã nhận hàng.');
 
         $this->assertSame('completed', $order->fresh()->status);
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
         $this->assertDatabaseHas('order_status_history', [
             'order_id' => $order->id,
             'from_status' => 'shipping',
@@ -280,6 +282,7 @@ class OrderControllerTest extends TestCase
         $this->actingAs(User::factory()->create())->patchJson($url)->assertForbidden();
         $response = $this->actingAs($owner)->patchJson($url)->assertOk()->assertJsonPath('ok', true);
         $this->assertSame('completed', $order->fresh()->status);
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
         $this->assertStringNotContainsString($url, $response->json('html'));
         $this->patchJson($url)->assertStatus(409)->assertJsonPath('ok', false);
         $this->assertSame(1, $order->statusHistory()->where('to_status', 'completed')->count());

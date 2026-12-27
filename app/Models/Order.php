@@ -59,6 +59,16 @@ class Order extends Model
         return $this->hasMany(PaymentTransaction::class);
     }
 
+    public function canCollectCod(): bool
+    {
+        return $this->payment_method === 'cod' && $this->payment_status === 'unpaid' && $this->status !== 'cancelled';
+    }
+
+    public function awaitingCod(): bool
+    {
+        return $this->canCollectCod() && $this->status === 'completed';
+    }
+
     public function canProgress(): bool
     {
         return $this->payment_method !== 'vnpay' || $this->payment_status === 'paid';
