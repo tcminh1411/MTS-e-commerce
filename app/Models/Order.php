@@ -19,6 +19,11 @@ class Order extends Model
         'refunded' => 'Đã hoàn tiền',
     ];
 
+    public function paymentLabel(): string
+    {
+        return $this->awaitingCod() ? 'Chờ đối soát COD' : (self::PAYMENT_STATUSES[$this->payment_status] ?? $this->payment_status);
+    }
+
     protected $fillable = [
         'processed_by_admin_id',
         'order_number',

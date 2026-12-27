@@ -64,7 +64,7 @@
                 </x-shop.detail-row>
                 <x-shop.detail-row label="Thanh toán:">
                     <x-shop.badge>
-                        {{ $order->payment_status }}
+                        {{ $order->paymentLabel() }}
                     </x-shop.badge>
                 </x-shop.detail-row>
                 <x-shop.detail-row label="Vận chuyển:">

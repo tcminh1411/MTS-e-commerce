@@ -36,6 +36,7 @@
     $paymentLabels = [
     'unpaid' => ['label' => 'Chưa thanh toán', 'class' => 'bg-white text-gray-600 ring-1 ring-inset ring-gray-300'],
     'paid' => ['label' => 'Đã thanh toán', 'class' => 'bg-white text-indigo-700 ring-1 ring-inset ring-indigo-600'],
+    'partially_refunded' => ['label' => 'Đã hoàn một phần', 'class' => 'bg-yellow-50 text-ink'],
     'refunded' => ['label' => 'Đã hoàn tiền', 'class' => 'bg-yellow-50 text-ink ring-1 ring-inset ring-yellow-500'],
     ];
     $st = $statusLabels[$order->status] ?? ['label' => $order->status, 'class' => 'bg-gray-100 text-gray-800'];
@@ -63,7 +64,7 @@
                         {{ $st['label'] }}
                     </x-shop.badge>
                     <x-shop.badge class="{{ $pm['class'] }}">
-                        {{ $pm['label'] }}
+                        {{ $order->paymentLabel() }}
                     </x-shop.badge>
                     @if ($canConfirmReceipt)
                         <form

@@ -235,7 +235,7 @@
                 </div>
                 <div>
                     Trạng thái TT:
-                    <strong>{{ $order->payment_status === 'paid' ? 'Đã thanh toán' : ($order->payment_status === 'unpaid' ? 'Chưa thanh toán' : 'Đã hoàn tiền') }}</strong>
+                    <strong>{{ $order->paymentLabel() }}</strong>
                 </div>
                 <div>Vận chuyển: {{ $order->shipping_rate_name }}</div>
                 @if ($order->shippingZone)

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -27,14 +28,14 @@ class ChatService
         $context = $this->buildContext($text, $user);
 
         $system = "Bạn là nhân viên tư vấn bán hàng của MTS (shop công nghệ).\n\n"
-            . "=== DỮ LIỆU ĐÃ TÌM ĐƯỢC (CHỈ DÙNG DỮ LIỆU NÀY) ===\n{$context}\n\n"
-            . "=== QUY TẮC BẮT BUỘC ===\n"
-            . "1. Chỉ trả lời dựa trên dữ liệu trên, KHÔNG bịa sản phẩm, giá, tồn kho, mã đơn.\n"
-            . "2. Nếu dữ liệu ghi 'Không tìm thấy' thì nói không có, gợi ý sản phẩm khác nếu có.\n"
-            . "3. Hỏi đơn hàng mà chưa đăng nhập -> hướng dẫn đăng nhập và vào menu 'Đơn hàng'.\n"
-            . "4. Xưng 'em', gọi khách 'anh/chị'. Trả lời ngắn gọn, dùng bullet.\n"
-            . "5. Ngoài lề (chính trị, tôn giáo) -> từ chối khéo, quay lại chủ đề mua sắm.\n"
-            . "6. Hỏi chi tiết sản phẩm -> hướng dẫn người dùng tìm kiếm sản phẩm tại trang web.\n";
+            ."=== DỮ LIỆU ĐÃ TÌM ĐƯỢC (CHỈ DÙNG DỮ LIỆU NÀY) ===\n{$context}\n\n"
+            ."=== QUY TẮC BẮT BUỘC ===\n"
+            ."1. Chỉ trả lời dựa trên dữ liệu trên, KHÔNG bịa sản phẩm, giá, tồn kho, mã đơn.\n"
+            ."2. Nếu dữ liệu ghi 'Không tìm thấy' thì nói không có, gợi ý sản phẩm khác nếu có.\n"
+            ."3. Hỏi đơn hàng mà chưa đăng nhập -> hướng dẫn đăng nhập và vào menu 'Đơn hàng'.\n"
+            ."4. Xưng 'em', gọi khách 'anh/chị'. Trả lời ngắn gọn, dùng bullet.\n"
+            ."5. Ngoài lề (chính trị, tôn giáo) -> từ chối khéo, quay lại chủ đề mua sắm.\n"
+            ."6. Hỏi chi tiết sản phẩm -> hướng dẫn người dùng tìm kiếm sản phẩm tại trang web.\n";
 
         $messages = [['role' => 'system', 'content' => $system]];
 
@@ -51,7 +52,7 @@ class ChatService
         $response = null;
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $response = Http::timeout(30)->withHeaders([
-                'Authorization' => 'Bearer ' . $apiKey,
+                'Authorization' => 'Bearer '.$apiKey,
             ])->post((string) config('services.groq.endpoint'), [
                 'model' => (string) config('services.groq.model'),
                 'messages' => $messages,
@@ -80,7 +81,7 @@ class ChatService
     {
         $greetings = ['hello', 'hi', 'chào', 'xin chào', 'alo', 'hey', 'hii'];
         foreach ($greetings as $g) {
-            if ($text === $g || str_starts_with($text, $g . ' ')) {
+            if ($text === $g || str_starts_with($text, $g.' ')) {
                 return true;
             }
         }
@@ -88,11 +89,10 @@ class ChatService
         return false;
     }
 
-
     private function parsePriceFilter(string $text): ?array
     {
         $text = mb_strtolower($text);
-        if (!preg_match('/(\d+(?:[.,]\d+)?)\s*(triệu|tr|tỷ|ty|k|nghìn|ngàn|đồng|đ|vnd)?/u', $text, $m)) {
+        if (! preg_match('/(\d+(?:[.,]\d+)?)\s*(triệu|tr|tỷ|ty|k|nghìn|ngàn|đồng|đ|vnd)?/u', $text, $m)) {
             return null;
         }
         $num = (float) str_replace(',', '.', $m[1]);
@@ -115,6 +115,7 @@ class ChatService
         } elseif (str_contains($text, 'khoảng') || str_contains($text, 'quanh') || str_contains($text, 'tầm') || str_contains($text, 'xung quanh') || str_contains($text, '~')) {
             $op = '~';
         }
+
         return ['op' => $op, 'price' => $price];
     }
 
@@ -132,13 +133,14 @@ class ChatService
         }
         $products = $q->orderBy('sale_price')->limit(10)->get();
         if ($products->isEmpty()) {
-            return "Không có sản phẩm nào thỏa mãn mức giá đó trong kho.";
+            return 'Không có sản phẩm nào thỏa mãn mức giá đó trong kho.';
         }
         $lines = [];
         foreach ($products as $pr) {
-            $lines[] = "- {$pr->name}: " . number_format($pr->sale_price, 0, ',', '.') . "đ";
+            $lines[] = "- {$pr->name}: ".number_format($pr->sale_price, 0, ',', '.').'đ';
         }
-        return "Danh sách sản phẩm theo giá yêu cầu:\n" . implode("\n", $lines);
+
+        return "Danh sách sản phẩm theo giá yêu cầu:\n".implode("\n", $lines);
     }
 
     private function buildContext(string $text, ?User $user): string
@@ -193,10 +195,10 @@ class ChatService
                     ? round((1 - $p->sale_price / $p->price) * 100)
                     : 0;
 
-                return '- ' . $p->name
-                    . ' | Gốc: ' . number_format((float) $p->price, 0, ',', '.') . 'đ'
-                    . ' -> ' . number_format((float) $p->sale_price, 0, ',', '.') . 'đ'
-                    . ' (-' . $percent . '%)';
+                return '- '.$p->name
+                    .' | Gốc: '.number_format((float) $p->price, 0, ',', '.').'đ'
+                    .' -> '.number_format((float) $p->sale_price, 0, ',', '.').'đ'
+                    .' (-'.$percent.'%)';
             })
             ->implode("\n");
 
@@ -211,9 +213,9 @@ class ChatService
             ->take(5)
             ->get()
             ->map(
-                fn($p) => '- ' . $p->name
-                    . ' | Đã bán: ' . $p->sold_count
-                    . ' | Giá: ' . number_format((float) ($p->sale_price ?? $p->price), 0, ',', '.') . 'đ'
+                fn ($p) => '- '.$p->name
+                    .' | Đã bán: '.$p->sold_count
+                    .' | Giá: '.number_format((float) ($p->sale_price ?? $p->price), 0, ',', '.').'đ'
             )
             ->implode("\n");
 
@@ -227,20 +229,20 @@ class ChatService
 
         $products = Product::query()
             ->where('status', 'active')
-            ->when($maxPrice, fn($q) => $q->where(function ($sub) use ($maxPrice) {
+            ->when($maxPrice, fn ($q) => $q->where(function ($sub) use ($maxPrice) {
                 $sub->where('price', '<=', $maxPrice)
                     ->orWhere('sale_price', '<=', $maxPrice);
             }))
             ->when($keywords->isNotEmpty(), function ($q) use ($keywords) {
                 $q->where(function ($sub) use ($keywords) {
                     foreach ($keywords as $kw) {
-                        $sub->where('name', 'like', '%' . $kw . '%');
+                        $sub->where('name', 'like', '%'.$kw.'%');
                     }
                 });
             })
             ->orderByDesc('sold_count')
             ->take(8)
-            ->with(['variants' => fn($q) => $q->where('status', 'active')])
+            ->with(['variants' => fn ($q) => $q->where('status', 'active')])
             ->get();
 
         if ($products->isEmpty()) {
@@ -249,15 +251,15 @@ class ChatService
 
         return $products->map(function ($p) {
             $variantText = $p->variants->map(
-                fn($v) => '    + Phân loại [' . $v->name . '] - Giá: '
-                    . number_format((float) ($v->sale_price ?? $v->price), 0, ',', '.')
-                    . 'đ - Tồn: ' . $v->stock
+                fn ($v) => '    + Phân loại ['.$v->name.'] - Giá: '
+                    .number_format((float) ($v->sale_price ?? $v->price), 0, ',', '.')
+                    .'đ - Tồn: '.$v->stock
             )->implode("\n");
 
-            return '- SP: ' . $p->name
-                . ' | Giá: ' . number_format((float) ($p->sale_price ?? $p->price), 0, ',', '.') . 'đ'
-                . ' | Tồn tổng: ' . $p->variants->sum('stock') . "\n"
-                . ($variantText ?: '    + (Không có phân loại phụ)');
+            return '- SP: '.$p->name
+                .' | Giá: '.number_format((float) ($p->sale_price ?? $p->price), 0, ',', '.').'đ'
+                .' | Tồn tổng: '.$p->variants->sum('stock')."\n"
+                .($variantText ?: '    + (Không có phân loại phụ)');
         })->implode("\n\n");
     }
 
@@ -275,7 +277,7 @@ class ChatService
             ->get();
 
         if ($orders->isEmpty()) {
-            return 'Tài khoản khách hàng: ' . $user->full_name . ' (' . $user->email . ")\nKhách chưa có đơn hàng nào.";
+            return 'Tài khoản khách hàng: '.$user->full_name.' ('.$user->email.")\nKhách chưa có đơn hàng nào.";
         }
 
         $statusLabels = [
@@ -288,24 +290,24 @@ class ChatService
 
         $list = $orders->map(function ($o) use ($statusLabels) {
             $status = $statusLabels[$o->status] ?? $o->status;
-            $payment = $o->payment_status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán';
+            $payment = $o->paymentLabel();
             $items = $o->items->map(
-                fn($i) => $i->product_name . ' (' . $i->variant_name . ') x' . $i->quantity
+                fn ($i) => $i->product_name.' ('.$i->variant_name.') x'.$i->quantity
             )->implode(', ');
             $date = $o->placed_at
                 ? $o->placed_at->format('d/m/Y H:i')
                 : $o->created_at->format('d/m/Y H:i');
 
-            return '- Mã đơn #' . $o->order_number
-                . ' | Trạng thái: [' . $status . ']'
-                . ' | Thanh toán: ' . $payment
-                . ' | Tổng tiền: ' . number_format((float) $o->total, 0, ',', '.') . 'đ'
-                . ' | Ngày đặt: ' . $date . "\n"
-                . '  Sản phẩm: ' . $items;
+            return '- Mã đơn #'.$o->order_number
+                .' | Trạng thái: ['.$status.']'
+                .' | Thanh toán: '.$payment
+                .' | Tổng tiền: '.number_format((float) $o->total, 0, ',', '.').'đ'
+                .' | Ngày đặt: '.$date."\n"
+                .'  Sản phẩm: '.$items;
         })->implode("\n");
 
-        return 'Tài khoản khách hàng: ' . $user->full_name . ' (' . $user->email . ")\n"
-            . "DANH SÁCH 3 ĐƠN GẦN NHẤT:\n{$list}";
+        return 'Tài khoản khách hàng: '.$user->full_name.' ('.$user->email.")\n"
+            ."DANH SÁCH 3 ĐƠN GẦN NHẤT:\n{$list}";
     }
 
     private function extractMaxPrice(string $text): ?float
@@ -325,7 +327,7 @@ class ChatService
         };
     }
 
-    private function extractKeywords(string $text): \Illuminate\Support\Collection
+    private function extractKeywords(string $text): Collection
     {
         $stopwords = [
             'cho',
@@ -367,8 +369,8 @@ class ChatService
         $words = preg_split('/[^\p{L}\p{N}]+/u', $text) ?: [];
 
         return collect($words)
-            ->map(fn($w) => mb_strtolower(trim($w)))
-            ->filter(fn($w) => mb_strlen($w) >= 2 && ! in_array($w, $stopwords, true) && ! is_numeric($w))
+            ->map(fn ($w) => mb_strtolower(trim($w)))
+            ->filter(fn ($w) => mb_strlen($w) >= 2 && ! in_array($w, $stopwords, true) && ! is_numeric($w))
             ->unique()
             ->values();
     }
