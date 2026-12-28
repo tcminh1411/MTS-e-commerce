@@ -10,11 +10,13 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingZone;
 use App\Services\CartService;
+use App\Services\CheckoutQuote;
 use App\Services\CouponService;
 use App\Services\OrderService;
 use App\Services\ProductVariantService;
 use App\Services\ShippingFeeService;
 use App\Services\VNPayService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,19 +36,23 @@ class CheckoutController extends Controller
         private VNPayService $vnpayService,
     ) {}
 
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request, CouponService $coupons): View|RedirectResponse
     {
         if ($request->query('from') === 'cart') {
             session()->forget(self::BUY_NOW_SESSION_KEY);
         }
 
-        $isBuyNow = session()->has(self::BUY_NOW_SESSION_KEY);
+        $previous = $request->query('from') === 'cart' ? null : CheckoutQuote::find(old('quote_id'));
+        $selection = $previous ? $previous->buyNow : session(self::BUY_NOW_SESSION_KEY);
+        $isBuyNow = $selection !== null;
 
         if ($isBuyNow) {
-            $item = $this->resolveBuyNowItem(session(self::BUY_NOW_SESSION_KEY));
+            $item = $this->resolveBuyNowItem($selection);
 
             if (! $item) {
-                session()->forget(self::BUY_NOW_SESSION_KEY);
+                if ($selection === session(self::BUY_NOW_SESSION_KEY)) {
+                    session()->forget(self::BUY_NOW_SESSION_KEY);
+                }
 
                 return redirect()
                     ->route('products.index')
@@ -94,6 +100,13 @@ class CheckoutController extends Controller
             ])
             ->get();
 
+        $quote = CheckoutQuote::capture($checkoutItems, $zones, $subtotal, $totalWeightGram, $selection);
+        $code = old('coupon_code');
+        $preview = null;
+        if (is_string($code) && $code !== '' && mb_strlen($code) <= 50 && Auth::check()) {
+            $preview = $coupons->apply($code, (new Cart)->setRelation('items', $checkoutItems), Auth::user());
+        }
+        $quoteId = $quote->store($preview['coupon'] ?? null, $preview['discount'] ?? 0);
         $user = Auth::user();
 
         $freeship = $subtotal >= 5_000_000;
@@ -109,7 +122,7 @@ class CheckoutController extends Controller
         $addresses = Auth::check() ? Auth::user()->addresses : collect();
         $defaultAddress = $addresses->firstWhere('is_default', true) ?? $addresses->first();
 
-        return view('shop.checkout.index', compact('checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress', 'freeship', 'bulkyPreview', 'totalWeightGram'));
+        return view('shop.checkout.index', compact('quoteId', 'preview', 'checkoutItems', 'isBuyNow', 'subtotal', 'zones', 'zoneIdByProvince', 'user', 'addresses', 'defaultAddress', 'freeship', 'bulkyPreview', 'totalWeightGram'));
     }
 
     public function buyNow(Request $request, ProductVariantService $productVariantService): RedirectResponse
@@ -197,12 +210,14 @@ class CheckoutController extends Controller
             'coupon_code.max' => 'Mã giảm giá tối đa 50 ký tự.',
         ]);
 
-        $isBuyNow = session()->has(self::BUY_NOW_SESSION_KEY);
-        $buyNowItem = $isBuyNow
-            ? $this->resolveBuyNowItem(session(self::BUY_NOW_SESSION_KEY))
-            : null;
+        $quote = CheckoutQuote::find($request->input('quote_id'));
+        if ($request->has('quote_id') && ! $quote) {
+            return response()->json(['ok' => false, 'discount' => 0, 'message' => 'Báo giá đã hết hạn. Vui lòng tải lại trang.'], 422);
+        }
 
-        if ($isBuyNow) {
+        $selection = $quote ? $quote->buyNow : session(self::BUY_NOW_SESSION_KEY);
+        if ($selection !== null) {
+            $buyNowItem = $this->resolveBuyNowItem($selection);
             if (! $buyNowItem) {
                 return response()->json([
                     'ok' => false,
@@ -244,6 +259,7 @@ class CheckoutController extends Controller
             'message' => $result['message'],
             'discount' => $result['discount'] ?? 0,
             'coupon_code' => $result['coupon']->code ?? null,
+            'quote_id' => $result['ok'] ? $quote?->store($result['coupon'], $result['discount']) : null,
         ], $result['ok'] ? 200 : 422);
     }
 
@@ -256,23 +272,26 @@ class CheckoutController extends Controller
             $data['recipient_email'] = Auth::user()->email;
         }
 
-        $isBuyNow = session()->has(self::BUY_NOW_SESSION_KEY);
-        $buyNowItem = $isBuyNow ? session(self::BUY_NOW_SESSION_KEY) : null;
+        $quote = CheckoutQuote::find($request->input('quote_id'));
+        if (! $quote) {
+            if (session()->has(self::BUY_NOW_SESSION_KEY) && ! is_array(session(self::BUY_NOW_SESSION_KEY))) {
+                session()->forget(self::BUY_NOW_SESSION_KEY);
+            }
 
-        if ($isBuyNow && ! is_array($buyNowItem)) {
-            session()->forget(self::BUY_NOW_SESSION_KEY);
-
-            return back()
-                ->withInput()
-                ->with('error', 'Thông tin mua ngay không hợp lệ. Vui lòng chọn lại sản phẩm.');
+            return $this->review('Báo giá không hợp lệ hoặc đã hết hạn.');
         }
 
         try {
-            $order = $this->orderService->placeOrder($data, $buyNowItem);
+            $order = $this->orderService->placeOrder($data, $quote->buyNow, $quote);
+        } catch (QueryException $e) {
+            throw $e;
         } catch (RuntimeException $e) {
-            return back()
-                ->withInput()
-                ->with('error', $e->getMessage());
+            return $this->review($e->getMessage());
+        }
+
+        CheckoutQuote::forget($request->input('quote_id'));
+        if ($quote->buyNow !== null && session(self::BUY_NOW_SESSION_KEY) === $quote->buyNow) {
+            session()->forget(self::BUY_NOW_SESSION_KEY);
         }
 
         notifyAdmins(
@@ -293,18 +312,16 @@ class CheckoutController extends Controller
         if ($order->payment_method === 'vnpay') {
             $paymentUrl = $this->vnpayService->buildPaymentUrl($order, $request->ip());
 
-            if ($isBuyNow) {
-                session()->forget(self::BUY_NOW_SESSION_KEY);
-            }
-
             return redirect()->away($paymentUrl);
         }
 
-        if ($isBuyNow) {
-            session()->forget(self::BUY_NOW_SESSION_KEY);
-        }
-
         return redirect()->route('checkout.success', $order);
+    }
+
+    private function review(string $reason): RedirectResponse
+    {
+        return redirect()->route('checkout.index')->withInput()
+            ->with('error', $reason)->with('checkout_review', $reason);
     }
 
     private function resolveBuyNowItem(mixed $buyNowData): ?CartItem

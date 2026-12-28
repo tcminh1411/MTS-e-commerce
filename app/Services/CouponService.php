@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Cart;
+use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class CouponService
@@ -18,6 +20,7 @@ class CouponService
     {
         return Coupon::active()
             ->where('code', strtoupper(trim($code)))
+            ->when(DB::transactionLevel() > 0, fn ($query) => $query->lockForUpdate())
             ->first();
     }
 
@@ -146,7 +149,7 @@ class CouponService
         $conditions = $coupon->conditions;
 
         $categoryIds = $conditions->where('condition_type', 'category')->pluck('condition_id')->all();
-        $categoryIds = \App\Models\Category::getAllIdsWithChildren($categoryIds);
+        $categoryIds = Category::getAllIdsWithChildren($categoryIds);
         $productIds = $conditions->where('condition_type', 'product')->pluck('condition_id')->all();
         $brandIds = $conditions->where('condition_type', 'brand')->pluck('condition_id')->all();
 

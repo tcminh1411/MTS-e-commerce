@@ -21,9 +21,17 @@ $oldText = static function (string $key, ?string $default = null): ?string {
 <div class="mx-auto max-w-6xl px-3 py-5 sm:px-4 sm:py-8">
     <x-shop.section-title title="Thanh toán" level="h1" class="mb-6" />
 
+    @if (session('checkout_review'))
+    <div role="alert" class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p class="font-semibold">{{ session('checkout_review') }}</p>
+        <p>Đơn hàng chưa được tạo. Vui lòng kiểm tra sản phẩm, phí vận chuyển, mã giảm giá và tổng tiền mới trước khi xác nhận lại.</p>
+    </div>
+    @endif
+
     <form method="POST" action="{{ route('checkout.place') }}" data-subtotal="{{ $subtotal }}"
         class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         @csrf
+        <input type="hidden" name="quote_id" value="{{ $quoteId }}" />
 
         {{-- Cột trái: thông tin giao hàng + vận chuyển + thanh toán --}}
         <div class="lg:col-span-2 space-y-6">
@@ -202,6 +210,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
                         @foreach ($zone->rates as $rate)
                         <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
                             <input type="radio" name="shipping_rate_id" value="{{ $rate->id }}"
+                                @checked(in_array(old('shipping_rate_id'), [$rate->id, (string) $rate->id], true))
                                 data-fee="{{ $rate->fee }}" data-bulky="{{ $bulkyPreview }}" />
                             <span class="font-medium" style="margin-left:14px;">{{ $rate->name }}</span>
                             <span class="ml-auto" style="margin-left:auto;">
@@ -282,7 +291,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
                         <label for="coupon_code" class="block text-sm font-medium mb-1">Mã giảm giá (nếu có)</label>
                         @auth
                         <div class="flex gap-2">
-                            <input type="text" name="coupon_code" id="coupon_code" value="{{ $oldText('coupon_code') }}"
+                            <input type="text" name="coupon_code" id="coupon_code" value="{{ $preview ? ($preview['coupon']?->code ?? '') : $oldText('coupon_code') }}"
                                 placeholder="VD: SALE10" maxlength="50" autocomplete="off"
                                 class="min-w-0 flex-1 border rounded px-3 py-2 uppercase focus:outline-none focus:ring focus:border-indigo-500" />
                             <x-shop.button type="button" id="check-coupon-button" variant="secondary" size="md">
@@ -300,7 +309,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
                         <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
                         @enderror
                         <p id="coupon-result" class="text-xs text-gray-500 mt-1" aria-live="polite">
-                            Mã sẽ được áp dụng lại khi bạn bấm "Đặt hàng".
+                            {{ $preview['message'] ?? 'Kiểm tra mã để xem số tiền được giảm trước khi đặt hàng.' }}
                         </p>
                     </div>
 
@@ -330,7 +339,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
                     </div>
 
                     <x-shop.button type="submit" size="lg" class="mt-6 w-full">
-                        Đặt hàng
+                        {{ session('checkout_review') ? 'Xác nhận lại và đặt hàng' : 'Đặt hàng' }}
                     </x-shop.button>
 
                     <x-shop.button
@@ -362,7 +371,18 @@ $oldText = static function (string $key, ?string $default = null): ?string {
     const couponResult = document.getElementById('coupon-result');
     const discountRow = document.getElementById('discount-row');
     const discountDisplay = document.getElementById('discount-display');
-    let couponDiscount = 0;
+    const quoteInput = form.elements.quote_id;
+    let couponDiscount = {{ (int) ($preview['discount'] ?? 0) }};
+    let checkedCode = couponDiscount ? couponInput?.value : '';
+
+    form.addEventListener('submit', (event) => {
+        const code = couponInput?.value.trim();
+        if (code && code !== checkedCode) {
+            event.preventDefault();
+            couponResult.textContent = 'Vui lòng kiểm tra mã giảm giá trước khi đặt hàng.';
+            couponInput.focus();
+        }
+    });
 
     function formatVnd(n) {
         return n.toLocaleString('vi-VN') + ' ₫';
@@ -450,6 +470,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
     }
 
     couponInput?.addEventListener('input', () => {
+        checkedCode = '';
         couponDiscount = 0;
         couponResult.textContent = 'Mã chưa được kiểm tra.';
         couponResult.className = 'text-xs text-gray-500 mt-1';
@@ -482,11 +503,15 @@ $oldText = static function (string $key, ?string $default = null): ?string {
                     'X-CSRF-TOKEN': @json(csrf_token()),
                 },
                 body: JSON.stringify({
+                    quote_id: quoteInput.value,
                     coupon_code: code
                 }),
             });
             const payload = await response.json();
 
+            if (couponInput.value.trim() !== code) return;
+            checkedCode = payload.ok ? code : '';
+            if (payload.quote_id) quoteInput.value = payload.quote_id;
             couponDiscount = payload.ok ? parseInt(payload.discount, 10) || 0 : 0;
             couponResult.textContent = payload.message;
             couponResult.className = payload.ok ?
@@ -499,6 +524,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
             }
             updateTotals();
         } catch (error) {
+            checkedCode = '';
             couponDiscount = 0;
             couponResult.textContent = 'Không thể kiểm tra mã lúc này. Vui lòng thử lại.';
             couponResult.className = 'text-xs text-red-600 mt-1';
@@ -575,7 +601,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
             updateRatesVisibility();
             updateTotals();
         });
-        applySelectedAddress(); // Tự điền địa chỉ mặc định khi load trang
+        if (!@json(is_string(old('shipping_address')))) applySelectedAddress();
         updateRatesVisibility();
         updateTotals();
     }

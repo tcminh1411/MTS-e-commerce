@@ -40,9 +40,9 @@ class OrderService
      *   note?: ?string,
      * } $data
      */
-    public function placeOrder(array $data, ?array $buyNowItem = null): Order
+    public function placeOrder(array $data, ?array $buyNowItem = null, ?CheckoutQuote $quote = null): Order
     {
-        return DB::transaction(function () use ($data, $buyNowItem) {
+        return DB::transaction(function () use ($data, $buyNowItem, $quote) {
             if ($buyNowItem === null) {
                 $cart = $this->cartService->current();
 
@@ -125,6 +125,11 @@ class OrderService
             }
 
             $total = $subtotal - $discount + $shippingFee;
+
+            $quote?->assertCurrent(
+                $items, $rate, $data['province'], $shippingFee,
+                $couponModel, $discount, $total, $this->shippingFeeService,
+            );
 
             // Tạo Order (snapshot địa chỉ + phí ship + tên rate)
             $order = Order::create([
