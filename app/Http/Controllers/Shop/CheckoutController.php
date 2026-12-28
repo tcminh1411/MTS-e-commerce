@@ -13,6 +13,7 @@ use App\Services\CartService;
 use App\Services\CouponService;
 use App\Services\OrderService;
 use App\Services\ProductVariantService;
+use App\Services\ShippingFeeService;
 use App\Services\VNPayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -63,7 +64,6 @@ class CheckoutController extends Controller
             }
 
             $cart->loadMissing(['items.product.images', 'items.variant.attributeValues.attribute']);
-            $this->cartService->refreshPrices($cart);
 
             if ($this->cartService->hasInsufficientStock($cart)) {
                 return redirect()
@@ -71,11 +71,12 @@ class CheckoutController extends Controller
                     ->with('error', 'Giỏ hàng có sản phẩm hết hàng hoặc vượt tồn kho. Vui lòng cập nhật giỏ hàng.');
             }
 
+            $this->cartService->refreshPrices($cart);
             $checkoutItems = $cart->items;
         }
 
         // Tính subtotal + tổng weight để filter rate
-        $subtotal = (int) $checkoutItems->sum(fn($i) => $i->unit_price * $i->quantity);
+        $subtotal = (int) $checkoutItems->sum(fn ($i) => $i->unit_price * $i->quantity);
         $totalWeightGram = (int) $checkoutItems->sum(function ($i) {
             $w = $i->variant?->weight_gram ?? $i->product?->weight_gram ?? 0;
 
@@ -85,7 +86,7 @@ class CheckoutController extends Controller
         // Chỉ zone active, chỉ rate active + khả dụng cho subtotal & weight hiện tại
         $zones = ShippingZone::active()
             ->with([
-                'rates' => fn($q) => $q
+                'rates' => fn ($q) => $q
                     ->where('is_active', true)
                     ->forSubtotal($subtotal)
                     ->forWeight($totalWeightGram)
@@ -96,13 +97,13 @@ class CheckoutController extends Controller
         $user = Auth::user();
 
         $freeship = $subtotal >= 5_000_000;
-        $bulkyPreview = app(\App\Services\ShippingFeeService::class)->bulkyFee($totalWeightGram);
+        $bulkyPreview = app(ShippingFeeService::class)->bulkyFee($totalWeightGram);
         $selectedRate = null;
 
         // Bản đồ tỉnh/thành => khu vực giao hàng, dùng để hiển thị phí đúng khu vực khi khách chọn tỉnh
         $zoneIdByProvince = $zones
-            ->flatMap(fn(ShippingZone $zone) => collect($zone->provinces ?? [])
-                ->mapWithKeys(fn(string $province) => [$province => $zone->id]))
+            ->flatMap(fn (ShippingZone $zone) => collect($zone->provinces ?? [])
+                ->mapWithKeys(fn (string $province) => [$province => $zone->id]))
             ->all();
 
         $addresses = Auth::check() ? Auth::user()->addresses : collect();
@@ -222,6 +223,14 @@ class CheckoutController extends Controller
                     'discount' => 0,
                 ], 422);
             }
+
+            foreach ($cart->items as $item) {
+                if ($error = $item->checkoutError()) {
+                    return response()->json(['ok' => false, 'message' => $error, 'discount' => 0], 422);
+                }
+
+                $item->unit_price = $item->variant->final_price;
+            }
         }
 
         $result = $couponService->apply(
@@ -268,7 +277,7 @@ class CheckoutController extends Controller
 
         notifyAdmins(
             'Đơn hàng mới',
-            'Đơn #' . $order->id . ' vừa được tạo',
+            'Đơn #'.$order->id.' vừa được tạo',
             route('admin.orders.show', $order),
             'order.view',
         );
@@ -291,12 +300,8 @@ class CheckoutController extends Controller
             return redirect()->away($paymentUrl);
         }
 
-        if ($order->payment_method === 'cod') {
-            if ($isBuyNow) {
-                session()->forget(self::BUY_NOW_SESSION_KEY);
-            } else {
-                $this->cartService->clear();
-            }
+        if ($isBuyNow) {
+            session()->forget(self::BUY_NOW_SESSION_KEY);
         }
 
         return redirect()->route('checkout.success', $order);
@@ -304,55 +309,17 @@ class CheckoutController extends Controller
 
     private function resolveBuyNowItem(mixed $buyNowData): ?CartItem
     {
-        if (! is_array($buyNowData)) {
+        $item = CartItem::fromBuyNow($buyNowData);
+        if (! $item) {
             return null;
         }
 
-        $productId = filter_var($buyNowData['product_id'] ?? null, FILTER_VALIDATE_INT);
-        $quantity = filter_var($buyNowData['quantity'] ?? null, FILTER_VALIDATE_INT);
-
-        if ($productId === false || $quantity === false || $quantity < 1 || $quantity > 99) {
+        $item->load(['product.images', 'variant.attributeValues.attribute']);
+        if ($item->checkoutError()) {
             return null;
         }
 
-        $product = Product::query()
-            ->active()
-            ->with(['images', 'variants.attributeValues.attribute'])
-            ->find($productId);
-
-        if (! $product) {
-            return null;
-        }
-
-        $hasVariants = $product->variants()->exists();
-        $variantId = $buyNowData['variant_id'] ?? null;
-        $variant = null;
-
-        if ($hasVariants) {
-            $variantId = filter_var($variantId, FILTER_VALIDATE_INT);
-
-            if ($variantId === false) {
-                return null;
-            }
-
-            $variant = $product->variants
-                ->first(fn($productVariant) => $productVariant->id === $variantId && $productVariant->status === 'active');
-
-            if (! $variant || $variant->stock < $quantity) {
-                return null;
-            }
-        } elseif ($variantId !== null) {
-            return null;
-        }
-
-        $item = new CartItem([
-            'product_id' => $product->id,
-            'variant_id' => $variant?->id,
-            'quantity' => $quantity,
-            'unit_price' => $variant?->final_price ?? $product->final_price,
-        ]);
-        $item->setRelation('product', $product);
-        $item->setRelation('variant', $variant);
+        $item->unit_price = $item->variant->final_price;
 
         return $item;
     }

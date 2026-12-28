@@ -806,6 +806,7 @@ class CheckoutControllerTest extends TestCase
         $variant = ProductVariant::create([
             'product_id' => $product->id,
             'sku' => 'COUPON-CHECK',
+            'price' => 9000,
             'name' => 'Default',
             'is_default' => true,
             'stock' => 5,
@@ -819,7 +820,7 @@ class CheckoutControllerTest extends TestCase
             'product_id' => $product->id,
             'variant_id' => $variant->id,
             'quantity' => 1,
-            'unit_price' => 9000,
+            'unit_price' => 100,
         ]);
         Coupon::create([
             'code' => 'SAVE500',
@@ -856,6 +857,12 @@ class CheckoutControllerTest extends TestCase
                 'ok' => false,
                 'discount' => 0,
             ]);
+
+        $variant->update(['status' => 'inactive']);
+        $this->postJson(route('checkout.check-coupon'), ['coupon_code' => 'SAVE500'])
+            ->assertUnprocessable()
+            ->assertJson(['ok' => false, 'discount' => 0, 'message' => 'Phân loại không còn khả dụng.']);
+        $this->get(route('checkout.index'))->assertRedirect(route('cart.index'));
     }
 
     public function test_order_numbers_increment_sequentially_for_same_day(): void
