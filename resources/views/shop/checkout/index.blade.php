@@ -6,6 +6,11 @@ $tw = (int) $checkoutItems->sum(fn ($i) => $i->quantity * ($i->variant?->weight_
 return app(\App\Services\ShippingFeeService::class)->bulkyFee($tw);
 })();
 $selectedRate = null;
+$oldText = static function (string $key, ?string $default = null): ?string {
+    $value = old($key, $default);
+
+    return is_string($value) ? $value : $default;
+};
 @endphp
 {{-- Trang thanh toán đơn hàng. --}}
 @extends ('layouts.storefront')
@@ -30,8 +35,8 @@ $selectedRate = null;
                     <div>
                         <label class="block text-sm font-medium mb-1">Tên người nhận
                             <span class="text-red-500">*</span></label>
-                        <input type="text" name="recipient_name"
-                            value="{{ old('recipient_name', Auth::user()?->full_name) }}"
+                        <input type="text" name="recipient_name" maxlength="255" autocomplete="name"
+                            value="{{ $oldText('recipient_name', Auth::user()?->full_name) }}"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
                             required />
                         @error ('recipient_name')
@@ -42,8 +47,9 @@ $selectedRate = null;
                     <div>
                         <label class="block text-sm font-medium mb-1">Số điện thoại
                             <span class="text-red-500">*</span></label>
-                        <input type="text" name="recipient_phone"
-                            value="{{ old('recipient_phone', Auth::user()?->phone) }}"
+                        <input type="tel" name="recipient_phone" maxlength="20" autocomplete="tel"
+                            placeholder="0901234567 hoặc +84 901 234 567"
+                            value="{{ $oldText('recipient_phone', Auth::user()?->phone) }}"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
                             required />
                         @error ('recipient_phone')
@@ -53,8 +59,8 @@ $selectedRate = null;
 
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium mb-1">Email (không bắt buộc)</label>
-                        <input type="email" name="recipient_email"
-                            value="{{ old('recipient_email', Auth::user()?->email) }}"
+                        <input type="email" name="recipient_email" maxlength="255" autocomplete="email"
+                            value="{{ $oldText('recipient_email', Auth::user()?->email) }}"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500" />
                         @error ('recipient_email')
                         <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
@@ -70,7 +76,7 @@ $selectedRate = null;
                             @foreach ($addresses as $addr)
                             <option value="{{ $addr->id }}" data-name="{{ $addr->recipient_name }}"
                                 data-address="{{ $addr->full_address }}" data-province="{{ $addr->resolvedProvince() }}"
-                                {{ old('shipping_address', $defaultAddress?->full_address) === $addr->full_address ? 'selected' : '' }}>
+                                {{ $oldText('shipping_address', $defaultAddress?->full_address) === $addr->full_address ? 'selected' : '' }}>
                                 {{ $addr->label ? "[$addr->label] " : '' }}{{ $addr->recipient_name }} -
                                 {{ $addr->full_address }}{{ $addr->is_default ? ' (Mặc định)' : '' }}
                             </option>
@@ -80,7 +86,7 @@ $selectedRate = null;
                     @endif
 
                     @php
-                    $selectedProvince = old('province', Auth::check() ? $defaultAddress?->resolvedProvince() : null);
+                    $selectedProvince = $oldText('province', Auth::check() ? $defaultAddress?->resolvedProvince() : null);
                     @endphp
 
                     {{-- Thêm nhanh địa chỉ: lưu vào tài khoản rồi chọn luôn địa chỉ đó --}}
@@ -138,13 +144,13 @@ $selectedRate = null;
                     <div class="md:col-span-2">
                         @if (Auth::check())
                         <input id="shipping-address" type="hidden" name="shipping_address"
-                            value="{{ old('shipping_address', $defaultAddress?->full_address) }}" />
+                            value="{{ $oldText('shipping_address', $defaultAddress?->full_address) }}" />
                         @else
                         <label class="block text-sm font-medium mb-1">Địa chỉ giao hàng
                             <span class="text-red-500">*</span></label>
-                        <textarea id="shipping-address" name="shipping_address" rows="3"
+                        <textarea id="shipping-address" name="shipping_address" rows="3" maxlength="500"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
-                            required>{{ old('shipping_address') }}</textarea>
+                            required>{{ $oldText('shipping_address') }}</textarea>
                         <div class="mt-3">
                             <label class="block text-sm font-medium mb-1">Tỉnh / Thành phố
                                 <span class="text-red-500">*</span></label>
@@ -171,8 +177,11 @@ $selectedRate = null;
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium mb-1">Ghi chú</label>
-                        <textarea name="note" rows="2"
-                            class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500">{{ old('note') }}</textarea>
+                        <textarea name="note" rows="2" maxlength="500"
+                            class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500">{{ $oldText('note') }}</textarea>
+                        @error ('note')
+                        <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
             </div>
@@ -217,13 +226,13 @@ $selectedRate = null;
 
                 <label class="block border rounded-xl p-3 cursor-pointer hover:bg-gray-50 mb-2">
                     <input type="radio" name="payment_method" value="cod" class="mr-2"
-                        {{ old('payment_method', 'cod') === 'cod' ? 'checked' : '' }} />
+                        {{ $oldText('payment_method', 'cod') === 'cod' ? 'checked' : '' }} />
                     <span class="font-medium">Thanh toán khi nhận hàng (COD)</span>
                 </label>
 
                 <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
                     <input type="radio" name="payment_method" value="vnpay" class="mr-2"
-                        {{ old('payment_method', 'cod') === 'vnpay' ? 'checked' : '' }} />
+                        {{ $oldText('payment_method', 'cod') === 'vnpay' ? 'checked' : '' }} />
                     <span class="font-medium">VNPay</span>
                     <span class="text-sm text-gray-500 ml-2">(Chuyển sang cổng thanh toán VNPay)</span>
                 </label>
@@ -273,7 +282,7 @@ $selectedRate = null;
                         <label for="coupon_code" class="block text-sm font-medium mb-1">Mã giảm giá (nếu có)</label>
                         @auth
                         <div class="flex gap-2">
-                            <input type="text" name="coupon_code" id="coupon_code" value="{{ old('coupon_code') }}"
+                            <input type="text" name="coupon_code" id="coupon_code" value="{{ $oldText('coupon_code') }}"
                                 placeholder="VD: SALE10" maxlength="50" autocomplete="off"
                                 class="min-w-0 flex-1 border rounded px-3 py-2 uppercase focus:outline-none focus:ring focus:border-indigo-500" />
                             <x-shop.button type="button" id="check-coupon-button" variant="secondary" size="md">
