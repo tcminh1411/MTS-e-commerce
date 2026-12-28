@@ -14,6 +14,8 @@ final readonly class CheckoutQuote
 {
     private function __construct(
         public ?array $buyNow,
+        public string $intentKey,
+        public ?string $cartHash,
         private array $lines,
         private array $rates,
         private int $subtotal,
@@ -21,7 +23,7 @@ final readonly class CheckoutQuote
         private ?array $coupon = null,
     ) {}
 
-    public static function capture(Collection $items, Collection $zones, int $subtotal, int $weight, ?array $buyNow): self
+    public static function capture(Collection $items, Collection $zones, int $subtotal, int $weight, ?array $buyNow, ?string $buyNowKey = null): self
     {
         $rates = [];
         foreach ($zones as $zone) {
@@ -30,7 +32,11 @@ final readonly class CheckoutQuote
             }
         }
 
-        return new self($buyNow, self::lines($items), $rates, $subtotal, $weight);
+        [$cartHash, $intentKey] = $buyNow
+            ? [null, $buyNowKey ?? bin2hex(random_bytes(32))]
+            : CheckoutSubmission::cartKeys($items);
+
+        return new self($buyNow, $intentKey, $cartHash, self::lines($items), $rates, $subtotal, $weight);
     }
 
     private static function lines(Collection $items): array
@@ -47,6 +53,8 @@ final readonly class CheckoutQuote
         $id = (string) Str::uuid();
         Cache::put(self::key($id), [
             'buyNow' => $this->buyNow,
+            'intentKey' => $this->intentKey,
+            'cartHash' => $this->cartHash,
             'lines' => $this->lines,
             'rates' => $this->rates,
             'subtotal' => $this->subtotal,
@@ -65,7 +73,7 @@ final readonly class CheckoutQuote
 
         $data = Cache::get(self::key($id));
 
-        return $data ? new self(...$data) : null;
+        return isset($data['intentKey']) ? new self(...$data) : null;
     }
 
     public static function forget(string $id): void

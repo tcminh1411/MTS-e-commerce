@@ -155,7 +155,7 @@ class CheckoutControllerTest extends TestCase
 
         $this->actingAs($user);
         $quote = $this->openCheckout();
-        $this->post(route('checkout.place'), [
+        $payload = [
             'quote_id' => $quote,
             'recipient_name' => 'Test customer',
             'recipient_phone' => '+84 900-000.000',
@@ -163,7 +163,8 @@ class CheckoutControllerTest extends TestCase
             'province' => self::PROVINCE,
             'shipping_rate_id' => $rate->id,
             'payment_method' => 'cod',
-        ])
+        ];
+        $this->post(route('checkout.place'), $payload)
             ->assertRedirect()
             ->assertSessionHasNoErrors()
             ->assertSessionMissing('notify_style')
@@ -176,6 +177,8 @@ class CheckoutControllerTest extends TestCase
             'recipient_phone' => '0900000000',
         ]);
         $this->assertDatabaseCount('addresses', 0);
+        $this->post(route('checkout.place'), $payload)->assertRedirect(route('checkout.success', $order));
+        Notification::assertSentToTimes($admin, AdminActivityNotification::class, 1);
         Notification::assertSentTo(
             $admin,
             AdminActivityNotification::class,
