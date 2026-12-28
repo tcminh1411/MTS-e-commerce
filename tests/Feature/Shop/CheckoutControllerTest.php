@@ -24,6 +24,15 @@ class CheckoutControllerTest extends TestCase
 
     private const PROVINCE = 'TP. Hồ Chí Minh';
 
+    private function openCheckout(): string
+    {
+        $response = $this->withCookie(config('session.cookie'), session()->getId())
+            ->get(route('checkout.index'))->assertOk();
+        $this->withCookie(config('session.cookie'), session()->getId());
+
+        return $response->viewData('quoteId');
+    }
+
     public function test_guest_cannot_check_or_place_an_order_with_coupon(): void
     {
         $product = Product::create([
@@ -78,7 +87,9 @@ class CheckoutControllerTest extends TestCase
                 'discount' => 0,
             ]);
 
+        $quote = $this->openCheckout();
         $this->post(route('checkout.place'), [
+            'quote_id' => $quote,
             'recipient_name' => 'Guest customer',
             'recipient_phone' => '0900000000',
             'recipient_email' => 'guest@example.com',
@@ -142,15 +153,17 @@ class CheckoutControllerTest extends TestCase
         ]);
         Notification::fake();
 
-        $this->actingAs($user)
-            ->post(route('checkout.place'), [
-                'recipient_name' => 'Test customer',
-                'recipient_phone' => '0900000000',
-                'shipping_address' => 'Test address',
-                'province' => self::PROVINCE,
-                'shipping_rate_id' => $rate->id,
-                'payment_method' => 'cod',
-            ])
+        $this->actingAs($user);
+        $quote = $this->openCheckout();
+        $this->post(route('checkout.place'), [
+            'quote_id' => $quote,
+            'recipient_name' => 'Test customer',
+            'recipient_phone' => '+84 900-000.000',
+            'shipping_address' => 'Test address',
+            'province' => self::PROVINCE,
+            'shipping_rate_id' => $rate->id,
+            'payment_method' => 'cod',
+        ])
             ->assertRedirect()
             ->assertSessionHasNoErrors()
             ->assertSessionMissing('notify_style')
@@ -160,6 +173,7 @@ class CheckoutControllerTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'user_id' => $user->id,
+            'recipient_phone' => '0900000000',
         ]);
         $this->assertDatabaseCount('addresses', 0);
         Notification::assertSentTo(
@@ -231,7 +245,9 @@ class CheckoutControllerTest extends TestCase
             ->assertDontSee('<textarea id="shipping-address"', false)
             ->assertDontSee('data-phone=', false);
 
+        $quote = $this->openCheckout();
         $this->post(route('checkout.place'), [
+            'quote_id' => $quote,
             'recipient_name' => $user->full_name,
             'recipient_phone' => $user->phone,
             'shipping_address' => $address->full_address,
@@ -322,7 +338,9 @@ class CheckoutControllerTest extends TestCase
                     && $items->first()->quantity === 2;
             });
 
+        $quote = $this->openCheckout();
         $this->post(route('checkout.place'), [
+            'quote_id' => $quote,
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
             'province' => self::PROVINCE,
@@ -341,7 +359,11 @@ class CheckoutControllerTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
 
+        $quote = $this->withCredentials()->postJson(route('checkout.check-coupon'), [
+            'quote_id' => $quote, 'coupon_code' => 'BUY500',
+        ])->assertOk()->json('quote_id');
         $this->post(route('checkout.place'), [
+            'quote_id' => $quote,
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
             'province' => self::PROVINCE,
@@ -414,7 +436,9 @@ class CheckoutControllerTest extends TestCase
             'quantity' => 1,
         ])->assertRedirect(route('checkout.index'));
 
+        $quote = $this->openCheckout();
         $this->post(route('checkout.place'), [
+            'quote_id' => $quote,
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
             'province' => self::PROVINCE,
@@ -590,9 +614,11 @@ class CheckoutControllerTest extends TestCase
             'quantity' => 1,
         ])->assertRedirect(route('checkout.index'));
 
+        $quote = $this->openCheckout();
         $variant->update(['stock' => 0]);
 
         $this->post(route('checkout.place'), [
+            'quote_id' => $quote,
             'recipient_name' => 'Test customer',
             'recipient_phone' => '0900000000',
             'province' => self::PROVINCE,
@@ -699,7 +725,7 @@ class CheckoutControllerTest extends TestCase
             'sku' => 'SKU-'.Str::upper(Str::random(8)),
             'name' => 'Default',
             'is_default' => true,
-            'stock' => 3,
+            'stock' => 4,
             'status' => 'active',
         ]);
         $cart = Cart::create([
@@ -726,8 +752,12 @@ class CheckoutControllerTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->actingAs($user)
+        $this->actingAs($user);
+        $quote = $this->openCheckout();
+        $variant->update(['stock' => 3]);
+        $this
             ->post(route('checkout.place'), [
+                'quote_id' => $quote,
                 'recipient_name' => 'Test customer',
                 'recipient_phone' => '0900000000',
                 'province' => self::PROVINCE,
@@ -779,8 +809,16 @@ class CheckoutControllerTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->actingAs($user)
+        $variant = ProductVariant::create([
+            'product_id' => $product->id, 'name' => 'Default', 'sku' => 'REMOVED', 'price' => 2500, 'stock' => 2,
+        ]);
+        $cart->items()->update(['variant_id' => $variant->id]);
+        $this->actingAs($user);
+        $quote = $this->openCheckout();
+        $cart->items()->update(['variant_id' => null]);
+        $this
             ->post(route('checkout.place'), [
+                'quote_id' => $quote,
                 'recipient_name' => 'Test customer',
                 'recipient_phone' => '0900000000',
                 'province' => self::PROVINCE,
@@ -806,6 +844,7 @@ class CheckoutControllerTest extends TestCase
         $variant = ProductVariant::create([
             'product_id' => $product->id,
             'sku' => 'COUPON-CHECK',
+            'price' => 9000,
             'name' => 'Default',
             'is_default' => true,
             'stock' => 5,
@@ -819,7 +858,7 @@ class CheckoutControllerTest extends TestCase
             'product_id' => $product->id,
             'variant_id' => $variant->id,
             'quantity' => 1,
-            'unit_price' => 9000,
+            'unit_price' => 100,
         ]);
         Coupon::create([
             'code' => 'SAVE500',
@@ -856,6 +895,12 @@ class CheckoutControllerTest extends TestCase
                 'ok' => false,
                 'discount' => 0,
             ]);
+
+        $variant->update(['status' => 'inactive']);
+        $this->postJson(route('checkout.check-coupon'), ['coupon_code' => 'SAVE500'])
+            ->assertUnprocessable()
+            ->assertJson(['ok' => false, 'discount' => 0, 'message' => 'Phân loại không còn khả dụng.']);
+        $this->get(route('checkout.index'))->assertRedirect(route('cart.index'));
     }
 
     public function test_order_numbers_increment_sequentially_for_same_day(): void
@@ -903,15 +948,17 @@ class CheckoutControllerTest extends TestCase
                 'unit_price' => 1000,
             ]);
 
-            $this->actingAs($user)
-                ->post(route('checkout.place'), [
-                    'recipient_name' => 'Test customer',
-                    'recipient_phone' => '0900000000',
-                    'province' => self::PROVINCE,
-                    'shipping_address' => 'Test address',
-                    'shipping_rate_id' => $rate->id,
-                    'payment_method' => 'cod',
-                ])
+            $this->actingAs($user);
+            $quote = $this->openCheckout();
+            $this->post(route('checkout.place'), [
+                'quote_id' => $quote,
+                'recipient_name' => 'Test customer',
+                'recipient_phone' => '0900000000',
+                'province' => self::PROVINCE,
+                'shipping_address' => 'Test address',
+                'shipping_rate_id' => $rate->id,
+                'payment_method' => 'cod',
+            ])
                 ->assertRedirect()
                 ->assertSessionHasNoErrors();
         }
@@ -926,6 +973,47 @@ class CheckoutControllerTest extends TestCase
             'sequence_date' => '20261030',
             'last_number' => 2,
         ]);
+    }
+
+    public function test_invalid_recipient_and_checkout_fields_are_rejected_together(): void
+    {
+        $data = [
+            'recipient_name' => '123---',
+            'recipient_phone' => '--------',
+            'recipient_email' => 'invalid',
+            'shipping_address' => '...',
+            'province' => 'Unknown',
+            'shipping_rate_id' => 'abc',
+            'payment_method' => 'cash',
+            'note' => str_repeat('a', 501),
+            'coupon_code' => str_repeat('b', 51),
+        ];
+
+        $this->postJson(route('checkout.place'), $data)
+            ->assertUnprocessable()->assertJsonValidationErrors(array_keys($data));
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_non_scalar_fields_cannot_break_checkout_after_redirect(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::create(['name' => 'Test', 'slug' => 'test', 'status' => 'active', 'price' => 10000]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id, 'name' => 'Default', 'sku' => 'CHECK', 'price' => 10000, 'stock' => 1, 'status' => 'active',
+        ]);
+        $cart = Cart::create(['user_id' => $user->id, 'currency' => 'VND']);
+        $cart->items()->create([
+            'product_id' => $product->id, 'variant_id' => $variant->id, 'quantity' => 1, 'unit_price' => 10000,
+        ]);
+        $fields = ['recipient_name', 'recipient_phone', 'recipient_email', 'province', 'shipping_address',
+            'payment_method', 'shipping_rate_id', 'note', 'coupon_code'];
+        $this->actingAs($user)->from(route('checkout.index'))
+            ->post(route('checkout.place'), array_fill_keys($fields, ['invalid']))
+            ->assertRedirect(route('checkout.index'))->assertSessionHasErrors($fields);
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->get(route('checkout.index'))->assertOk()->assertSee('Vui lòng nhập văn bản hợp lệ.');
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(1, $cart->items()->count());
     }
 
     public function test_checkout_requires_a_province(): void

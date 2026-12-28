@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\OrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -239,6 +240,92 @@ class OrderServiceTest extends TestCase
             'shipping_rate_id' => $northRate->id,
             'payment_method' => 'cod',
         ]);
+    }
+
+    public static function invalidItems(): array
+    {
+        return [
+            'inactive product' => ['product', 'Sản phẩm không còn khả dụng.'],
+            'inactive variant' => ['variant', 'Phân loại không còn khả dụng.'],
+            'wrong product' => ['mismatch', 'Phân loại không còn khả dụng.'],
+            'zero quantity' => ['zero', 'Số lượng mỗi phân loại phải từ 1 đến 99.'],
+            'excess quantity' => ['excess', 'Số lượng mỗi phân loại phải từ 1 đến 99.'],
+            'inactive rate' => ['rate', 'Phương thức vận chuyển không khả dụng cho đơn hàng này. Vui lòng chọn lại.'],
+        ];
+    }
+
+    #[DataProvider('invalidItems')]
+    public function test_rechecks_cart_before_creating_order(string $scenario, string $message): void
+    {
+        $this->actingAs($user = User::factory()->create());
+        $product = $this->makeProduct();
+        $variant = $this->makeVariant($product);
+        $cart = $this->seedCart($user, $product, $variant);
+        $rate = $this->makeShippingRate();
+        match ($scenario) {
+            'product' => $product->update(['status' => 'draft']),
+            'variant' => $variant->update(['status' => 'inactive']),
+            'mismatch' => $cart->items()->update(['product_id' => $this->makeProduct()->id]),
+            'zero' => $cart->items()->update(['quantity' => 0]),
+            'excess' => $cart->items()->update(['quantity' => 100]),
+            'rate' => $rate->update(['is_active' => false]),
+        };
+
+        try {
+            app(OrderService::class)->placeOrder($this->checkoutData($rate));
+            $this->fail('Invalid checkout succeeded');
+        } catch (RuntimeException $e) {
+            $this->assertSame($message, $e->getMessage());
+        }
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_items', 0);
+        $this->assertSame(1, $cart->items()->count());
+    }
+
+    public function test_cod_uses_current_variant_price_and_consumes_cart_once(): void
+    {
+        $this->actingAs($user = User::factory()->create());
+        $product = $this->makeProduct();
+        $variant = $this->makeVariant($product);
+        $cart = $this->seedCart($user, $product, $variant, 2);
+        $variant->update(['sale_price' => 75000]);
+        $data = $this->checkoutData($this->makeShippingRate());
+        $service = app(OrderService::class);
+        $order = $service->placeOrder($data);
+        $this->assertSame(150000, $order->subtotal);
+        $this->assertSame(75000, $order->items->sole()->unit_price);
+        $this->assertSame($variant->sku, $order->items->sole()->sku);
+        $this->assertSame(10, $variant->fresh()->stock);
+        $this->assertFalse($cart->items()->exists());
+
+        try {
+            $service->placeOrder($data);
+            $this->fail('Cart reused');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Giỏ hàng đang trống, không thể đặt hàng.', $e->getMessage());
+        }
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_buy_now_cannot_bypass_stock_checks_without_variant(): void
+    {
+        $this->expectExceptionMessage('Thông tin mua ngay không hợp lệ.');
+        app(OrderService::class)->placeOrder($this->checkoutData($this->makeShippingRate()), [
+            'product_id' => $this->makeProduct()->id, 'quantity' => 1,
+        ]);
+    }
+
+    private function checkoutData(ShippingRate $rate): array
+    {
+        return [
+            'recipient_name' => 'Khách',
+            'recipient_phone' => '0900000000',
+            'province' => self::PROVINCE,
+            'shipping_address' => 'HN',
+            'shipping_rate_id' => $rate->id,
+            'payment_method' => 'cod',
+        ];
     }
 
     private function makeProduct(int $price = 100000): Product

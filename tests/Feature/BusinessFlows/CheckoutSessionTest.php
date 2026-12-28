@@ -130,8 +130,11 @@ class CheckoutSessionTest extends TestCase
                 && $order->payment_status === 'unpaid' && $ip !== '')
             ->andReturn($url);
 
-        $this->withSession(['checkout.buy_now' => $selection])
-            ->post(route('checkout.place'), $this->paymentData())
+        $data = $this->paymentData();
+        $data['quote_id'] = $this->withSession(['checkout.buy_now' => $selection])
+            ->get(route('checkout.index'))->assertOk()->viewData('quoteId');
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->post(route('checkout.place'), $data)
             ->assertSessionHasNoErrors()->assertRedirect($url)->assertSessionMissing('checkout.buy_now');
 
         $order = Order::sole();

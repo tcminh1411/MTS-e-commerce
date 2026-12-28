@@ -15,6 +15,7 @@ use App\Models\ShippingZone;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class OrderService
@@ -39,9 +40,9 @@ class OrderService
      *   note?: ?string,
      * } $data
      */
-    public function placeOrder(array $data, ?array $buyNowItem = null): Order
+    public function placeOrder(array $data, ?array $buyNowItem = null, ?CheckoutQuote $quote = null): Order
     {
-        return DB::transaction(function () use ($data, $buyNowItem) {
+        return DB::transaction(function () use ($data, $buyNowItem, $quote) {
             if ($buyNowItem === null) {
                 $cart = $this->cartService->current();
 
@@ -52,39 +53,20 @@ class OrderService
                     throw new RuntimeException('Giỏ hàng đang trống, không thể đặt hàng.');
                 }
 
-                $cart->setRelation('items', $items);
-                $this->cartService->refreshPrices($cart);
-                $items = $cart->items;
-
-                $variants = ProductVariant::query()
-                    ->whereIn('id', $items->pluck('variant_id')->filter()->unique())
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
-
-                foreach ($items as $item) {
-                    if ($item->variant_id === null) {
-                        throw new RuntimeException('Sản phẩm trong giỏ chưa có biến thể để kiểm tra tồn kho. Vui lòng xóa và thêm lại sản phẩm.');
-                    }
-
-                    $variant = $variants->get($item->variant_id);
-
-                    if (! $variant || $variant->stock < $item->quantity) {
-                        throw new RuntimeException(! $variant
-                            ? 'Phân loại không còn khả dụng.'
-                            : ($variant->stock === 0
-                                ? 'Phân loại này đã hết hàng.'
-                                : 'Tồn kho không đủ cho số lượng đã chọn.'));
-                    }
-
-                    $item->setRelation('variant', $variant);
-                }
             } else {
-                [$cart, $items] = $this->makeBuyNowCart($buyNowItem);
+                $item = CartItem::fromBuyNow($buyNowItem);
+                if (! $item) {
+                    throw new RuntimeException('Thông tin mua ngay không hợp lệ. Vui lòng chọn lại sản phẩm.');
+                }
+
+                $cart = new Cart;
+                $items = collect([$item]);
             }
 
+            $this->validateAndPriceItems($items);
+
             // Tính subtotal + tổng weight TRƯỚC để validate rate khả dụng
-            $subtotal = (int) $items->sum(fn($i) => $i->unit_price * $i->quantity);
+            $subtotal = (int) $items->sum(fn ($i) => $i->unit_price * $i->quantity);
             $totalWeightGram = (int) $items->sum(function ($i) {
                 $w = $i->variant?->weight_gram ?? $i->product?->weight_gram ?? 0;
 
@@ -101,6 +83,8 @@ class OrderService
             $rate = ShippingRate::forSubtotal($subtotal)
                 ->forWeight($totalWeightGram)
                 ->where('zone_id', $zone->id)
+                ->where('is_active', true)
+                ->lockForUpdate()
                 ->find($data['shipping_rate_id']);
 
             if (! $rate) {
@@ -142,6 +126,11 @@ class OrderService
 
             $total = $subtotal - $discount + $shippingFee;
 
+            $quote?->assertCurrent(
+                $items, $rate, $data['province'], $shippingFee,
+                $couponModel, $discount, $total, $this->shippingFeeService,
+            );
+
             // Tạo Order (snapshot địa chỉ + phí ship + tên rate)
             $order = Order::create([
                 'order_number' => $this->generateOrderNumber(),
@@ -178,7 +167,7 @@ class OrderService
                     'product_name' => $product?->name ?? '(sản phẩm đã xoá)',
                     // getAttribute() an toàn nếu ProductVariant không có cột 'name'
                     'variant_name' => $variant?->getAttribute('name'),
-                    'sku' => $product?->sku,
+                    'sku' => $variant->sku,
                     'unit_price' => $item->unit_price,
                     'quantity' => $item->quantity,
                     'line_total' => $item->unit_price * $item->quantity,
@@ -200,13 +189,15 @@ class OrderService
 
             if ($order->payment_method === 'vnpay') {
                 $order->payments()->create([
-                    'reference' => (string) \Illuminate\Support\Str::ulid(),
+                    'reference' => (string) Str::ulid(),
                     'amount' => $order->total,
                     'expires_at' => $order->placed_at->copy()->addMinutes(15),
                     'cart_snapshot' => $buyNowItem === null
                         ? $items->map(fn ($item) => $item->only(['id', 'cart_id', 'variant_id', 'quantity']))->values()->all()
                         : null,
                 ]);
+            } elseif ($order->payment_method === 'cod' && $buyNowItem === null) {
+                $cart->items()->whereKey($items->modelKeys())->delete();
             }
 
             return $order;
@@ -227,78 +218,31 @@ class OrderService
         }
     }
 
-    /**
-     * @param  array{product_id?: mixed, variant_id?: mixed, quantity?: mixed}  $buyNowData
-     * @return array{Cart, Collection<int, CartItem>}
-     */
-    private function makeBuyNowCart(array $buyNowData): array
+    /** @param Collection<int, CartItem> $items */
+    private function validateAndPriceItems(Collection $items): void
     {
-        $productId = filter_var($buyNowData['product_id'] ?? null, FILTER_VALIDATE_INT);
-        $quantity = filter_var($buyNowData['quantity'] ?? null, FILTER_VALIDATE_INT);
+        $products = Product::whereIn('id', $items->pluck('product_id'))
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $variants = ProductVariant::whereIn('id', $items->pluck('variant_id'))
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-        if ($productId === false || $quantity === false || $quantity < 1 || $quantity > 99) {
-            throw new RuntimeException('Thông tin mua ngay không hợp lệ. Vui lòng chọn lại sản phẩm.');
-        }
+        foreach ($items as $item) {
+            $item->setRelation('product', $products->get($item->product_id));
+            $item->setRelation('variant', $variants->get($item->variant_id));
 
-        $product = Product::query()
-            ->active()
-            ->lockForUpdate()
-            ->find($productId);
-
-        if (! $product) {
-            throw new RuntimeException('Sản phẩm không còn khả dụng.');
-        }
-
-        $hasVariants = $product->variants()->exists();
-        $variantId = $buyNowData['variant_id'] ?? null;
-        $variant = null;
-
-        if ($hasVariants) {
-            $variantId = filter_var($variantId, FILTER_VALIDATE_INT);
-
-            if ($variantId === false) {
-                throw new RuntimeException('Vui lòng chọn phân loại sản phẩm.');
+            if ($error = $item->checkoutError()) {
+                throw new RuntimeException($error);
             }
 
-            $variant = $product->variants()
-                ->where('status', 'active')
-                ->lockForUpdate()
-                ->find($variantId);
-
-            if (! $variant) {
-                throw new RuntimeException('Phân loại không còn khả dụng.');
-            }
-
-            if ($variant->stock < $quantity) {
-                throw new RuntimeException($variant->stock === 0
-                    ? 'Phân loại này đã hết hàng.'
-                    : 'Tồn kho không đủ cho số lượng đã chọn.');
-            }
-        } elseif ($variantId !== null) {
-            throw new RuntimeException('Sản phẩm không có phân loại này.');
+            $item->unit_price = $item->variant->final_price;
         }
-
-        $item = new CartItem([
-            'product_id' => $product->id,
-            'variant_id' => $variant?->id,
-            'quantity' => $quantity,
-            'unit_price' => $variant?->final_price ?? $product->final_price,
-        ]);
-        $item->setRelation('product', $product);
-        $item->setRelation('variant', $variant);
-
-        $items = collect([$item]);
-        $cart = new Cart;
-        $cart->setRelation('items', $items);
-
-        return [$cart, $items];
     }
 
     /** Sinh mã đơn tăng tuần tự theo ngày, khóa sequence trong transaction checkout. */
     private function generateOrderNumber(): string
     {
         $date = now()->format('Ymd');
-        $prefix = 'ORD-' . $date . '-';
+        $prefix = 'ORD-'.$date.'-';
 
         DB::table('order_number_sequences')->insertOrIgnore([
             'sequence_date' => $date,
@@ -312,7 +256,7 @@ class OrderService
 
         $lastNumber = (int) $sequence->last_number;
         $latestOrderNumber = Order::query()
-            ->where('order_number', 'like', $prefix . '%')
+            ->where('order_number', 'like', $prefix.'%')
             ->orderByDesc('order_number')
             ->value('order_number');
 
@@ -325,6 +269,6 @@ class OrderService
             ->where('sequence_date', $date)
             ->update(['last_number' => $nextNumber]);
 
-        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

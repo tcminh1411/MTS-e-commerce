@@ -6,6 +6,11 @@ $tw = (int) $checkoutItems->sum(fn ($i) => $i->quantity * ($i->variant?->weight_
 return app(\App\Services\ShippingFeeService::class)->bulkyFee($tw);
 })();
 $selectedRate = null;
+$oldText = static function (string $key, ?string $default = null): ?string {
+    $value = old($key, $default);
+
+    return is_string($value) ? $value : $default;
+};
 @endphp
 {{-- Trang thanh toán đơn hàng. --}}
 @extends ('layouts.storefront')
@@ -16,9 +21,17 @@ $selectedRate = null;
 <div class="mx-auto max-w-6xl px-3 py-5 sm:px-4 sm:py-8">
     <x-shop.section-title title="Thanh toán" level="h1" class="mb-6" />
 
+    @if (session('checkout_review'))
+    <div role="alert" class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p class="font-semibold">{{ session('checkout_review') }}</p>
+        <p>Đơn hàng chưa được tạo. Vui lòng kiểm tra sản phẩm, phí vận chuyển, mã giảm giá và tổng tiền mới trước khi xác nhận lại.</p>
+    </div>
+    @endif
+
     <form method="POST" action="{{ route('checkout.place') }}" data-subtotal="{{ $subtotal }}"
         class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         @csrf
+        <input type="hidden" name="quote_id" value="{{ $quoteId }}" />
 
         {{-- Cột trái: thông tin giao hàng + vận chuyển + thanh toán --}}
         <div class="lg:col-span-2 space-y-6">
@@ -30,8 +43,8 @@ $selectedRate = null;
                     <div>
                         <label class="block text-sm font-medium mb-1">Tên người nhận
                             <span class="text-red-500">*</span></label>
-                        <input type="text" name="recipient_name"
-                            value="{{ old('recipient_name', Auth::user()?->full_name) }}"
+                        <input type="text" name="recipient_name" maxlength="255" autocomplete="name"
+                            value="{{ $oldText('recipient_name', Auth::user()?->full_name) }}"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
                             required />
                         @error ('recipient_name')
@@ -42,8 +55,9 @@ $selectedRate = null;
                     <div>
                         <label class="block text-sm font-medium mb-1">Số điện thoại
                             <span class="text-red-500">*</span></label>
-                        <input type="text" name="recipient_phone"
-                            value="{{ old('recipient_phone', Auth::user()?->phone) }}"
+                        <input type="tel" name="recipient_phone" maxlength="20" autocomplete="tel"
+                            placeholder="0901234567 hoặc +84 901 234 567"
+                            value="{{ $oldText('recipient_phone', Auth::user()?->phone) }}"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
                             required />
                         @error ('recipient_phone')
@@ -53,8 +67,8 @@ $selectedRate = null;
 
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium mb-1">Email (không bắt buộc)</label>
-                        <input type="email" name="recipient_email"
-                            value="{{ old('recipient_email', Auth::user()?->email) }}"
+                        <input type="email" name="recipient_email" maxlength="255" autocomplete="email"
+                            value="{{ $oldText('recipient_email', Auth::user()?->email) }}"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500" />
                         @error ('recipient_email')
                         <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
@@ -70,7 +84,7 @@ $selectedRate = null;
                             @foreach ($addresses as $addr)
                             <option value="{{ $addr->id }}" data-name="{{ $addr->recipient_name }}"
                                 data-address="{{ $addr->full_address }}" data-province="{{ $addr->resolvedProvince() }}"
-                                {{ old('shipping_address', $defaultAddress?->full_address) === $addr->full_address ? 'selected' : '' }}>
+                                {{ $oldText('shipping_address', $defaultAddress?->full_address) === $addr->full_address ? 'selected' : '' }}>
                                 {{ $addr->label ? "[$addr->label] " : '' }}{{ $addr->recipient_name }} -
                                 {{ $addr->full_address }}{{ $addr->is_default ? ' (Mặc định)' : '' }}
                             </option>
@@ -80,7 +94,7 @@ $selectedRate = null;
                     @endif
 
                     @php
-                    $selectedProvince = old('province', Auth::check() ? $defaultAddress?->resolvedProvince() : null);
+                    $selectedProvince = $oldText('province', Auth::check() ? $defaultAddress?->resolvedProvince() : null);
                     @endphp
 
                     {{-- Thêm nhanh địa chỉ: lưu vào tài khoản rồi chọn luôn địa chỉ đó --}}
@@ -138,13 +152,13 @@ $selectedRate = null;
                     <div class="md:col-span-2">
                         @if (Auth::check())
                         <input id="shipping-address" type="hidden" name="shipping_address"
-                            value="{{ old('shipping_address', $defaultAddress?->full_address) }}" />
+                            value="{{ $oldText('shipping_address', $defaultAddress?->full_address) }}" />
                         @else
                         <label class="block text-sm font-medium mb-1">Địa chỉ giao hàng
                             <span class="text-red-500">*</span></label>
-                        <textarea id="shipping-address" name="shipping_address" rows="3"
+                        <textarea id="shipping-address" name="shipping_address" rows="3" maxlength="500"
                             class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500"
-                            required>{{ old('shipping_address') }}</textarea>
+                            required>{{ $oldText('shipping_address') }}</textarea>
                         <div class="mt-3">
                             <label class="block text-sm font-medium mb-1">Tỉnh / Thành phố
                                 <span class="text-red-500">*</span></label>
@@ -171,8 +185,11 @@ $selectedRate = null;
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-sm font-medium mb-1">Ghi chú</label>
-                        <textarea name="note" rows="2"
-                            class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500">{{ old('note') }}</textarea>
+                        <textarea name="note" rows="2" maxlength="500"
+                            class="w-full border rounded px-3 py-2 focus:outline-none focus:ring focus:border-indigo-500">{{ $oldText('note') }}</textarea>
+                        @error ('note')
+                        <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
             </div>
@@ -193,6 +210,7 @@ $selectedRate = null;
                         @foreach ($zone->rates as $rate)
                         <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
                             <input type="radio" name="shipping_rate_id" value="{{ $rate->id }}"
+                                @checked(in_array(old('shipping_rate_id'), [$rate->id, (string) $rate->id], true))
                                 data-fee="{{ $rate->fee }}" data-bulky="{{ $bulkyPreview }}" />
                             <span class="font-medium" style="margin-left:14px;">{{ $rate->name }}</span>
                             <span class="ml-auto" style="margin-left:auto;">
@@ -217,13 +235,13 @@ $selectedRate = null;
 
                 <label class="block border rounded-xl p-3 cursor-pointer hover:bg-gray-50 mb-2">
                     <input type="radio" name="payment_method" value="cod" class="mr-2"
-                        {{ old('payment_method', 'cod') === 'cod' ? 'checked' : '' }} />
+                        {{ $oldText('payment_method', 'cod') === 'cod' ? 'checked' : '' }} />
                     <span class="font-medium">Thanh toán khi nhận hàng (COD)</span>
                 </label>
 
                 <label class="flex items-center border rounded-xl p-3 cursor-pointer hover:bg-gray-50">
                     <input type="radio" name="payment_method" value="vnpay" class="mr-2"
-                        {{ old('payment_method', 'cod') === 'vnpay' ? 'checked' : '' }} />
+                        {{ $oldText('payment_method', 'cod') === 'vnpay' ? 'checked' : '' }} />
                     <span class="font-medium">VNPay</span>
                     <span class="text-sm text-gray-500 ml-2">(Chuyển sang cổng thanh toán VNPay)</span>
                 </label>
@@ -273,7 +291,7 @@ $selectedRate = null;
                         <label for="coupon_code" class="block text-sm font-medium mb-1">Mã giảm giá (nếu có)</label>
                         @auth
                         <div class="flex gap-2">
-                            <input type="text" name="coupon_code" id="coupon_code" value="{{ old('coupon_code') }}"
+                            <input type="text" name="coupon_code" id="coupon_code" value="{{ $preview ? ($preview['coupon']?->code ?? '') : $oldText('coupon_code') }}"
                                 placeholder="VD: SALE10" maxlength="50" autocomplete="off"
                                 class="min-w-0 flex-1 border rounded px-3 py-2 uppercase focus:outline-none focus:ring focus:border-indigo-500" />
                             <x-shop.button type="button" id="check-coupon-button" variant="secondary" size="md">
@@ -291,7 +309,7 @@ $selectedRate = null;
                         <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
                         @enderror
                         <p id="coupon-result" class="text-xs text-gray-500 mt-1" aria-live="polite">
-                            Mã sẽ được áp dụng lại khi bạn bấm "Đặt hàng".
+                            {{ $preview['message'] ?? 'Kiểm tra mã để xem số tiền được giảm trước khi đặt hàng.' }}
                         </p>
                     </div>
 
@@ -321,7 +339,7 @@ $selectedRate = null;
                     </div>
 
                     <x-shop.button type="submit" size="lg" class="mt-6 w-full">
-                        Đặt hàng
+                        {{ session('checkout_review') ? 'Xác nhận lại và đặt hàng' : 'Đặt hàng' }}
                     </x-shop.button>
 
                     <x-shop.button
@@ -353,7 +371,18 @@ $selectedRate = null;
     const couponResult = document.getElementById('coupon-result');
     const discountRow = document.getElementById('discount-row');
     const discountDisplay = document.getElementById('discount-display');
-    let couponDiscount = 0;
+    const quoteInput = form.elements.quote_id;
+    let couponDiscount = {{ (int) ($preview['discount'] ?? 0) }};
+    let checkedCode = couponDiscount ? couponInput?.value : '';
+
+    form.addEventListener('submit', (event) => {
+        const code = couponInput?.value.trim();
+        if (code && code !== checkedCode) {
+            event.preventDefault();
+            couponResult.textContent = 'Vui lòng kiểm tra mã giảm giá trước khi đặt hàng.';
+            couponInput.focus();
+        }
+    });
 
     function formatVnd(n) {
         return n.toLocaleString('vi-VN') + ' ₫';
@@ -441,6 +470,7 @@ $selectedRate = null;
     }
 
     couponInput?.addEventListener('input', () => {
+        checkedCode = '';
         couponDiscount = 0;
         couponResult.textContent = 'Mã chưa được kiểm tra.';
         couponResult.className = 'text-xs text-gray-500 mt-1';
@@ -473,11 +503,15 @@ $selectedRate = null;
                     'X-CSRF-TOKEN': @json(csrf_token()),
                 },
                 body: JSON.stringify({
+                    quote_id: quoteInput.value,
                     coupon_code: code
                 }),
             });
             const payload = await response.json();
 
+            if (couponInput.value.trim() !== code) return;
+            checkedCode = payload.ok ? code : '';
+            if (payload.quote_id) quoteInput.value = payload.quote_id;
             couponDiscount = payload.ok ? parseInt(payload.discount, 10) || 0 : 0;
             couponResult.textContent = payload.message;
             couponResult.className = payload.ok ?
@@ -490,6 +524,7 @@ $selectedRate = null;
             }
             updateTotals();
         } catch (error) {
+            checkedCode = '';
             couponDiscount = 0;
             couponResult.textContent = 'Không thể kiểm tra mã lúc này. Vui lòng thử lại.';
             couponResult.className = 'text-xs text-red-600 mt-1';
@@ -566,7 +601,7 @@ $selectedRate = null;
             updateRatesVisibility();
             updateTotals();
         });
-        applySelectedAddress(); // Tự điền địa chỉ mặc định khi load trang
+        if (!@json(is_string(old('shipping_address')))) applySelectedAddress();
         updateRatesVisibility();
         updateTotals();
     }
