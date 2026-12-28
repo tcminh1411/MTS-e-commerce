@@ -16,9 +16,7 @@ class VNPayService
         $cfg = config('vnpay');
 
         $attempt = $order->payments()->latest('id')->firstOrFail();
-        abort_unless($attempt->status === 'pending' && $attempt->expires_at->isFuture()
-            && $order->payment_method === 'vnpay' && $order->payment_status === 'unpaid'
-            && $order->status === 'pending' && $attempt->amount === $order->total, 409);
+        abort_unless($attempt->payable($order), 409);
 
         // VNPay dùng timezone GMT+7 (giờ VN), không dùng UTC
         $now = Carbon::now('Asia/Ho_Chi_Minh');

@@ -5,6 +5,7 @@ namespace Tests\Feature\Shop;
 use App\Models\CartItem;
 use App\Models\Coupon;
 use App\Models\Order;
+use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\ShippingRate;
@@ -58,7 +59,7 @@ class CheckoutQuoteTest extends TestCase
         $this->post(route('checkout.place'), $data)
             ->assertRedirect(route('checkout.index'))->assertSessionHasNoErrors()
             ->assertSessionHas('checkout_review')->assertSessionHasInput('recipient_name', 'Nguyễn An');
-        foreach (['orders', 'order_items', 'coupon_usages', 'payment_transactions', 'order_status_history'] as $table) {
+        foreach (['checkout_submissions', 'orders', 'order_items', 'coupon_usages', 'payment_transactions', 'order_status_history'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
     }
@@ -194,6 +195,164 @@ class CheckoutQuoteTest extends TestCase
         $this->assertBlocked(['quote_id' => 'invalid'] + $this->data);
         $this->travel(31)->minutes();
         $this->assertBlocked(['quote_id' => $quote] + $this->data);
-        $this->assertDatabaseCount('cart_items',1);
+        $this->assertDatabaseCount('cart_items', 1);
+    }
+
+    public static function checkouts(): array
+    {
+        return [
+            'guest cart COD' => [false, false, 'cod'],
+            'customer cart VNPay' => [true, false, 'vnpay'],
+            'guest buy now VNPay' => [false, true, 'vnpay'],
+            'customer buy now COD' => [true, true, 'cod'],
+        ];
+    }
+
+    #[DataProvider('checkouts')]
+    public function test_repeated_submission_preserves_one_order_and_one_payment(bool $customer, bool $buyNow, string $method): void
+    {
+        if ($customer) {
+            $this->actingAs(User::factory()->create());
+        }
+        $this->addItem();
+        if ($buyNow) {
+            $this->withSession(['checkout.buy_now' => [
+                'product_id' => $this->variant->product_id, 'variant_id' => $this->variant->id, 'quantity' => 2,
+            ]]);
+        }
+
+        $data = ['payment_method' => $method, 'quote_id' => $this->open()] + $this->data;
+        $tab = $this->open();
+        $online = $method === 'vnpay';
+        if ($online) {
+            $this->mock(VNPayService::class)->shouldReceive('buildPaymentUrl')->twice()
+                ->andReturnUsing(fn (Order $order) => 'https://example.test/'.$order->payments()->sole()->reference);
+        }
+
+        $first = $this->post(route('checkout.place'), $data)->assertSessionHasNoErrors();
+        $order = Order::sole();
+        $destination = $online ? 'https://example.test/'.$order->payments()->sole()->reference : route('checkout.success', $order);
+        $first->assertRedirect($destination);
+        session()->forget('guest_order_ids');
+        $this->post(route('checkout.place'), array_reverse($data))->assertRedirect($destination);
+        if (! $customer) {
+            $this->assertSame([$order->id], session('guest_order_ids'));
+        }
+        $this->post(route('checkout.place'), ['quote_id' => $tab] + $data)
+            ->assertRedirect(route('orders.show', $order))->assertSessionHas('error');
+        $this->assertDatabaseCount('checkout_submissions', 1);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('order_items', 1);
+        $this->assertDatabaseCount('order_status_history', 1);
+        $this->assertDatabaseCount('payment_transactions', $online ? 1 : 0);
+        $this->assertDatabaseCount('cart_items', $online || $buyNow ? 1 : 0);
+        $this->assertSame(10, $this->variant->fresh()->stock);
+    }
+
+    public function test_coupon_preview_and_original_tab_can_only_consume_one_order(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->addItem();
+        $coupon = Coupon::create(['code' => 'SAVE', 'name' => 'Save', 'type' => 'fixed', 'value' => 5000, 'used_count' => 0, 'is_active' => true]);
+        $original = $this->open();
+        $id = $this->withCredentials()->postJson(route('checkout.check-coupon'), [
+            'coupon_code' => 'SAVE', 'quote_id' => $original,
+        ])->assertOk()->json('quote_id');
+        $data = ['coupon_code' => 'SAVE', 'quote_id' => $id] + $this->data;
+        $this->post(route('checkout.place'), $data);
+        $order = Order::sole();
+        $this->post(route('checkout.place'), $data)->assertRedirect(route('checkout.success', $order));
+        $this->post(route('checkout.place'), ['quote_id' => $original] + $this->data)->assertRedirect(route('orders.show', $order));
+        $this->assertSame(1, (int) $coupon->fresh()->used_count);
+        $this->assertDatabaseCount('coupon_usages', 1);
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_replay_cannot_change_recipient_or_start_a_different_payment_or_cross_sessions(): void
+    {
+        $this->addItem();
+        $data = ['quote_id' => $this->open()] + $this->data;
+        $this->post(route('checkout.place'), $data);
+        $order = Order::sole();
+        $this->post(route('checkout.place'), ['payment_method' => 'vnpay', 'recipient_name' => 'Other'] + $data)
+            ->assertRedirect(route('orders.show', $order))->assertSessionHas('error');
+        $this->assertSame('Nguyễn An', $order->fresh()->recipient_name);
+        $this->assertDatabaseCount('payment_transactions', 0);
+        session()->invalidate();
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->post(route('checkout.place'), $data)->assertRedirect(route('checkout.index'))->assertSessionMissing('guest_order_ids');
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_failed_checkout_releases_claim_and_allows_retry(): void
+    {
+        $this->addItem();
+        $data = ['quote_id' => $this->open()] + $this->data;
+        $this->variant->update(['stock' => 0]);
+        $this->assertBlocked($data);
+        $this->assertDatabaseCount('cart_items', 1);
+        $this->variant->update(['stock' => 10]);
+        $this->post(route('checkout.place'), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('checkout_submissions', 1);
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_payment_failure_rolls_back_claim_order_and_coupon_before_retry(): void
+    {
+        $this->mock(VNPayService::class)->shouldReceive('buildPaymentUrl')->once()->andReturn('https://example.test/pay');
+        $this->actingAs(User::factory()->create());
+        $this->addItem();
+        $coupon = Coupon::create(['code' => 'OFF', 'name' => 'Off', 'type' => 'fixed', 'value' => 1000, 'used_count' => 0, 'is_active' => true]);
+        $quote = $this->withCredentials()->postJson(route('checkout.check-coupon'), [
+            'quote_id' => $this->open(), 'coupon_code' => 'OFF',
+        ])->assertOk()->json('quote_id');
+        $data = ['quote_id' => $quote, 'payment_method' => 'vnpay', 'coupon_code' => 'OFF'] + $this->data;
+        $fail = true;
+        PaymentTransaction::creating(function () use (&$fail) {
+            if ($fail) {
+                $fail = false;
+                throw new \RuntimeException('Payment creation failed');
+            }
+        });
+
+        $this->assertBlocked($data);
+        $this->assertSame(0, (int) $coupon->fresh()->used_count);
+        $this->assertDatabaseCount('cart_items', 1);
+        $this->post(route('checkout.place'), $data)->assertRedirect('https://example.test/pay');
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('checkout_submissions', 1);
+        $this->assertDatabaseCount('payment_transactions', 1);
+        $this->assertDatabaseCount('coupon_usages', 1);
+        $this->assertSame(1, (int) $coupon->fresh()->used_count);
+    }
+
+    public function test_expired_vnpay_checkout_allows_a_fresh_purchase_but_never_restarts_an_old_payment(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->addItem();
+        $this->mock(VNPayService::class)->shouldReceive('buildPaymentUrl')->once()->andReturn('https://example.test/pay');
+        $data = ['payment_method' => 'vnpay', 'quote_id' => $this->open()] + $this->data;
+        $this->post(route('checkout.place'), $data)->assertRedirect('https://example.test/pay');
+        $order = Order::sole();
+        $this->post(route('checkout.place'), ['quote_id' => $this->open()] + $this->data)
+            ->assertRedirect(route('orders.show', $order));
+        $this->travel(31)->minutes();
+        $this->post(route('checkout.place'), $data)->assertRedirect(route('orders.show', $order));
+        $this->assertDatabaseCount('orders', 1);
+        $this->post(route('checkout.place'), ['quote_id' => $this->open()] + $this->data);
+        $this->assertDatabaseCount('orders', 2);
+        $this->assertDatabaseCount('payment_transactions', 1);
+    }
+
+    public function test_new_explicit_buy_now_action_can_purchase_the_same_item_again(): void
+    {
+        for ($i = 0; $i < 2; $i++) {
+            $this->post(route('checkout.buy-now'), [
+                'product_id' => $this->variant->product_id, 'variant_id' => $this->variant->id, 'quantity' => 1,
+            ])->assertRedirect(route('checkout.index'));
+            $this->post(route('checkout.place'), ['quote_id' => $this->open()] + $this->data)->assertSessionHasNoErrors();
+        }
+        $this->assertDatabaseCount('orders', 2);
+        $this->assertDatabaseCount('checkout_submissions', 2);
     }
 }

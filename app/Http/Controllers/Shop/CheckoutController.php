@@ -11,8 +11,8 @@ use App\Models\Product;
 use App\Models\ShippingZone;
 use App\Services\CartService;
 use App\Services\CheckoutQuote;
+use App\Services\CheckoutSubmission;
 use App\Services\CouponService;
-use App\Services\OrderService;
 use App\Services\ProductVariantService;
 use App\Services\ShippingFeeService;
 use App\Services\VNPayService;
@@ -30,16 +30,18 @@ class CheckoutController extends Controller
 {
     private const BUY_NOW_SESSION_KEY = 'checkout.buy_now';
 
+    private const BUY_NOW_INTENT = 'checkout.buy_now_intent';
+
     public function __construct(
         private CartService $cartService,
-        private OrderService $orderService,
+        private CheckoutSubmission $submissions,
         private VNPayService $vnpayService,
     ) {}
 
     public function index(Request $request, CouponService $coupons): View|RedirectResponse
     {
         if ($request->query('from') === 'cart') {
-            session()->forget(self::BUY_NOW_SESSION_KEY);
+            session()->forget([self::BUY_NOW_SESSION_KEY, self::BUY_NOW_INTENT]);
         }
 
         $previous = $request->query('from') === 'cart' ? null : CheckoutQuote::find(old('quote_id'));
@@ -51,7 +53,7 @@ class CheckoutController extends Controller
 
             if (! $item) {
                 if ($selection === session(self::BUY_NOW_SESSION_KEY)) {
-                    session()->forget(self::BUY_NOW_SESSION_KEY);
+                    session()->forget([self::BUY_NOW_SESSION_KEY, self::BUY_NOW_INTENT]);
                 }
 
                 return redirect()
@@ -100,7 +102,11 @@ class CheckoutController extends Controller
             ])
             ->get();
 
-        $quote = CheckoutQuote::capture($checkoutItems, $zones, $subtotal, $totalWeightGram, $selection);
+        $buyNowKey = $isBuyNow ? ($previous?->intentKey ?? session(self::BUY_NOW_INTENT)) : null;
+        $quote = CheckoutQuote::capture($checkoutItems, $zones, $subtotal, $totalWeightGram, $selection, $buyNowKey);
+        if ($isBuyNow && ! $buyNowKey) {
+            session()->put(self::BUY_NOW_INTENT, $quote->intentKey);
+        }
         $code = old('coupon_code');
         $preview = null;
         if (is_string($code) && $code !== '' && mb_strlen($code) <= 50 && Auth::check()) {
@@ -192,6 +198,7 @@ class CheckoutController extends Controller
 
         $variantId = $variant->id;
 
+        session()->put(self::BUY_NOW_INTENT, bin2hex(random_bytes(32)));
         session()->put(self::BUY_NOW_SESSION_KEY, [
             'product_id' => (int) $product->id,
             'variant_id' => $variantId === null ? null : (int) $variantId,
@@ -272,34 +279,35 @@ class CheckoutController extends Controller
             $data['recipient_email'] = Auth::user()->email;
         }
 
-        $quote = CheckoutQuote::find($request->input('quote_id'));
-        if (! $quote) {
-            if (session()->has(self::BUY_NOW_SESSION_KEY) && ! is_array(session(self::BUY_NOW_SESSION_KEY))) {
-                session()->forget(self::BUY_NOW_SESSION_KEY);
-            }
-
-            return $this->review('Báo giá không hợp lệ hoặc đã hết hạn.');
+        $id = $request->input('quote_id');
+        $quote = CheckoutQuote::find($id);
+        if (! $quote && session()->has(self::BUY_NOW_SESSION_KEY) && ! is_array(session(self::BUY_NOW_SESSION_KEY))) {
+            session()->forget([self::BUY_NOW_SESSION_KEY, self::BUY_NOW_INTENT]);
         }
 
         try {
-            $order = $this->orderService->placeOrder($data, $quote->buyNow, $quote);
+            [$order, $conflict] = $this->submissions->submit($id, $quote, $data);
         } catch (QueryException $e) {
             throw $e;
         } catch (RuntimeException $e) {
             return $this->review($e->getMessage());
         }
 
-        CheckoutQuote::forget($request->input('quote_id'));
-        if ($quote->buyNow !== null && session(self::BUY_NOW_SESSION_KEY) === $quote->buyNow) {
-            session()->forget(self::BUY_NOW_SESSION_KEY);
+        if ($order->wasRecentlyCreated) {
+            CheckoutQuote::forget($id);
+        }
+        if ($quote?->buyNow !== null && session(self::BUY_NOW_INTENT) === $quote->intentKey) {
+            session()->forget([self::BUY_NOW_SESSION_KEY, self::BUY_NOW_INTENT]);
         }
 
-        notifyAdmins(
-            'Đơn hàng mới',
-            'Đơn #'.$order->id.' vừa được tạo',
-            route('admin.orders.show', $order),
-            'order.view',
-        );
+        if ($order->wasRecentlyCreated) {
+            notifyAdmins(
+                'Đơn hàng mới',
+                'Đơn #'.$order->id.' vừa được tạo',
+                route('admin.orders.show', $order),
+                'order.view',
+            );
+        }
 
         // Guest: lưu order id vào session để xem lại
         if (! Auth::check()) {
@@ -308,8 +316,21 @@ class CheckoutController extends Controller
             session(['guest_order_ids' => array_unique($ids)]);
         }
 
+        if ($conflict) {
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Đơn hàng đã được tạo từ lần thanh toán trước. Vui lòng kiểm tra đơn hiện có.');
+        }
+
+        if (! $order->wasRecentlyCreated && $order->status !== 'pending') {
+            return redirect()->route('orders.show', $order);
+        }
+
         // VNPay: redirect sang cổng thanh toán thay vì vào success
         if ($order->payment_method === 'vnpay') {
+            if (! $order->wasRecentlyCreated && ! $order->payments()->oldest('id')->first()?->payable($order)) {
+                return redirect()->route('orders.show', $order);
+            }
+
             $paymentUrl = $this->vnpayService->buildPaymentUrl($order, $request->ip());
 
             return redirect()->away($paymentUrl);

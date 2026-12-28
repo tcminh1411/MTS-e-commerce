@@ -18,6 +18,13 @@ class PaymentTransaction extends Model
         'received_at' => 'datetime', 'cart_snapshot' => 'array',
     ];
 
+    public function payable(Order $order): bool
+    {
+        return $this->status === 'pending' && $this->expires_at->isFuture()
+            && $order->payment_method === 'vnpay' && $order->payment_status === 'unpaid'
+            && $order->status === 'pending' && $this->amount === $order->total;
+    }
+
     public function retryable(Order $order): bool
     {
         return $this->status === 'failed' && $this->expires_at->isFuture()
