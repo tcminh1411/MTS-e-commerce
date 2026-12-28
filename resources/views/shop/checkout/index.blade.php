@@ -338,7 +338,7 @@ $oldText = static function (string $key, ?string $default = null): ?string {
 
                     </div>
 
-                    <x-shop.button type="submit" size="lg" class="mt-6 w-full">
+                    <x-shop.button type="submit" id="place-order" size="lg" class="mt-6 w-full">
                         {{ session('checkout_review') ? 'Xác nhận lại và đặt hàng' : 'Đặt hàng' }}
                     </x-shop.button>
 
@@ -375,13 +375,31 @@ $oldText = static function (string $key, ?string $default = null): ?string {
     let couponDiscount = {{ (int) ($preview['discount'] ?? 0) }};
     let checkedCode = couponDiscount ? couponInput?.value : '';
 
+    const placeOrder = document.getElementById('place-order');
+    const submitLabel = placeOrder.textContent;
+
     form.addEventListener('submit', (event) => {
+        if (placeOrder.disabled || event.defaultPrevented) {
+            event.preventDefault();
+            return;
+        }
         const code = couponInput?.value.trim();
         if (code && code !== checkedCode) {
             event.preventDefault();
             couponResult.textContent = 'Vui lòng kiểm tra mã giảm giá trước khi đặt hàng.';
             couponInput.focus();
+            return;
         }
+
+        placeOrder.disabled = true;
+        placeOrder.textContent = 'Đang đặt hàng…';
+        form.setAttribute('aria-busy', 'true');
+    });
+
+    window.addEventListener('pageshow', () => {
+        placeOrder.disabled = false;
+        placeOrder.textContent = submitLabel;
+        form.removeAttribute('aria-busy');
     });
 
     function formatVnd(n) {
