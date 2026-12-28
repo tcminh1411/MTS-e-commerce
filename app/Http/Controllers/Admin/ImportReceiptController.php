@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Support\AdminSort;
 use App\Http\Requests\Admin\ImportReceiptRequest;
 use App\Models\ImportReceipt;
 use App\Models\Inventory;
@@ -12,9 +11,12 @@ use App\Models\ProductVariant;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\ImportReceiptService;
+use App\Support\AdminSort;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 /** Xử lý phiếu nhập kho. */
 class ImportReceiptController extends Controller
@@ -26,7 +28,7 @@ class ImportReceiptController extends Controller
         $extra = request()->validate([
             'warehouse_id' => ['nullable', 'integer', 'min:1'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
-            'date_to' => ['nullable', 'date_format:Y-m-d', \Illuminate\Validation\Rule::when(request()->filled('date_from'), 'after_or_equal:date_from')],
+            'date_to' => ['nullable', 'date_format:Y-m-d', Rule::when(request()->filled('date_from'), 'after_or_equal:date_from')],
         ]);
 
         $columnMap = [
@@ -57,7 +59,7 @@ class ImportReceiptController extends Controller
         $receipts = $query
             ->when(isset($extra['warehouse_id']), fn ($q) => $q->where('warehouse_id', $extra['warehouse_id']))
             ->when(isset($extra['date_from']), fn ($q) => $q->where('created_at', '>=', $extra['date_from'].' 00:00:00'))
-            ->when(isset($extra['date_to']), fn ($q) => $q->where('created_at', '<', \Carbon\CarbonImmutable::parse($extra['date_to'])->addDay()->startOfDay()))
+            ->when(isset($extra['date_to']), fn ($q) => $q->where('created_at', '<', CarbonImmutable::parse($extra['date_to'])->addDay()->startOfDay()))
             ->tap(fn ($builder) => AdminSort::apply($builder, $columnMap))
             ->paginate(15)->withQueryString();
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
@@ -93,6 +95,9 @@ class ImportReceiptController extends Controller
 
     public function edit(ImportReceipt $import_receipt)
     {
+        if (! $import_receipt->isDraft()) {
+            return redirect()->route('admin.import_receipts.show', $import_receipt)->with('error', 'Chỉ được sửa phiếu nháp.');
+        }
         $import_receipt->load('details.variant.product');
 
         $initialDetails = $import_receipt->details->map(function ($d) {
@@ -158,10 +163,10 @@ class ImportReceiptController extends Controller
     public function cancel(Request $request, ImportReceipt $import_receipt)
     {
         $data = $request->validate([
-            'reason' => ['nullable', 'string', 'max:1000'],
-        ]);
+            'reason' => ['required', 'string', 'max:1000'],
+        ], ['reason.required' => 'Vui lòng nhập lý do hủy phiếu.', 'reason.max' => 'Lý do hủy không quá 1000 ký tự.']);
 
-        $this->service->cancel($import_receipt, Auth::user(), $data['reason'] ?? null);
+        $this->service->cancel($import_receipt, Auth::user(), $data['reason']);
 
         return redirect()
             ->route('admin.import_receipts.show', $import_receipt)
@@ -178,7 +183,10 @@ class ImportReceiptController extends Controller
             'confirmer:id,full_name',
         ]);
 
-        return view('admin.import_receipts.show', ['receipt' => $import_receipt]);
+        return view('admin.import_receipts.show', [
+            'receipt' => $import_receipt,
+            'canCancel' => auth()->user()->can('import-receipt.cancel') && $this->service->canCancel($import_receipt),
+        ]);
     }
 
     /**
@@ -220,7 +228,7 @@ class ImportReceiptController extends Controller
 
         return [
             'suppliers' => Supplier::active()->orderBy('name')->get(['id', 'name']),
-            'warehouses' => Warehouse::orderBy('name')->get(['id', 'name']),
+            'warehouses' => Warehouse::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'products' => $products,
             'variants' => ProductVariant::with('product:id,name')
                 ->orderBy('sku')

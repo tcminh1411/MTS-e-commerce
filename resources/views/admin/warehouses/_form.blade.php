@@ -68,6 +68,10 @@
     </div>
 
     <div>
+        @if ($w?->is_active && !$w->canDeactivate())
+            <input type="hidden" name="is_active" value="1">
+            <p class="text-sm text-amber-700">Kho đang hoạt động. Cần xử lý hết tồn hàng và chứng từ đang mở trước khi tạm dừng.</p>
+        @else
         <x-admin.label class="inline-flex items-center gap-2">
             <x-admin.input
                 type="checkbox"
@@ -78,6 +82,7 @@
             />
             <span class="text-xs sm:text-sm">Đang hoạt động</span>
         </x-admin.label>
+        @endif
         @error ('is_active')
             <x-admin.error class="text-red-600 mt-1 text-xs sm:text-sm">{{ $message }}</x-admin.error>
         @enderror

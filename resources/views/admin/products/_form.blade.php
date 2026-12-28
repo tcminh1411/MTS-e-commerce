@@ -419,7 +419,7 @@ $selectedPrimaryImage = old(
                             </td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Giá vốn</span>
                                 <x-admin.input type="number" x-bind:name="`variants[${index}][cost_price]`"
-                                    x-model="variant.cost_price" min="0" step="0.01"
+                                    x-bind:readonly="variant.managed_cost" x-bind:title="variant.managed_cost ? 'Giá vốn được tính theo phiếu nhập' : ''" x-model="variant.cost_price" min="0" step="0.01"
                                     class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5" />
                             </td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Cân nặng (g)</span>
@@ -578,7 +578,7 @@ $selectedPrimaryImage = old(
                 this.variants.forEach(v => {
                     if (price !== '') v.price = price;
                     if (salePrice !== '') v.sale_price = salePrice;
-                    if (costPrice !== '') v.cost_price = costPrice;
+                    if (!v.managed_cost && costPrice !== '') v.cost_price = costPrice;
                     if (weight !== '') v.weight_gram = weight;
                 });
             },

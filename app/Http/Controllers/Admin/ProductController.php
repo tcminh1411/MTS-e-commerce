@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\Admin;
 use App\Http\Controllers\Controller;
-use App\Support\AdminSort;
 use App\Http\Requests\Admin\ProductRequest;
+use App\Models\Admin;
 use App\Models\Attribute;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Services\ProductVariantService;
+use App\Support\AdminSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
@@ -24,7 +25,7 @@ class ProductController extends Controller
     public function index(): View
     {
         $q = Product::with(['category', 'brand'])
-            ->withCount('images');
+            ->withCount('images')->withExists(['variants as has_inventory_activity' => fn ($q) => $q->inUse()]);
 
         if (request()->filled('q')) {
             $kw = trim((string) request('q'));
@@ -56,7 +57,7 @@ class ProductController extends Controller
         $extra = request()->validate([
             'brand_id' => ['nullable', 'integer', 'min:1'],
             'min_price' => ['nullable', 'integer', 'min:0', 'max:9999999999999'],
-            'max_price' => ['nullable', 'integer', 'min:0', 'max:9999999999999', \Illuminate\Validation\Rule::when(request()->filled('min_price'), 'gte:min_price')],
+            'max_price' => ['nullable', 'integer', 'min:0', 'max:9999999999999', Rule::when(request()->filled('min_price'), 'gte:min_price')],
             'stock_state' => ['nullable', 'string', 'in:in,out'],
         ]);
         $inStock = fn ($v) => $v->where('status', 'active')->where('stock', '>', 0);
@@ -64,7 +65,7 @@ class ProductController extends Controller
         $effectivePrice = 'CASE WHEN sale_price < price THEN sale_price ELSE price END';
         $columnMap = [
             1 => 'name',
-            4 => fn () => \Illuminate\Support\Facades\DB::raw($effectivePrice),
+            4 => fn () => DB::raw($effectivePrice),
         ];
 
         $products = $q
@@ -144,7 +145,7 @@ class ProductController extends Controller
         $product->load([
             'images',
             'productAttributes.attribute.values',
-            'variants.attributeValues', // Load sẵn thuộc tính của biến thể
+            'variants' => fn ($q) => $q->with('attributeValues')->withExists(['receiptLines as managed_cost' => fn ($q) => $q->whereHas('receipt', fn ($q) => $q->where('status', 'completed'))]),
         ]);
 
         // Chuyển dữ liệu biến thể hiện tại thành JSON để JavaScript đọc
@@ -156,6 +157,7 @@ class ProductController extends Controller
                 'price' => (int) $variant->price,
                 'sale_price' => $variant->sale_price === null ? null : (int) $variant->sale_price,
                 'cost_price' => $variant->cost_price,
+                'managed_cost' => $variant->managed_cost,
                 'stock' => $variant->stock,
                 'status' => $variant->status,
                 'attribute_value_ids' => $variant->attributeValues->pluck('id')->toArray(),
@@ -186,6 +188,7 @@ class ProductController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($product->id);
 
+            $product->variants()->reorder('id')->lockForUpdate()->get();
             $data = $this->prepareData($request, $product);
             $hasSubmittedVariants = ! empty($request->input('variants', []));
 
@@ -242,9 +245,11 @@ class ProductController extends Controller
             ->with('success', 'Đã cập nhật sản phẩm.');
     }
 
-    public function destroy(Product $product): RedirectResponse
+    public function destroy(Product $product, ProductVariantService $service): RedirectResponse
     {
-        DB::transaction(function () use ($product) {
+        DB::transaction(function () use ($product, $service) {
+            $product = Product::lockForUpdate()->findOrFail($product->id);
+            $service->assertRemovable($product);
             foreach ($product->images as $img) {
                 $this->deleteLocalImage($img);
             }
@@ -352,6 +357,7 @@ class ProductController extends Controller
     {
         $submittedVariants = $request->input('variants', []);
         $submittedVariantIds = [];
+        $existing = $product->variants()->reorder('id')->lockForUpdate()->get()->keyBy('id');
         $hasVariationAttributes = $product->productAttributes()
             ->where('is_variation', true)
             ->exists();
@@ -366,23 +372,23 @@ class ProductController extends Controller
 
             // Nếu có ID -> Cập nhật biến thể cũ
             if (! empty($vData['id'])) {
-                $variant = $product->variants()->withTrashed()->find($vData['id']);
-                if ($variant) {
-                    $variantData = [
-                        'sku' => $vData['sku'],
-                        'name' => $vData['name'] ?? '',
-                        'price' => $vData['price'] ?? 0,
-                        'sale_price' => $vData['sale_price'] ?? null,
-                        'status' => $vData['status'] ?? 'active',
-                        'deleted_at' => null, // Khôi phục nếu lỡ bị xóa mềm
-                    ];
-                    if (array_key_exists('cost_price', $vData)) {
-                        $variantData['cost_price'] = $vData['cost_price'];
-                    }
-                    $variant->update($variantData);
-                    $submittedVariantIds[] = $variant->id;
-                    $variant->attributeValues()->sync($attributeValueIds);
+                $variant = $existing->get($vData['id']);
+                if (! $variant || in_array($variant->id, $submittedVariantIds, true)) {
+                    throw ValidationException::withMessages(['variants' => 'Biến thể trùng, đã bị xóa hoặc không thuộc sản phẩm. Vui lòng tải lại trang.']);
                 }
+                $variantData = [
+                    'sku' => $vData['sku'],
+                    'name' => $vData['name'] ?? '',
+                    'price' => $vData['price'] ?? 0,
+                    'sale_price' => $vData['sale_price'] ?? null,
+                    'status' => $vData['status'] ?? 'active',
+                ];
+                if (array_key_exists('cost_price', $vData) && ! $variant->receiptLines()->whereHas('receipt', fn ($q) => $q->where('status', 'completed'))->exists()) {
+                    $variantData['cost_price'] = $vData['cost_price'];
+                }
+                $variant->update($variantData);
+                $submittedVariantIds[] = $variant->id;
+                $variant->attributeValues()->sync($attributeValueIds);
             }
             // Nếu không có ID -> Tạo biến thể mới
             else {
@@ -405,6 +411,7 @@ class ProductController extends Controller
         // 2. Những biến thể cũ không còn trong Form -> Xóa mềm (Soft Delete)
         // Giúp bảo vệ dữ liệu của các đơn hàng cũ
         if ($product->exists) {
+            app(ProductVariantService::class)->assertRemovable($product, $submittedVariantIds);
             $variantsToRemove = $product->variants()
                 ->whereNotIn('id', $submittedVariantIds)
                 ->get();

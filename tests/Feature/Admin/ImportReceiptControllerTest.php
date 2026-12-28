@@ -140,6 +140,9 @@ class ImportReceiptControllerTest extends TestCase
             'product_variant_id' => $variant->id,
             'quantity' => 2,
         ]);
+        $this->get(route('admin.import_receipts.show', $receipt))->assertOk()->assertViewHas('canCancel', true);
+        $this->post(route('admin.import_receipts.cancel', $receipt))->assertSessionHasErrors('reason');
+        $this->assertTrue($receipt->fresh()->isCompleted());
         Notification::assertSentTo(
             $notificationRecipient,
             AdminActivityNotification::class,
@@ -207,7 +210,7 @@ class ImportReceiptControllerTest extends TestCase
         $receipt = ImportReceipt::query()->firstOrFail();
         $response->assertRedirect(route('admin.import_receipts.edit', $receipt))
             ->assertSessionHasNoErrors();
-        $this->get(route('admin.import_receipts.edit', $receipt))->assertOk();
+        $this->get(route('admin.import_receipts.edit', $receipt))->assertOk()->assertDontSee('@click="openConfirm()"', false);
         $this->post(route('admin.import_receipts.confirm', $receipt))->assertForbidden();
 
         $this->assertDatabaseHas('import_receipts', [

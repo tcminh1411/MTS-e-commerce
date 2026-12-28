@@ -130,6 +130,7 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
+                'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
                 'type' => 'in',
                 'variants' => [['id' => $variant->id, 'quantity' => 10]],
             ])
@@ -152,6 +153,7 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
+                'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
                 'type' => 'in',
                 'variants' => [['id' => $variant->id, 'quantity' => 10]],
             ])
@@ -177,6 +179,7 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
+                'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
                 'type' => 'out',
                 'variants' => [['id' => $variant->id, 'quantity' => 3]],
             ])
@@ -199,6 +202,7 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
+                'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
                 'type' => 'out',
                 'variants' => [['id' => $variant->id, 'quantity' => 5]],
             ])
@@ -215,6 +219,7 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
+                'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
                 'type' => 'adjust',
                 'variants' => [['id' => $variant->id, 'quantity' => 42]],
             ])
@@ -239,6 +244,7 @@ class InventoryControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.inventories.store'), [
                 'warehouse_id' => $warehouse->id,
+                'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
                 'type' => 'in',
                 'variants' => [['id' => $variant->id, 'quantity' => 10]],
             ])
@@ -246,8 +252,7 @@ class InventoryControllerTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(10, $variant->fresh()->stock);
-        Mail::assertSent(StockAvailableMail::class, fn ($mail) =>
-            $mail->hasTo('buyer@example.com') && $mail->variant->is($variant)
+        Mail::assertSent(StockAvailableMail::class, fn ($mail) => $mail->hasTo('buyer@example.com') && $mail->variant->is($variant)
         );
         Mail::assertSent(StockAvailableMail::class, 1);
         $this->assertNotNull(StockAlert::where('variant_id', $variant->id)->value('notified_at'));
@@ -268,6 +273,7 @@ class InventoryControllerTest extends TestCase
         [$warehouse, $variant] = $this->setupInventory(3);
         $this->actingAs($this->admin())->post(route('admin.inventories.store'), [
             'warehouse_id' => $warehouse->id,
+            'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
             'type' => 'adjust',
             'variants' => [['id' => $variant->id, 'quantity' => -1]],
         ])->assertSessionHasErrors('variants.0.quantity');
@@ -286,6 +292,7 @@ class InventoryControllerTest extends TestCase
 
         $this->actingAs($this->admin())->post(route('admin.inventories.store'), [
             'warehouse_id' => $warehouse->id,
+            'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
             'type' => 'out',
             'variants' => [
                 ['id' => $first->id, 'quantity' => 2],
@@ -313,6 +320,7 @@ class InventoryControllerTest extends TestCase
         ]);
         $payload = [
             'warehouse_id' => $warehouse->id,
+            'note' => 'Kiểm kê kho', 'request_id' => (string) Str::uuid(),
             'type' => 'out',
             'variants' => [
                 ['id' => $first->id, 'quantity' => 2],
@@ -335,6 +343,40 @@ class InventoryControllerTest extends TestCase
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(3, $first->fresh()->stock);
         $this->assertSame(4, $second->fresh()->stock);
+    }
+
+    public function test_manual_batch_requires_reason_and_rejects_replays_and_inactive_warehouses(): void
+    {
+        [$warehouse,$variant] = $this->setupInventory(4);
+        $this->actingAs($admin = $this->admin());
+        $url = route('admin.inventories.store');
+        $payload = ['warehouse_id' => $warehouse->id, 'type' => 'adjust', 'request_id' => (string) Str::uuid(), 'variants' => [['id' => $variant->id, 'quantity' => 0]]];
+        $this->post($url, $payload)->assertSessionHasErrors('note');
+        $payload['note'] = 'Kiểm kê cuối ngày';
+        $this->post($url, $payload)->assertSessionHasNoErrors();
+        $this->post($url, $payload)->assertSessionHasErrors('request_id');
+        $this->assertSame(0, $variant->fresh()->stock);
+        $this->assertDatabaseHas('stock_movements', ['stock_before' => 4, 'stock_after' => 0, 'quantity' => -4, 'created_by_admin_id' => $admin->id, 'note' => $payload['note']]);
+        $warehouse->update(['is_active' => false]);
+        $this->post($url, ['request_id' => (string) Str::uuid()] + $payload)->assertSessionHasErrors('warehouse_id');
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
+    public function test_batch_rejects_duplicate_lines_zero_exports_and_missing_request_ids(): void
+    {
+        [$warehouse,$variant] = $this->setupInventory(5);
+        $this->actingAs($this->admin());
+        $url = route('admin.inventories.store');
+        $line = ['id' => $variant->id, 'quantity' => 1];
+        $data = ['type' => 'out', 'warehouse_id' => $warehouse->id, 'note' => 'Kiểm kê', 'variants' => [$line]];
+        $this->post($url, $data)->assertSessionHasErrors('request_id');
+        $data['request_id'] = (string) Str::uuid();
+        $this->post($url, ['variants' => [$line, $line]] + $data)->assertSessionHasErrors('variants.0.id');
+        $this->post($url, ['variants' => [['quantity' => 0] + $line]] + $data)->assertSessionHasErrors('variants.0.quantity');
+        $this->post($url, ['warehouse_id' => [$warehouse->id]] + $data)->assertSessionHasErrors('warehouse_id');
+        $this->assertSame(5, $variant->fresh()->stock);
+        $this->assertSame(5, Inventory::sole()->quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     private function admin(): User

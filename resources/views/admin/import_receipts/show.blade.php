@@ -12,27 +12,32 @@
                     🖨 In phiếu nhập
                 </a>
 
-                @if ($receipt->isDraft())
+                @if ($receipt->isDraft() && auth()->user()->can('import-receipt.approve'))
                 <button type="button" @click="action = 'confirm'; showConfirm = true"
                     class="shrink-0 rounded-lg sm:rounded-xl bg-green-600 px-4 py-2 text-white hover:bg-green-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                     Xác nhận nhập kho
                 </button>
                 @endif
 
-                @if ($receipt->isCompleted())
+                @if ($canCancel)
                 <button type="button" @click="action = 'cancel'; showConfirm = true"
                     class="shrink-0 rounded-lg sm:rounded-xl bg-red-600 px-4 py-2 text-white hover:bg-red-700 text-xs sm:text-sm min-h-10 w-full sm:w-auto">
                     Huỷ phiếu
                 </button>
+                @elseif ($receipt->isCompleted() && auth()->user()->can('import-receipt.cancel'))
+                    <p class="text-sm text-amber-700">Cần đối soát tồn kho và giá vốn trước khi hủy phiếu này.</p>
                 @endif
 
-                @if ($receipt->isDraft())
+                @if ($receipt->isDraft() && auth()->user()->can('import-receipt.update'))
                 <x-admin.edit-link :href="route('admin.import_receipts.edit', $receipt)" />
                 @endif
                 <x-admin.back-button :href="route('admin.import_receipts.index')" />
         </div>
     </div>
 
+    @foreach ($errors->all() as $error)
+        <p role="alert" class="mb-2 text-sm text-red-600">{{ $error }}</p>
+    @endforeach
     <div class="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4 bg-white p-3 sm:p-4 rounded-lg sm:rounded-xl border">
         <div>NCC: <strong>{{ $receipt->supplier?->name }}</strong></div>
         <div>Kho: <strong>{{ $receipt->warehouse?->name }}</strong></div>
@@ -116,7 +121,7 @@
                 :action="action === 'cancel' ? '{{ route('admin.import_receipts.cancel', $receipt) }}' : '{{ route('admin.import_receipts.confirm', $receipt) }}'">
                 @csrf
                 <template x-if="action === 'cancel'">
-                    <x-admin.input name="reason" placeholder="Lý do huỷ (bắt buộc)" required
+                    <x-admin.input name="reason" maxlength="1000" placeholder="Lý do huỷ (bắt buộc)" required
                         class="mt-4 w-full rounded-lg sm:rounded-xl border-gray-300 px-3 py-2 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 </template>
                 <div class="mt-6 flex justify-end gap-2 flex-col sm:flex-row sm:justify-end">

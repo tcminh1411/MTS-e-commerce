@@ -4,12 +4,16 @@
 
 @section ('content')
 <x-admin.form-page title="Thêm nhập / xuất kho hàng loạt"
-    :back-url="route('admin.import_receipts.index')" wide>
+    :back-url="route('admin.inventories.index')" wide>
 <div class="bg-white rounded-lg sm:rounded-xl shadow-sm p-3 sm:p-4 max-w-6xl" id="bulkWrap" data-products='@json($products)'
-    data-type='@json(old(' type', 'in' ))' data-warehouse='@json(old(' warehouse_id', $selectedWarehouseId ?? '' ))'
+    data-type='@json(old('type', 'in' ))' data-warehouse='@json(old('warehouse_id', $selectedWarehouseId ?? '' ))'
     x-data="inventoryBulkForm">
     <form id="bulkForm" method="POST" action="{{ route('admin.inventories.store') }}" @submit.prevent="openConfirm()">
         @csrf
+        <input type="hidden" name="request_id" value="{{ Str::uuid() }}">
+        @foreach ($errors->all() as $error)
+            <p role="alert" class="mb-2 text-sm text-red-600">{{ $error }}</p>
+        @endforeach
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-4 mb-3 sm:mb-6 pb-6 border-b">
             <div>
                 <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="warehouse_id">Kho <span
@@ -81,7 +85,7 @@
                 <tbody class="block space-y-3 p-1 md:space-y-0 md:p-0 md:table-row-group">
                     <template x-for="variant in availableVariants" :key="variant.id">
                         <tr class="grid grid-cols-2 gap-3 rounded-lg border border-dashed border-gray-300 bg-white p-3 shadow-sm md:table-row md:rounded-none md:border-0 md:border-b md:border-dashed md:p-0 hover:bg-gray-50">
-                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Ch?n</span><x-admin.input type="checkbox" x-bind:value="variant.id"
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Chọn</span><x-admin.input type="checkbox" x-bind:value="variant.id"
                                     x-model="selectedVariantIds" @change="toggleVariant(variant.id)"
                                     class="rounded-lg sm:rounded-xl border-gray-300 text-indigo-600" /></td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-medium text-gray-800" x-text="variant.name"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Biến thể</span></td>
@@ -89,7 +93,7 @@
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-bold"
                                 :class="stockOf(variant.id) > 0 ? 'text-green-600' : 'text-gray-400'"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tồn kho</span><span
                                     x-text="stockOf(variant.id)"></span></td>
-                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số lượng</span><x-admin.input type="number" min="1" x-model="quantities[variant.id]"
+                            <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số lượng</span><x-admin.input type="number" x-bind:min="actionType === 'adjust' ? 0 : 1" step="1" max="2147483647" x-model="quantities[variant.id]"
                                     x-bind:disabled="!selectedVariantIds.includes(String(variant.id))"
                                     class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 disabled:bg-gray-100 disabled:text-gray-400 text-sm"
                                     placeholder="0" /></td>
@@ -140,8 +144,8 @@
         @error ('variants') <x-admin.error class="text-red-600 mb-3 sm:mb-4 text-xs sm:text-sm">{{ $message }}</x-admin.error> @enderror
 
         <div class="border-t pt-4">
-            <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="note">Ghi chú chung</x-admin.label>
-            <textarea name="note" id="note" rows="2" maxlength="500"
+            <x-admin.label class="block font-medium mb-1 text-xs sm:text-sm" for="note">Lý do thay đổi tồn kho (bắt buộc)</x-admin.label>
+            <textarea name="note" required id="note" rows="2" maxlength="500"
                 class="w-full border-gray-300 rounded-lg sm:rounded-xl shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">{{ old('note') }}</textarea>
         </div>
 
@@ -212,13 +216,27 @@
                         'adjust' ? 'Bạn sắp điều chỉnh tồn kho hàng loạt.' :
                         'Bạn sắp nhập kho hàng loạt, không qua phiếu nhập.';
                 },
+                validQuantity(value) {
+                    const qty = Number(value);
+                    return value !== '' && value != null && Number.isInteger(qty)
+                        && qty >= (this.actionType === 'adjust' ? 0 : 1) && qty <= 2147483647;
+                },
                 openConfirm() {
                     if (this.cart.length === 0) return;
+                    if (this.cart.some(item => !this.validQuantity(item.quantity))) {
+                        window.notify.warning('Vui lòng kiểm tra lại số lượng cho loại thao tác đã chọn.');
+                        return;
+                    }
+                    if (this.actionType === 'out' && this.cart.some(item => item.quantity > this.stockOf(item.id))) {
+                        window.notify.warning('Số lượng xuất vượt tồn tại kho đã chọn. Vui lòng kiểm tra lại.');
+                        return;
+                    }
                     this.showConfirm = true;
                 },
                 confirmSubmit() {
                     this.showConfirm = false;
-                    document.getElementById('bulkForm').submit();
+                    const form = document.getElementById('bulkForm');
+                    if (form.reportValidity()) form.submit();
                 },
                 get availableVariants() {
                     if (!this.selectedProductId) return [];
@@ -263,16 +281,21 @@
                     let product = this.productsData.find(p => String(p.id) === String(this
                         .selectedProductId));
                     if (!product) return;
+                    if (this.selectedVariantIds.some(id => !this.validQuantity(this.quantities[id]))) {
+                        window.notify.warning(this.actionType === 'adjust'
+                            ? 'Số lượng kiểm kê phải là số nguyên từ 0 trở lên.'
+                            : 'Số lượng nhập, xuất phải là số nguyên dương.');
+                        return;
+                    }
                     let addedCount = 0;
                     this.selectedVariantIds.forEach(vId => {
                         vId = String(vId);
-                        let qty = parseInt(this.quantities[vId]);
-                        if (isNaN(qty) || qty <= 0) return;
+                        const qty = Number(this.quantities[vId]);
                         let variant = product.variants.find(v => String(v.id) === vId);
                         if (!variant) return;
                         let existing = this.cart.find(c => String(c.id) === vId);
                         if (existing) {
-                            existing.quantity += qty;
+                            existing.quantity = this.actionType === 'adjust' ? qty : existing.quantity + qty;
                         } else {
                             this.cart.push({
                                 id: vId,

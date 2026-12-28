@@ -118,6 +118,8 @@ class ProductVariantController extends Controller
 
         try {
             DB::transaction(function () use ($data, $product, $variant, $attributeValueIds): void {
+                Product::lockForUpdate()->findOrFail($product->id);
+                $variant = ProductVariant::lockForUpdate()->findOrFail($variant->id);
                 if ($data['is_default']) {
                     $product->variants()
                         ->where('id', '!=', $variant->id)
@@ -237,7 +239,14 @@ class ProductVariantController extends Controller
     {
         abort_if($variant->product_id !== $product->id, 404);
 
-        $variant->delete();
+        DB::transaction(function () use ($product, $variant) {
+            Product::lockForUpdate()->findOrFail($product->id);
+            $variant = ProductVariant::lockForUpdate()->findOrFail($variant->id);
+            if (ProductVariant::whereKey($variant->id)->inUse()->exists()) {
+                throw ValidationException::withMessages(['variants' => 'Biến thể còn tồn kho hoặc chứng từ đang mở. Không thể xóa.']);
+            }
+            $variant->delete();
+        }, 3);
 
         return back()->with('success', 'Đã xoá biến thể.');
     }
