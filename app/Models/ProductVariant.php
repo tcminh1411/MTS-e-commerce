@@ -34,7 +34,13 @@ class ProductVariant extends Model
         'cost_price' => 'decimal:2',
         'is_default' => 'boolean',
         'stock' => 'integer',
+        'reserved_stock' => 'integer',
     ];
+
+    public function getAvailableStockAttribute(): int
+    {
+        return max(0, $this->stock - $this->reserved_stock);
+    }
 
     public function product(): BelongsTo
     {

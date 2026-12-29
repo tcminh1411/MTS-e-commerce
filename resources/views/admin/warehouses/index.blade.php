@@ -52,7 +52,7 @@
                     </td>
                     <td data-card-field="actions" data-card-line="" class="col-span-2 md:col-span-1 block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-right md:whitespace-nowrap"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Hành động</span><div class="flex justify-end gap-1">
                         <span class="mobile-action-text"><x-admin.edit-link :href="route('admin.warehouses.edit', $w)" /></span><span class="desktop-action-icon"><x-admin.edit-link :href="route('admin.warehouses.edit', $w)" icon-only /></span>
-                        @if (!$w->has_stock && !$w->movements_exists && !$w->receipts_exists)
+                        @if (!$w->has_stock && !$w->has_reservations && !$w->movements_exists && !$w->receipts_exists)
                         <form method="POST" action="{{ route('admin.warehouses.destroy', $w) }}"
                             class="inline-block ml-3" data-confirm="Xoá kho này?" data-confirm-tone="danger" data-confirm-ok="Xoá">
                             @csrf

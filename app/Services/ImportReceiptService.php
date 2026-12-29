@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class ImportReceiptService
 {
-    public function __construct(private InventoryService $inventory) {}
+    public function __construct(private InventoryService $inventory, private StockReservationService $reservations) {}
 
     // Chỉ tạo, sửa hoặc xóa phiếu nháp.
 
@@ -126,14 +126,17 @@ class ImportReceiptService
         $variants = ProductVariant::withTrashed()->with('balances')->whereKey($receipt->details->pluck('product_variant_id')->all())
             ->get()->keyBy('id');
 
+        $held = $this->reservations->heldByWarehouse($variants->keys())[$receipt->warehouse_id] ?? [];
+
         return $variants->count() === $receipt->details->count() && $history->count() === $variants->count()
-            && $receipt->details->every(function ($line) use ($variants, $history, $receipt) {
+            && $receipt->details->every(function ($line) use ($variants, $history, $receipt, $held) {
                 $variant = $variants[$line->product_variant_id];
                 $balance = $variant->balances->firstWhere('warehouse_id', $receipt->warehouse_id);
 
-                return $balance && $balance->quantity >= $line->quantity && $history->get($variant->id)?->matchesReceipt(
-                    $receipt->warehouse_id, $line->quantity, $variant->balances->sum('quantity'), $variant->cost_price
-                );
+                return $balance && $balance->quantity >= $line->quantity + ($held[$variant->id] ?? 0)
+                    && $variant->available_stock >= $line->quantity && $history->get($variant->id)?->matchesReceipt(
+                        $receipt->warehouse_id, $line->quantity, $variant->balances->sum('quantity'), $variant->cost_price
+                    );
             });
     }
 

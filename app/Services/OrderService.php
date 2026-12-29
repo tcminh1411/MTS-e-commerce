@@ -22,6 +22,7 @@ class OrderService
 {
     public function __construct(
         private CartService $cartService,
+        private StockReservationService $reservations,
         private CouponService $couponService,
         private ShippingFeeService $shippingFeeService,
     ) {}
@@ -63,6 +64,7 @@ class OrderService
                 $items = collect([$item]);
             }
 
+            $warehouses = $this->reservations->lockWarehouses();
             $this->validateAndPriceItems($items);
 
             // Tính subtotal + tổng weight TRƯỚC để validate rate khả dụng
@@ -173,6 +175,8 @@ class OrderService
                     'line_total' => $item->unit_price * $item->quantity,
                 ]);
             }
+            $this->reservations->reserve($order, $items, $warehouses);
+
             // Ghi history lần đầu
             OrderStatusHistory::create([
                 'order_id' => $order->id,

@@ -21,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -188,9 +189,9 @@ class CheckoutController extends Controller
             ]);
         }
 
-        if ($variant->stock < $data['quantity']) {
+        if ($variant->available_stock < $data['quantity']) {
             throw ValidationException::withMessages([
-                'variant_id' => $variant->stock === 0
+                'variant_id' => $variant->available_stock === 0
                     ? 'Phân loại này đã hết hàng.'
                     : 'Tồn kho không đủ cho số lượng đã chọn.',
             ]);
@@ -293,28 +294,30 @@ class CheckoutController extends Controller
             return $this->review($e->getMessage());
         }
 
-        if ($order->wasRecentlyCreated) {
-            CheckoutQuote::forget($id);
-        }
-        if ($quote?->buyNow !== null && session(self::BUY_NOW_INTENT) === $quote->intentKey) {
-            session()->forget([self::BUY_NOW_SESSION_KEY, self::BUY_NOW_INTENT]);
-        }
+        DB::afterCommit(function () use ($order, $quote, $id) {
+            if ($order->wasRecentlyCreated) {
+                CheckoutQuote::forget($id);
+            }
+            if ($quote?->buyNow !== null && session(self::BUY_NOW_INTENT) === $quote->intentKey) {
+                session()->forget([self::BUY_NOW_SESSION_KEY, self::BUY_NOW_INTENT]);
+            }
 
-        if ($order->wasRecentlyCreated) {
-            notifyAdmins(
-                'Đơn hàng mới',
-                'Đơn #'.$order->id.' vừa được tạo',
-                route('admin.orders.show', $order),
-                'order.view',
-            );
-        }
+            if ($order->wasRecentlyCreated) {
+                notifyAdmins(
+                    'Đơn hàng mới',
+                    'Đơn #'.$order->id.' vừa được tạo',
+                    route('admin.orders.show', $order),
+                    'order.view',
+                );
+            }
 
-        // Guest: lưu order id vào session để xem lại
-        if (! Auth::check()) {
-            $ids = session('guest_order_ids', []);
-            $ids[] = $order->id;
-            session(['guest_order_ids' => array_unique($ids)]);
-        }
+            // Guest: lưu order id vào session để xem lại
+            if (! Auth::check()) {
+                $ids = session('guest_order_ids', []);
+                $ids[] = $order->id;
+                session(['guest_order_ids' => array_unique($ids)]);
+            }
+        });
 
         if ($conflict) {
             return redirect()->route('orders.show', $order)

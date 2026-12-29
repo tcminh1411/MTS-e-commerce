@@ -22,6 +22,13 @@ use Illuminate\Validation\ValidationException;
 
 class InventoryService
 {
+    public function __construct(private StockReservationService $reservations) {}
+
+    public function releaseReservation(Order $order): void
+    {
+        $this->reservations->release($order);
+    }
+
     /** Chỉ dùng để hiển thị. Khi lưu, deduct() vẫn kiểm tra và khóa tồn kho. */
     public function availableShippingWarehouseIds(Order $order, Collection $warehouses): array
     {
@@ -49,13 +56,14 @@ class InventoryService
                 return [];
             }
         }
+        $held = $this->reservations->heldByWarehouse($required->keys(), $order->id);
         $reserved = $outstanding->groupBy('warehouse_id');
 
-        return $warehouses->where('is_active', true)->filter(function ($warehouse) use ($required, $stock, $reserved) {
+        return $warehouses->where('is_active', true)->filter(function ($warehouse) use ($required, $stock, $reserved, $held) {
             $onHand = $stock->get($warehouse->id, collect())->pluck('quantity', 'product_variant_id');
             $deducted = $reserved->get($warehouse->id, collect())->pluck('quantity', 'product_variant_id');
 
-            return $required->every(fn ($qty, $id) => (int) $onHand->get($id, 0) + abs((int) $deducted->get($id, 0)) >= $qty
+            return $required->every(fn ($qty, $id) => (int) $onHand->get($id, 0) + abs((int) $deducted->get($id, 0)) >= $qty + ($held[$warehouse->id][$id] ?? 0)
             );
         })->pluck('id')->all();
     }
@@ -67,12 +75,16 @@ class InventoryService
     {
         DB::transaction(function () use ($order, $warehouseId) {
             $locked = Order::lockForUpdate()->findOrFail($order->id);
+            if ($locked->status === 'cancelled') {
+                throw ValidationException::withMessages(['warehouse_id' => 'Không thể xuất kho cho đơn đã hủy.']);
+            }
             $locked->load('items');
             if ($locked->items->isEmpty() || $locked->items->contains(fn ($line) => ! $line->variant_id || $line->quantity < 1)) {
                 throw ValidationException::withMessages(['warehouse_id' => 'Đơn thiếu biến thể hoặc số lượng không hợp lệ.']);
             }
-            $outstanding = $this->outstandingStock($locked);
-            $this->lockWarehouses([...$outstanding->pluck('warehouse_id'), $warehouseId]);
+            // Discover possible source warehouses without locking movement gaps before the warehouse.
+            $warehouseIds = [...$this->outstandingStock($locked)->pluck('warehouse_id'), $warehouseId];
+            $this->lockWarehouses($warehouseIds);
             $variants = $this->lockVariants($locked->items->pluck('variant_id'), 'warehouse_id');
             foreach ($locked->items as $line) {
                 $variant = $variants->get($line->variant_id);
@@ -81,6 +93,11 @@ class InventoryService
                 }
                 $line->setRelation('variant', $variant);
             }
+            $outstanding = $this->outstandingStock($locked, lock: true);
+            if ($outstanding->pluck('warehouse_id')->diff($warehouseIds)->isNotEmpty()) {
+                throw ValidationException::withMessages(['warehouse_id' => 'Kho xuất đã thay đổi. Vui lòng tải lại đơn hàng.']);
+            }
+            $this->reservations->consume($locked);
             $order->setRelation('items', $locked->items);
             if ($outstanding->isNotEmpty()) {
                 try {
@@ -112,7 +129,7 @@ class InventoryService
             }
 
             $stockAfter = $stockBefore - $qty;
-            $inventory->update(['quantity' => $stockAfter]);
+            $this->writeBalance($inventory, $stockAfter, 'warehouse_id');
 
             $this->syncVariantStock($item->variant_id);
 
@@ -161,7 +178,7 @@ class InventoryService
         return $this->outstandingStock($order)->isNotEmpty();
     }
 
-    private function outstandingStock(Order $order): Collection
+    private function outstandingStock(Order $order, bool $lock = false): Collection
     {
         return StockMovement::query()
             ->selectRaw("warehouse_id, product_variant_id, SUM(quantity) AS quantity,
@@ -175,6 +192,8 @@ class InventoryService
             })
             ->whereIn('type', ['out', 'return'])
             ->groupBy('warehouse_id', 'product_variant_id')
+            // A retry may have opened its repeatable-read snapshot before the first shipment committed.
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get()
             ->filter(fn ($row) => $row->quantity !== 0 || $row->inconsistent);
     }
@@ -309,7 +328,7 @@ class InventoryService
                     if ($qty < 0 || ($type !== 'adjust' && ! $qty) || $after < 0 || $after > 2147483647 || $before < 0) {
                         throw ValidationException::withMessages(['quantity' => "Số lượng không hợp lệ cho {$variants[$id]->sku}. Tồn hiện tại: {$before}."]);
                     }
-                    $inventory->update(['quantity' => $after]);
+                    $this->writeBalance($inventory, $after, 'quantity');
                     $this->syncVariantStock($id);
                     StockMovement::create([
                         'warehouse_id' => $warehouseId, 'product_variant_id' => $id,
@@ -349,6 +368,19 @@ class InventoryService
         return $rows;
     }
 
+    private function writeBalance(Inventory $inventory, int $quantity, string $field): void
+    {
+        if ($quantity < $inventory->quantity) {
+            $id = $inventory->product_variant_id;
+            $held = $this->reservations->heldByWarehouse(collect([$id]), lock: true);
+            if ($quantity < ($held[$inventory->warehouse_id][$id] ?? 0)) {
+                throw ValidationException::withMessages([$field => 'Không thể giảm tồn kho vì hàng đang được giữ cho đơn khác.']);
+            }
+        }
+
+        $inventory->update(['quantity' => $quantity]);
+    }
+
     private function balance(int $warehouseId, int $variantId): Inventory
     {
         $key = ['warehouse_id' => $warehouseId, 'product_variant_id' => $variantId];
@@ -371,7 +403,10 @@ class InventoryService
     {
         $variant = ProductVariant::withTrashed()->lockForUpdate()->findOrFail($variantId);
         $sum = $this->totalStock($variantId);
-        if (! $variant->stock && $sum > 0) {
+        if ($sum < $variant->reserved_stock) {
+            throw ValidationException::withMessages(['quantity' => 'Tồn thực tế không thể thấp hơn số lượng đang giữ.']);
+        }
+        if (! $variant->available_stock && $sum > $variant->reserved_stock) {
             DB::afterCommit(fn () => $this->notifyStockAlerts($variantId, $queue));
         }
         $variant->update(['stock' => $sum]);
@@ -384,7 +419,7 @@ class InventoryService
     public function notifyStockAlerts(int $variantId, bool $queue = false): void
     {
         $variant = ProductVariant::with('product')->find($variantId);
-        if (! $variant || ! $variant->product || $variant->stock < 1) {
+        if ($variant?->status !== 'active' || $variant->product?->status !== 'active' || $variant->available_stock < 1) {
             return;
         }
 
@@ -465,7 +500,7 @@ class InventoryService
                 'note' => ($reverse ? 'Đảo kho do hủy phiếu ' : 'Nhập kho theo phiếu ').$receipt->code,
                 'created_by_admin_id' => $actor,
             ];
-            $balance->update(['quantity' => $after]);
+            $this->writeBalance($balance, $after, 'details');
             $variant->update(['cost_price' => $cost]);
             $this->syncVariantStock($variant->id, true);
             StockMovement::create($movement);

@@ -92,7 +92,8 @@
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-500 font-mono text-xs sm:text-sm" x-text="variant.sku"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SKU</span></td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-bold"
                                 :class="stockOf(variant.id) > 0 ? 'text-green-600' : 'text-gray-400'"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tồn kho</span><span
-                                    x-text="stockOf(variant.id)"></span></td>
+                                    x-text="stockOf(variant.id)"></span>
+                                <span class="block text-xs text-amber-700" x-show="heldOf(variant.id)" x-text="'Đang giữ ' + heldOf(variant.id)"></span></td>
                             <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số lượng</span><x-admin.input type="number" x-bind:min="actionType === 'adjust' ? 0 : 1" step="1" max="2147483647" x-model="quantities[variant.id]"
                                     x-bind:disabled="!selectedVariantIds.includes(String(variant.id))"
                                     class="w-full border rounded-lg sm:rounded-xl px-2 py-1.5 disabled:bg-gray-100 disabled:text-gray-400 text-sm"
@@ -124,7 +125,7 @@
                                 <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 font-medium" x-text="item.product_name"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Sản phẩm</span></td>
                                 <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0" x-text="item.name"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Phân loại</span></td>
                                 <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 text-gray-500 font-mono text-xs sm:text-sm" x-text="item.sku"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">SKU</span></td>
-                                <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center font-bold" x-text="stockOf(item.id)"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tồn kho</span></td>
+                                <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center font-bold" x-text="stockOf(item.id) + (heldOf(item.id) ? ' (giữ ' + heldOf(item.id) + ')' : '')"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tồn kho</span></td>
                                 <td class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center font-bold text-indigo-700"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Số lượng</span>
                                     <span x-text="item.quantity"></span>
                                     <x-admin.input type="hidden" x-bind:name="`variants[${index}][id]`"
@@ -206,6 +207,11 @@
                     return Number(v.stocks[this.warehouseId] || 0);
                 },
 
+                heldOf(variantId) {
+                    const variant = this.allVariants.find(v => String(v.id) === String(variantId));
+                    return Number(variant?.held?.[this.warehouseId] || 0);
+                },
+
                 get confirmTitle() {
                     return this.actionType === 'out' ? 'Xác nhận xuất kho?' : this.actionType ===
                         'adjust' ? 'Xác nhận điều chỉnh?' : 'Xác nhận nhập kho?';
@@ -227,8 +233,12 @@
                         window.notify.warning('Vui lòng kiểm tra lại số lượng cho loại thao tác đã chọn.');
                         return;
                     }
-                    if (this.actionType === 'out' && this.cart.some(item => item.quantity > this.stockOf(item.id))) {
-                        window.notify.warning('Số lượng xuất vượt tồn tại kho đã chọn. Vui lòng kiểm tra lại.');
+                    if (this.actionType === 'adjust' && this.cart.some(item => item.quantity < this.heldOf(item.id))) {
+                        window.notify.warning('Tồn sau kiểm kê không được thấp hơn số lượng đang giữ.');
+                        return;
+                    }
+                    if (this.actionType === 'out' && this.cart.some(item => item.quantity > this.stockOf(item.id) - this.heldOf(item.id))) {
+                        window.notify.warning('Số lượng xuất vượt tồn khả dụng tại kho đã chọn. Vui lòng kiểm tra lại.');
                         return;
                     }
                     this.showConfirm = true;

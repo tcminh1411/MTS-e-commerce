@@ -59,7 +59,7 @@ class CheckoutQuoteTest extends TestCase
         $this->post(route('checkout.place'), $data)
             ->assertRedirect(route('checkout.index'))->assertSessionHasNoErrors()
             ->assertSessionHas('checkout_review')->assertSessionHasInput('recipient_name', 'Nguyễn An');
-        foreach (['checkout_submissions', 'orders', 'order_items', 'coupon_usages', 'payment_transactions', 'order_status_history'] as $table) {
+        foreach (['stock_reservations', 'checkout_submissions', 'orders', 'order_items', 'coupon_usages', 'payment_transactions', 'order_status_history'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
     }
@@ -245,6 +245,8 @@ class CheckoutQuoteTest extends TestCase
         $this->assertDatabaseCount('order_items', 1);
         $this->assertDatabaseCount('order_status_history', 1);
         $this->assertDatabaseCount('payment_transactions', $online ? 1 : 0);
+        $this->assertDatabaseCount('stock_reservations', 1);
+        $this->assertSame($buyNow ? 2 : 1, $this->variant->fresh()->reserved_stock);
         $this->assertDatabaseCount('cart_items', $online || $buyNow ? 1 : 0);
         $this->assertSame(10, $this->variant->fresh()->stock);
     }
@@ -297,6 +299,20 @@ class CheckoutQuoteTest extends TestCase
         $this->assertDatabaseCount('orders', 1);
     }
 
+    public function test_one_sold_out_line_rolls_back_the_entire_checkout(): void
+    {
+        $this->addItem();
+        $red = $this->variant->product->variants()->create(['sku' => 'RED', 'name' => 'Red', 'stock' => 1, 'price' => 100000, 'status' => 'active']);
+        app(CartService::class)->add($red->product, $red, 1);
+        $quote = $this->open();
+        $red->update(['stock' => 0]);
+        $this->assertBlocked(['quote_id' => $quote] + $this->data);
+        $this->assertDatabaseCount('cart_items', 2);
+        $this->assertSame(0, $red->fresh()->reserved_stock);
+        $this->assertSame(0, $this->variant->fresh()->reserved_stock);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
     public function test_payment_failure_rolls_back_claim_order_and_coupon_before_retry(): void
     {
         $this->mock(VNPayService::class)->shouldReceive('buildPaymentUrl')->once()->andReturn('https://example.test/pay');
@@ -316,10 +332,13 @@ class CheckoutQuoteTest extends TestCase
         });
 
         $this->assertBlocked($data);
+        $this->assertSame(0, $this->variant->fresh()->reserved_stock);
         $this->assertSame(0, (int) $coupon->fresh()->used_count);
         $this->assertDatabaseCount('cart_items', 1);
         $this->post(route('checkout.place'), $data)->assertRedirect('https://example.test/pay');
         $this->assertDatabaseCount('orders', 1);
+        $this->assertSame(1, $this->variant->fresh()->reserved_stock);
+        $this->assertDatabaseCount('stock_reservations', 1);
         $this->assertDatabaseCount('checkout_submissions', 1);
         $this->assertDatabaseCount('payment_transactions', 1);
         $this->assertDatabaseCount('coupon_usages', 1);

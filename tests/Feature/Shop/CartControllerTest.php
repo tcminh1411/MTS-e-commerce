@@ -345,7 +345,8 @@ class CartControllerTest extends TestCase
         $this->assertNotNull($guestToken);
         $guestCart = Cart::where('session_token', $guestToken)->first();
         $this->assertNotNull($guestCart);
-        $this->assertSame(2, $guestCart->items()->sum('quantity'));
+        $this->assertSame('2', (string) $guestCart->items()->sum('quantity'));
+        $this->assertSame(2, $guestCart->items()->sole()->quantity);
 
         $user = User::factory()->create(['password' => bcrypt('password')]);
         $this->post('/login', ['email' => $user->email, 'password' => 'password']);
@@ -353,7 +354,8 @@ class CartControllerTest extends TestCase
         $this->assertDatabaseMissing('carts', ['session_token' => $guestToken]);
         $userCart = Cart::where('user_id', $user->id)->first();
         $this->assertNotNull($userCart);
-        $this->assertSame(2, $userCart->items()->sum('quantity'));
+        $this->assertSame('2', (string) $userCart->items()->sum('quantity'));
+        $this->assertSame(2, $userCart->items()->sole()->quantity);
     }
 
     public function test_guest_cart_json_keeps_totals_stock_checks_and_empty_state_in_sync(): void

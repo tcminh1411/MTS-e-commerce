@@ -5,7 +5,7 @@ $buyNowVariants = $product->variants->map(fn ($variant) => [
 'name' => $variant->display_name,
 'image' => $product->variantImageUrl($variant),
 'price' => number_format($variant->final_price).'đ',
-'stock' => (int) $variant->stock,
+'stock' => (int) $variant->available_stock,
 'options' => $variant->attributeValues->map(fn ($value) => [
 'groupId' => (int) $value->attribute_id,
 'groupName' => $value->attribute->name,
