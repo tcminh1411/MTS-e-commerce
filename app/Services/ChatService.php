@@ -253,12 +253,12 @@ class ChatService
             $variantText = $p->variants->map(
                 fn ($v) => '    + Phân loại ['.$v->name.'] - Giá: '
                     .number_format((float) ($v->sale_price ?? $v->price), 0, ',', '.')
-                    .'đ - Tồn: '.$v->stock
+                    .'đ - Tồn: '.$v->available_stock
             )->implode("\n");
 
             return '- SP: '.$p->name
                 .' | Giá: '.number_format((float) ($p->sale_price ?? $p->price), 0, ',', '.').'đ'
-                .' | Tồn tổng: '.$p->variants->sum('stock')."\n"
+                .' | Tồn tổng: '.$p->variants->sum('available_stock')."\n"
                 .($variantText ?: '    + (Không có phân loại phụ)');
         })->implode("\n\n");
     }

@@ -76,6 +76,10 @@
                     </td>
                     <td data-card-field="stock" data-sort-value="{{ $inv->quantity }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center font-semibold"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Tồn</span>
                         {{ $inv->quantity }}
+                        @if ($inv->reserved_quantity > 0)
+                        <span class="block text-xs font-normal text-amber-700">Đang giữ {{ $inv->reserved_quantity }}</span>
+                        <span class="block text-xs font-normal text-gray-600">Khả dụng {{ max(0, $inv->quantity - $inv->reserved_quantity) }}</span>
+                        @endif
                     </td>
                     <td data-card-field="state" data-card-line="" data-sort-value="{{ $inv->quantity <= 0 ? '0-hết hàng' : ($inv->is_low_stock ? '1-sắp hết' : '2-còn hàng') }}" class="block min-w-0 break-words px-0 py-0 md:table-cell md:px-4 md:py-3 md:min-w-0 md:text-center"><span class="mb-1 block text-gray-500 md:hidden text-xs sm:text-sm">Trạng thái</span>
                         @if ($inv->quantity <= 0) <x-admin.badge class="bg-red-100 text-red-700">Hết

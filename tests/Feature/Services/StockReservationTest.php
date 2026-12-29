@@ -258,4 +258,21 @@ class StockReservationTest extends TestCase
         $this->assertSame(1, $this->variant->fresh()->reserved_stock);
         $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'held', 'quantity' => 2]);
     }
+
+    public function test_storefront_and_admin_show_available_stock_and_prevent_overcommit(): void
+    {
+        $order = $this->buy();
+        $this->get(route('products.show', 'phone'))->assertOk()
+            ->assertViewHas('variantOptions', fn ($options) => $options->sole()['stock'] === 1);
+        $item = app(CartService::class)->add($this->variant->product, $this->variant, 2);
+        $this->get(route('cart.index'))->assertOk()->assertViewHas('hasInsufficientStock', true)->assertSee('Chỉ còn 1 sản phẩm');
+        $this->patch(route('cart.update', $item), ['quantity' => 2])->assertSessionHasErrors('quantity');
+        $this->post(route('checkout.buy-now'), [
+            'product_id' => $this->variant->product_id, 'variant_id' => $this->variant->id, 'quantity' => 2,
+        ])->assertSessionHasErrors('variant_id');
+        $this->asAdmin();
+        $this->get(route('admin.inventories.index'))->assertOk()->assertSee('Đang giữ 2')->assertSee('Khả dụng 1');
+        $this->patch(route('admin.orders.updateStatus', $order), ['to_status' => 'confirmed'])->assertSessionHasNoErrors();
+        $this->get(route('admin.orders.show', $order))->assertOk()->assertSee('Đã giữ hàng');
+    }
 }

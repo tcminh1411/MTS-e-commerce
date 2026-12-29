@@ -66,10 +66,10 @@
                                     Phân loại không còn khả dụng.
                                     Vui lòng xóa sản phẩm khỏi giỏ.
                                 </p>
-                                @elseif ($item->variant->stock < $item->quantity)
+                                @elseif ($item->variant->available_stock < $item->quantity)
                                     <p class="mt-1 text-xs text-red-600" aria-live="polite">
-                                        @if ($item->variant->stock < 1) Hết hàng. Vui lòng xóa sản phẩm khỏi giỏ. @else
-                                            Chỉ còn {{ $item->variant->stock }} sản phẩm. Vui lòng giảm số lượng. @endif
+                                        @if ($item->variant->available_stock < 1) Hết hàng. Vui lòng xóa sản phẩm khỏi giỏ. @else
+                                            Chỉ còn {{ $item->variant->available_stock }} sản phẩm. Vui lòng giảm số lượng. @endif
                                             </p>
                                             @endif
                             </div>
@@ -102,7 +102,7 @@
                             @method('PATCH')
 
                             <input type="number" name="quantity" data-cart-quantity inputmode="numeric" required value="{{ $item->quantity }}" min="0"
-                                max="{{ $item->variant ? min(99, $item->variant->stock) : 99 }}"
+                                max="{{ $item->variant ? min(99, $item->variant->available_stock) : 99 }}"
                                 aria-label="Số lượng sản phẩm"
                                 class="h-10 w-16 rounded-md border-gray-300 px-1 text-center text-base shadow-none md:text-sm" />
 

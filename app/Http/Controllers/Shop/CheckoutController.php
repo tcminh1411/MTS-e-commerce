@@ -188,9 +188,9 @@ class CheckoutController extends Controller
             ]);
         }
 
-        if ($variant->stock < $data['quantity']) {
+        if ($variant->available_stock < $data['quantity']) {
             throw ValidationException::withMessages([
-                'variant_id' => $variant->stock === 0
+                'variant_id' => $variant->available_stock === 0
                     ? 'Phân loại này đã hết hàng.'
                     : 'Tồn kho không đủ cho số lượng đã chọn.',
             ]);

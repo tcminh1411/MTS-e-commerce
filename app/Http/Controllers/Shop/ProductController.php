@@ -118,7 +118,7 @@ class ProductController extends Controller
                     ? number_format($variant->sale_price).'đ'
                     : null,
                 'isOnSale' => $variant->is_on_sale,
-                'stock' => (int) $variant->stock,
+                'stock' => (int) $variant->available_stock,
                 'sku' => $variant->sku ?: $product->sku,
                 'weightGram' => $variant->weight_gram ?? $product->weight_gram,
                 'image' => $product->variantImageUrl($variant),

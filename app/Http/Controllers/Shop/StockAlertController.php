@@ -35,7 +35,7 @@ class StockAlertController extends Controller
                 if (! $variant) {
                     throw ValidationException::withMessages(['variant_id' => 'Vui lòng chọn phân loại hợp lệ.']);
                 }
-                if ($variant->stock > 0) {
+                if ($variant->available_stock > 0) {
                     throw ValidationException::withMessages(['variant_id' => 'Phân loại này đang còn hàng.']);
                 }
                 $variantId = $variant->id;

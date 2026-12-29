@@ -122,6 +122,8 @@ class OrderController extends Controller
             'availableStatuses' => $this->availableStatuses($order, $stockException),
             'paymentStatuses' => self::PAYMENT_STATUSES,
             'warehouses' => $warehouses,
+            'heldWarehouseId' => DB::table('stock_reservations')->where('order_id', $order->id)
+                ->where('status', 'held')->value('warehouse_id'),
             'availableWarehouseIds' => $order->status === 'confirmed'
                 ? $inventoryService->availableShippingWarehouseIds($order, $warehouses)
                 : $warehouses->pluck('id')->all(),

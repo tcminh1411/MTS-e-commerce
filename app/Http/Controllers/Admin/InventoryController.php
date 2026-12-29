@@ -34,6 +34,7 @@ class InventoryController extends Controller
         $warehouses = Warehouse::orderBy('id')->get();
 
         $inventories = Inventory::query()
+            ->withReservedQuantity()
             ->with(['warehouse', 'variant.product.images', 'variant.attributeValues.attribute'])
             ->whereHas('variant.product')
             ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
@@ -59,13 +60,14 @@ class InventoryController extends Controller
 
     public function create()
     {
-        $stockMap = Inventory::select('product_variant_id', 'warehouse_id', 'quantity')
+        $stockMap = Inventory::select('product_variant_id', 'warehouse_id', 'quantity')->withReservedQuantity()
             ->get()
             ->groupBy('product_variant_id')
             ->map(function ($rows) {
                 $map = [];
                 foreach ($rows as $r) {
-                    $map[$r->warehouse_id] = (int) $r->quantity;
+                    $map['stock'][$r->warehouse_id] = (int) $r->quantity;
+                    $map['held'][$r->warehouse_id] = (int) $r->reserved_quantity;
                 }
 
                 return $map;
@@ -81,7 +83,8 @@ class InventoryController extends Controller
                         'id' => $v->id,
                         'name' => $v->name,
                         'sku' => $v->sku,
-                        'stocks' => $stockMap[$v->id] ?? [],
+                        'stocks' => $stockMap[$v->id]['stock'] ?? [],
+                        'held' => $stockMap[$v->id]['held'] ?? [],
                     ];
                 }),
             ];

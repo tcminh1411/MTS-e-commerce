@@ -340,9 +340,9 @@
                         $available = in_array($warehouse->id, $availableWarehouseIds, true);
                         @endphp
                         <option value="{{ $warehouse->id }}" @disabled(! $available) @selected($available && (string)
-                            old('warehouse_id')===(string) $warehouse->id)
+                            old('warehouse_id', $heldWarehouseId)===(string) $warehouse->id)
                             class="disabled:text-gray-400">
-                            {{ $warehouse->name }} ({{ $warehouse->code }}){{ $available ? '' : ' — Không đủ hàng' }}
+                            {{ $warehouse->name }} ({{ $warehouse->code }}){{ $heldWarehouseId === $warehouse->id ? ' — Đã giữ hàng' : '' }}{{ $available ? '' : ' — Không đủ hàng' }}
                         </option>
                         @endforeach
                     </x-admin.select>

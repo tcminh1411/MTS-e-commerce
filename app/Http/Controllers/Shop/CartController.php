@@ -120,9 +120,9 @@ class CartController extends Controller
                 ]);
             }
 
-            if ($data['quantity'] > $variant->stock) {
+            if ($data['quantity'] > $variant->available_stock) {
                 throw ValidationException::withMessages([
-                    'quantity' => $variant->stock === 0
+                    'quantity' => $variant->available_stock === 0
                         ? 'Phân loại này đã hết hàng. Vui lòng xóa sản phẩm khỏi giỏ.'
                         : 'Số lượng vượt quá tồn kho hiện tại.',
                 ]);
