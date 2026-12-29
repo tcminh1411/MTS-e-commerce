@@ -17,6 +17,7 @@ use App\Services\OrderService;
 use App\Services\VNPayPayments;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -274,5 +275,68 @@ class StockReservationTest extends TestCase
         $this->get(route('admin.inventories.index'))->assertOk()->assertSee('Đang giữ 2')->assertSee('Khả dụng 1');
         $this->patch(route('admin.orders.updateStatus', $order), ['to_status' => 'confirmed'])->assertSessionHasNoErrors();
         $this->get(route('admin.orders.show', $order))->assertOk()->assertSee('Đã giữ hàng');
+    }
+
+    public function test_cancelled_order_cannot_be_exported_by_a_stale_shipping_worker(): void
+    {
+        $order = $this->buy();
+        $this->post(route('orders.cancel', $order))->assertSessionHasNoErrors();
+        $this->assertSame('cancelled', $order->fresh()->status);
+        try {
+            app(InventoryService::class)->deduct($order, $this->warehouse->id);
+            $this->fail('Cancelled order was shipped');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('warehouse_id', $e->errors());
+        }
+        $this->assertStock(3, 0);
+    }
+
+    public function test_legacy_orders_can_only_ship_free_units_and_never_release_other_holds(): void
+    {
+        $held = $this->buy();
+        $legacy = $held->replicate();
+        $legacy->order_number = 'ORD-LEGACY';
+        $legacy->status = 'confirmed';
+        $legacy->save();
+        $legacy->items()->save($held->items()->sole()->replicate());
+        $this->assertSame([], app(InventoryService::class)->availableShippingWarehouseIds($legacy, Warehouse::all()));
+        $this->asAdmin();
+        $ship = ['to_status' => 'shipping', 'warehouse_id' => $this->warehouse->id];
+        $url = route('admin.orders.updateStatus', $legacy);
+        $this->patch($url, $ship)->assertSessionHasErrors('warehouse_id');
+        $this->assertSame('confirmed', $legacy->fresh()->status);
+        $this->assertStock(3, 2);
+        $this->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách không nhận hàng'])->assertSessionHasNoErrors();
+        $this->assertSame('cancelled', $legacy->fresh()->status);
+        $this->assertStock(3, 2);
+
+        $another = $legacy->replicate();
+        $another->order_number = 'ORD-LEGACY-2';
+        $another->save();
+        $line = $legacy->items()->sole()->replicate();
+        $line->quantity = 1;
+        $another->items()->save($line);
+        $this->patch(route('admin.orders.updateStatus', $another), $ship)->assertSessionHasNoErrors();
+        $this->assertSame('shipping', $another->fresh()->status);
+        $this->assertStock(2, 2, 1);
+        $this->assertDatabaseCount('stock_reservations', 1);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $held->id, 'status' => 'held', 'quantity' => 2]);
+    }
+
+    public function test_repeated_release_and_shipment_do_not_touch_a_second_hold(): void
+    {
+        $first = $this->buy(1);
+        $second = $this->buy(1);
+        $third = $this->buy(1);
+        $this->post(route('orders.cancel', $first))->assertSessionHasNoErrors();
+        $service = app(InventoryService::class);
+        DB::transaction(fn () => $service->releaseReservation(Order::lockForUpdate()->findOrFail($first->id)));
+        $this->assertStock(3, 2);
+        $second->update(['status' => 'confirmed']);
+        $service->deduct($second, $this->warehouse->id);
+        $second->update(['status' => 'shipping']);
+        $service->deduct($second, $this->warehouse->id);
+        $this->assertStock(2, 1, 1);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $third->id, 'status' => 'held']);
     }
 }

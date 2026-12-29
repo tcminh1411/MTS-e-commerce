@@ -75,12 +75,16 @@ class InventoryService
     {
         DB::transaction(function () use ($order, $warehouseId) {
             $locked = Order::lockForUpdate()->findOrFail($order->id);
+            if ($locked->status === 'cancelled') {
+                throw ValidationException::withMessages(['warehouse_id' => 'Không thể xuất kho cho đơn đã hủy.']);
+            }
             $locked->load('items');
             if ($locked->items->isEmpty() || $locked->items->contains(fn ($line) => ! $line->variant_id || $line->quantity < 1)) {
                 throw ValidationException::withMessages(['warehouse_id' => 'Đơn thiếu biến thể hoặc số lượng không hợp lệ.']);
             }
-            $outstanding = $this->outstandingStock($locked);
-            $this->lockWarehouses([...$outstanding->pluck('warehouse_id'), $warehouseId]);
+            // Discover possible source warehouses without locking movement gaps before the warehouse.
+            $warehouseIds = [...$this->outstandingStock($locked)->pluck('warehouse_id'), $warehouseId];
+            $this->lockWarehouses($warehouseIds);
             $variants = $this->lockVariants($locked->items->pluck('variant_id'), 'warehouse_id');
             foreach ($locked->items as $line) {
                 $variant = $variants->get($line->variant_id);
@@ -88,6 +92,10 @@ class InventoryService
                     throw ValidationException::withMessages(['warehouse_id' => 'Biến thể không thuộc sản phẩm trong đơn.']);
                 }
                 $line->setRelation('variant', $variant);
+            }
+            $outstanding = $this->outstandingStock($locked, lock: true);
+            if ($outstanding->pluck('warehouse_id')->diff($warehouseIds)->isNotEmpty()) {
+                throw ValidationException::withMessages(['warehouse_id' => 'Kho xuất đã thay đổi. Vui lòng tải lại đơn hàng.']);
             }
             $this->reservations->consume($locked);
             $order->setRelation('items', $locked->items);
@@ -170,7 +178,7 @@ class InventoryService
         return $this->outstandingStock($order)->isNotEmpty();
     }
 
-    private function outstandingStock(Order $order): Collection
+    private function outstandingStock(Order $order, bool $lock = false): Collection
     {
         return StockMovement::query()
             ->selectRaw("warehouse_id, product_variant_id, SUM(quantity) AS quantity,
@@ -184,6 +192,8 @@ class InventoryService
             })
             ->whereIn('type', ['out', 'return'])
             ->groupBy('warehouse_id', 'product_variant_id')
+            // A retry may have opened its repeatable-read snapshot before the first shipment committed.
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get()
             ->filter(fn ($row) => $row->quantity !== 0 || $row->inconsistent);
     }

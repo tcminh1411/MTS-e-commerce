@@ -91,25 +91,28 @@ class StockReservationService
 
     private function close(Order $order, bool $shipping): void
     {
+        // Lock variants before reservations, as in checkout. Use current reads even
+        // when an outer transaction took a snapshot before the order was locked.
+        $items = $order->items()->lockForUpdate()->get(['variant_id', 'quantity']);
+        $variants = ProductVariant::withTrashed()->whereKey($items->pluck('variant_id')->filter()->all())
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $rows = DB::table('stock_reservations')->where('order_id', $order->id)
-            ->where('status', 'held')->orderBy('product_variant_id')->get();
+            ->where('status', 'held')->orderBy('product_variant_id')->lockForUpdate()->get();
         if ($rows->isEmpty()) {
             return; // Older orders and repeated transitions have no active holds.
         }
 
         if ($shipping) {
-            $required = $order->items->groupBy('variant_id')->map(fn ($lines) => (int) $lines->sum('quantity'));
+            $required = $items->groupBy('variant_id')->map(fn ($lines) => (int) $lines->sum('quantity'));
             if ($required->count() !== $rows->count() || $rows->contains(fn ($row) => $required->get($row->product_variant_id) !== (int) $row->quantity)) {
                 throw ValidationException::withMessages(['warehouse_id' => 'Hàng đã giữ không khớp với đơn. Vui lòng đối soát.']);
             }
         }
 
-        $variants = ProductVariant::withTrashed()->whereKey($rows->pluck('product_variant_id')->all())
-            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         foreach ($rows as $row) {
-            $variant = $variants[$row->product_variant_id];
-            if ($variant->reserved_stock < $row->quantity) {
-                throw ValidationException::withMessages(['quantity' => "Lệch số lượng giữ hàng cho {$variant->sku}. Vui lòng đối soát."]);
+            $variant = $variants->get($row->product_variant_id);
+            if (! $variant || $variant->reserved_stock < $row->quantity) {
+                throw ValidationException::withMessages(['quantity' => "Lệch số lượng giữ hàng cho biến thể #{$row->product_variant_id}. Vui lòng đối soát."]);
             }
 
             $notify = ! $shipping && $variant->available_stock === 0;

@@ -261,7 +261,7 @@ class OrderController extends Controller
             ]);
 
             return true;
-        });
+        }, 3);
 
         if (! $updated) {
             return back()->with('error', 'Trạng thái mới trùng với trạng thái hiện tại.');
