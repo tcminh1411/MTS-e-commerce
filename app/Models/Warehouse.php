@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Warehouse extends Model
 {
@@ -34,9 +35,16 @@ class Warehouse extends Model
         return $this->hasMany(ImportReceipt::class);
     }
 
+    public function hasReservations(bool $activeOnly = false): bool
+    {
+        return DB::table('stock_reservations')->where('warehouse_id', $this->id)
+            ->when($activeOnly, fn ($q) => $q->where('status', 'held'))->exists();
+    }
+
     public function canDeactivate(): bool
     {
         if ($this->inventories()->where('quantity', '!=', 0)->exists()
+            || $this->hasReservations(activeOnly: true)
             || $this->receipts()->where('status', ImportReceipt::STATUS_DRAFT)->exists()) {
             return false;
         }

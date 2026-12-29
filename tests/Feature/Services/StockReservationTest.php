@@ -291,6 +291,32 @@ class StockReservationTest extends TestCase
         $this->assertStock(3, 0);
     }
 
+    public function test_warehouse_with_holds_is_protected_even_if_inventory_has_drifted(): void
+    {
+        $this->buy();
+        $this->warehouse->inventories()->update(['quantity' => 0]);
+        $this->asAdmin();
+        $this->put(route('admin.warehouses.update', $this->warehouse), [
+            'name' => 'Kho A', 'code' => 'A', 'is_active' => 0,
+        ])->assertSessionHasErrors('is_active');
+        $this->assertTrue($this->warehouse->fresh()->is_active);
+        $this->delete(route('admin.warehouses.destroy', $this->warehouse))->assertSessionHas('error');
+        $this->assertDatabaseHas('warehouses', ['id' => $this->warehouse->id]);
+    }
+
+    public function test_warehouse_with_reservation_history_cannot_offer_an_invalid_delete(): void
+    {
+        $order = $this->buy();
+        $this->post(route('orders.cancel', $order))->assertSessionHasNoErrors();
+        $this->warehouse->inventories()->update(['quantity' => 0]);
+        $this->variant->update(['stock' => 0]);
+        $this->asAdmin();
+        $url = route('admin.warehouses.destroy', $this->warehouse);
+        $this->get(route('admin.warehouses.index'))->assertOk()->assertDontSee('action="'.$url.'"', false);
+        $this->delete($url)->assertSessionHas('error');
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'released']);
+    }
+
     public function test_legacy_orders_can_only_ship_free_units_and_never_release_other_holds(): void
     {
         $held = $this->buy();
@@ -321,6 +347,25 @@ class StockReservationTest extends TestCase
         $this->assertStock(2, 2, 1);
         $this->assertDatabaseCount('stock_reservations', 1);
         $this->assertDatabaseHas('stock_reservations', ['order_id' => $held->id, 'status' => 'held', 'quantity' => 2]);
+    }
+
+    public function test_disabled_warehouses_do_not_enable_variant_only_checkout(): void
+    {
+        $this->warehouse->inventories()->delete();
+        $this->warehouse->update(['is_active' => false]);
+        try {
+            $this->buy();
+            $this->fail('Disabled warehouses bypassed');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Không có kho nào đủ hàng', $e->getMessage());
+        }
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertSame(0, $this->variant->fresh()->reserved_stock);
+        $this->warehouse->delete();
+        $order = $this->buy();
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'warehouse_id' => null, 'status' => 'held', 'quantity' => 2]);
+        $this->assertSame(2, $this->variant->fresh()->reserved_stock);
     }
 
     public function test_repeated_release_and_shipment_do_not_touch_a_second_hold(): void

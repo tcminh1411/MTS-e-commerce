@@ -30,6 +30,8 @@ class WarehouseController extends Controller
 
         $warehouses = Warehouse::query()
             ->addSelect([
+                'has_reservations' => DB::table('stock_reservations')->selectRaw('1')
+                    ->whereColumn('warehouse_id', 'warehouses.id')->limit(1),
                 'products_count' => Product::query()
                     ->selectRaw('COUNT(DISTINCT products.id)')
                     ->join('product_variants', 'product_variants.product_id', '=', 'products.id')
@@ -138,8 +140,8 @@ class WarehouseController extends Controller
             $warehouse = Warehouse::lockForUpdate()->findOrFail($warehouse->id);
             $redirect = redirect()->route('admin.warehouses.index');
             if ($warehouse->inventories()->where('quantity', '!=', 0)->exists()
-                || $warehouse->movements()->exists() || $warehouse->receipts()->exists()) {
-                return $redirect->with('error', 'Không thể xóa kho còn tồn hàng, phiếu nhập hoặc lịch sử biến động.');
+                || $warehouse->hasReservations() || $warehouse->movements()->exists() || $warehouse->receipts()->exists()) {
+                return $redirect->with('error', 'Không thể xóa kho còn tồn hàng, phiếu nhập, lịch sử giữ hàng hoặc biến động kho.');
             }
             $warehouse->delete();
 
