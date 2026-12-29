@@ -267,12 +267,12 @@ class OrderController extends Controller
             return back()->with('error', 'Trạng thái mới trùng với trạng thái hiện tại.');
         }
 
-        notifyAdmins(
+        DB::afterCommit(fn () => notifyAdmins(
             'Cập nhật trạng thái đơn hàng',
             'Đơn #'.$order->id.' chuyển sang trạng thái: '.self::STATUSES[$data['to_status']],
             route('admin.orders.show', $order),
             'order.view',
-        );
+        ));
 
         return back()->with('success', 'Đã cập nhật trạng thái đơn hàng.');
     }

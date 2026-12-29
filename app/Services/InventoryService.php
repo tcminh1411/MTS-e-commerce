@@ -419,7 +419,7 @@ class InventoryService
     public function notifyStockAlerts(int $variantId, bool $queue = false): void
     {
         $variant = ProductVariant::with('product')->find($variantId);
-        if (! $variant || ! $variant->product || $variant->available_stock < 1) {
+        if ($variant?->status !== 'active' || $variant->product?->status !== 'active' || $variant->available_stock < 1) {
             return;
         }
 

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\ShippingZone;
+use App\Models\StockAlert;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -18,6 +19,7 @@ use App\Services\VNPayPayments;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -315,6 +317,70 @@ class StockReservationTest extends TestCase
         $this->get(route('admin.warehouses.index'))->assertOk()->assertDontSee('action="'.$url.'"', false);
         $this->delete($url)->assertSessionHas('error');
         $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'released']);
+    }
+
+    public function test_failed_outer_transaction_does_not_notify_or_forget_checkout(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        User::factory()->create()->assignRole('admin');
+        app(CartService::class)->add($this->variant->product, $this->variant, 2);
+        $quote = $this->get(route('checkout.index'))->assertOk()->viewData('quoteId');
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $payload = ['quote_id' => $quote] + $this->data;
+        DB::beginTransaction();
+        try {
+            $this->post(route('checkout.place'), $payload)->assertSessionHasNoErrors();
+            $this->assertDatabaseCount('orders', 1);
+            $this->assertStock(3, 2);
+        } finally {
+            DB::rollBack();
+        }
+        Notification::assertNothingSent();
+        $this->assertStock(3, 0);
+        foreach (['orders', 'order_items', 'checkout_submissions', 'stock_reservations'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->post(route('checkout.place'), $payload)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertStock(3, 2);
+    }
+
+    public function test_failed_outer_transaction_cannot_announce_shipping(): void
+    {
+        $order = $this->buy();
+        $order->update(['status' => 'confirmed']);
+        $this->asAdmin();
+        User::factory()->create()->assignRole('admin');
+        DB::beginTransaction();
+        try {
+            $this->patch(route('admin.orders.updateStatus', $order), [
+                'to_status' => 'shipping', 'warehouse_id' => $this->warehouse->id,
+            ])->assertSessionHasNoErrors();
+            $this->assertStock(1, 0, 1);
+        } finally {
+            DB::rollBack();
+        }
+        Notification::assertNothingSent();
+        $this->assertSame('confirmed', $order->fresh()->status);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'held']);
+        $this->assertStock(3, 2);
+    }
+
+    public function test_releasing_an_inactive_variant_does_not_announce_it_for_sale(): void
+    {
+        Mail::fake();
+        $order = $this->buy(3);
+        $alert = StockAlert::create(['variant_id' => $this->variant->id, 'product_id' => $this->variant->product_id, 'email' => 'client@example.test']);
+        $this->asAdmin();
+        $this->put(route('admin.products.variants.update', [$this->variant->product, $this->variant]), [
+            'name' => 'Blue', 'sku' => 'BLUE', 'price' => 100000, 'status' => 'inactive',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('inactive', $this->variant->fresh()->status);
+        $this->assertStock(3, 3);
+        $this->patch(route('admin.orders.updateStatus', $order), ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách không nhận hàng'])->assertSessionHasNoErrors();
+        $this->assertStock(3, 0);
+        Mail::assertNothingOutgoing();
+        $this->assertNull($alert->fresh()->notified_at);
     }
 
     public function test_legacy_orders_can_only_ship_free_units_and_never_release_other_holds(): void
