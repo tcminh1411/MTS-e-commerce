@@ -1,0 +1,248 @@
+<?php
+
+namespace Tests\Feature\Services;
+
+use App\Models\ImportReceipt;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\ShippingZone;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\CartService;
+use App\Services\ImportReceiptService;
+use App\Services\InventoryService;
+use App\Services\OrderService;
+use App\Services\VNPayPayments;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Tests\TestCase;
+
+class StockReservationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private ProductVariant $variant;
+
+    private Warehouse $warehouse;
+
+    private array $data;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Notification::fake();
+        $this->actingAs(User::factory()->create());
+        $product = Product::create(['name' => 'Phone', 'slug' => 'phone', 'price' => 100000, 'status' => 'active']);
+        $this->variant = $product->variants()->create(['name' => 'Blue', 'sku' => 'BLUE', 'stock' => 3, 'price' => 100000, 'status' => 'active']);
+        $this->warehouse = Warehouse::create(['code' => 'A', 'name' => 'A', 'is_active' => true]);
+        $this->warehouse->inventories()->create(['product_variant_id' => $this->variant->id, 'quantity' => 3]);
+        $zone = ShippingZone::create(['name' => 'Local', 'code' => 'LOCAL', 'provinces' => ['TP. Hồ Chí Minh'], 'is_active' => true]);
+        $rate = $zone->rates()->create(['name' => 'Fast', 'fee' => 10000, 'is_active' => true]);
+        $this->data = ['recipient_name' => 'An', 'recipient_phone' => '0901234567', 'shipping_address' => '23 Hoa', 'province' => 'TP. Hồ Chí Minh', 'shipping_rate_id' => $rate->id, 'payment_method' => 'cod'];
+    }
+
+    private function buy(int $qty = 2, string $method = 'cod'): Order
+    {
+        return app(OrderService::class)->placeOrder(['payment_method' => $method] + $this->data, [
+            'product_id' => $this->variant->product_id, 'variant_id' => $this->variant->id, 'quantity' => $qty,
+        ]);
+    }
+
+    private function assertStock(int $physical, int $held, int $movements = 0): void
+    {
+        $variant = $this->variant->fresh();
+        $this->assertSame($physical, $variant->stock);
+        $this->assertSame($physical, (int) $variant->balances()->sum('quantity'));
+        $this->assertSame($held, $variant->reserved_stock);
+        $this->assertSame($physical - $held, $variant->available_stock);
+        $this->assertDatabaseCount('stock_movements', $movements);
+    }
+
+    private function asAdmin(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin);
+    }
+
+    public function test_only_checkout_reserves_and_customer_cancellation_releases_once(): void
+    {
+        $cart = app(CartService::class);
+        $cart->add($this->variant->product, $this->variant, 2);
+        $this->assertStock(3, 0);
+        $order = app(OrderService::class)->placeOrder($this->data);
+        $this->assertStock(3, 2);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'warehouse_id' => $this->warehouse->id, 'quantity' => 2, 'status' => 'held']);
+        $this->post(route('orders.cancel', $order))->assertSessionHasNoErrors();
+        $this->post(route('orders.cancel', $order));
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertStock(3, 0);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'released']);
+        $this->buy(3);
+        $this->assertStock(3, 3);
+    }
+
+    public function test_second_buyer_cannot_oversell_but_can_take_last_available_unit(): void
+    {
+        $this->buy();
+        $this->actingAs(User::factory()->create());
+        try {
+            $this->buy();
+            $this->fail('Oversold');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Tồn kho không đủ cho số lượng đã chọn.', $e->getMessage());
+        }
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('stock_reservations', 1);
+        $this->buy(1);
+        $this->assertStock(3, 3);
+    }
+
+    public function test_no_single_warehouse_rolls_back_entire_cart(): void
+    {
+        $other = Warehouse::create(['code' => 'B', 'name' => 'B', 'is_active' => true]);
+        $red = $this->variant->product->variants()->create(['sku' => 'RED', 'name' => 'Red', 'stock' => 2, 'price' => 100000, 'status' => 'active']);
+        $other->inventories()->create(['product_variant_id' => $red->id, 'quantity' => 2]);
+        $cart = app(CartService::class);
+        foreach ([$this->variant, $red] as $variant) {
+            $cart->add($variant->product, $variant, 1);
+        }
+        try {
+            app(OrderService::class)->placeOrder($this->data);
+            $this->fail('Cannot split a shipment');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Không có kho nào đủ hàng', $e->getMessage());
+        }
+        $this->assertStock(3, 0);
+        $this->assertSame(0, $red->fresh()->reserved_stock);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('cart_items', 2);
+    }
+
+    public function test_confirmation_keeps_stock_and_shipping_consumes_only_its_own_hold(): void
+    {
+        $order = $this->buy();
+        $other = $this->buy(1);
+        $this->asAdmin();
+        $url = route('admin.orders.updateStatus', $order);
+        $this->patch($url, ['to_status' => 'confirmed'])->assertSessionHasNoErrors();
+        $this->assertStock(3, 3);
+        $this->patch($url, ['to_status' => 'shipping', 'warehouse_id' => $this->warehouse->id])->assertSessionHasNoErrors();
+        $this->assertSame('shipping', $order->fresh()->status);
+        app(InventoryService::class)->deduct($order, $this->warehouse->id);
+        $this->assertStock(1, 1, 1);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'consumed']);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $other->id, 'status' => 'held']);
+        $this->patch($url, ['to_status' => 'cancelled', 'returned_to_stock' => 1, 'cancellation_reason' => 'Khách trả đủ hàng'])->assertSessionHasNoErrors();
+        $this->assertStock(3, 1, 2);
+    }
+
+    public function test_shipping_cannot_take_another_orders_warehouse_hold(): void
+    {
+        $second = Warehouse::create(['code' => 'B', 'name' => 'B', 'is_active' => true]);
+        $second->inventories()->create(['product_variant_id' => $this->variant->id, 'quantity' => 2]);
+        $this->variant->update(['stock' => 5]);
+        $this->buy(3);
+        $order = $this->buy(2);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'warehouse_id' => $second->id]);
+        $service = app(InventoryService::class);
+        $this->assertSame([$second->id], $service->availableShippingWarehouseIds($order, Warehouse::all()));
+        try {
+            $service->deduct($order, $this->warehouse->id);
+            $this->fail('Other hold violated');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('warehouse_id', $e->errors());
+        }
+        $this->assertStock(5, 5);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'held']);
+        $this->asAdmin();
+        $url = route('admin.orders.updateStatus', $order);
+        $this->patch($url, ['to_status' => 'confirmed'])->assertSessionHasNoErrors();
+        $this->patch($url, ['to_status' => 'cancelled', 'cancellation_reason' => 'Khách không nhận hàng'])->assertSessionHasNoErrors();
+        $this->assertStock(5, 3);
+    }
+
+    public function test_vnpay_failed_attempt_keeps_hold_until_expiry_then_late_success_is_reviewed(): void
+    {
+        $order = $this->buy(3, 'vnpay');
+        $payments = app(VNPayPayments::class);
+        $params = ['vnp_TxnRef' => $order->payments()->sole()->reference, 'vnp_Amount' => (string) ($order->total * 100)];
+        $payments->receive($order, $params + ['vnp_ResponseCode' => '24', 'vnp_TransactionStatus' => '02']);
+        $this->travel(14)->minutes();
+        $this->artisan('vnpay:expire')->assertSuccessful();
+        $this->assertStock(3, 3);
+        $this->travel(1)->minute();
+        $this->artisan('vnpay:expire')->assertSuccessful();
+        $this->artisan('vnpay:expire')->assertSuccessful();
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertStock(3, 0);
+        $this->buy(3);
+        $payments->receive($order, $params + ['vnp_ResponseCode' => '00', 'vnp_TransactionStatus' => '00']);
+        $this->assertSame('review', $order->payments()->sole()->status);
+        $this->assertStock(3, 3);
+    }
+
+    public function test_paid_vnpay_hold_survives_expiry_and_duplicate_ipn(): void
+    {
+        $order = $this->buy(3, 'vnpay');
+        $payments = app(VNPayPayments::class);
+        $params = ['vnp_TxnRef' => $order->payments()->sole()->reference, 'vnp_Amount' => (string) ($order->total * 100), 'vnp_ResponseCode' => '00', 'vnp_TransactionStatus' => '00'];
+        $this->assertSame('00', $payments->receive($order, $params));
+        $this->assertSame('02', $payments->receive($order, $params));
+        $this->travel(16)->minutes();
+        $payments->expire($order->id);
+        $this->assertSame('confirmed', $order->fresh()->status);
+        $this->assertStock(3, 3);
+    }
+
+    public function test_adjustments_cannot_reduce_stock_below_active_holds(): void
+    {
+        $this->buy(2);
+        foreach (['out' => 2, 'adjust' => 1] as $type => $qty) {
+            try {
+                app(InventoryService::class)->adjustBatch($this->warehouse->id, [['id' => $this->variant->id, 'quantity' => $qty]], $type, 'Kiểm kê', (string) Str::uuid());
+                $this->fail('Adjustment reduced held stock');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('quantity', $e->errors());
+            }
+            $this->assertStock(3, 2);
+        }
+    }
+
+    public function test_receipt_reversal_cannot_remove_a_held_unit(): void
+    {
+        $receipt = ImportReceipt::create([
+            'code' => 'IN-001', 'supplier_id' => Supplier::create(['name' => 'Supplier'])->id,
+            'warehouse_id' => $this->warehouse->id, 'status' => ImportReceipt::STATUS_DRAFT,
+        ]);
+        $receipt->details()->create([
+            'product_variant_id' => $this->variant->id, 'product_name' => 'Phone', 'sku' => 'BLUE',
+            'quantity' => 2, 'unit_cost' => 10000,
+        ]);
+        $service = app(ImportReceiptService::class);
+        $receipt = $service->confirm($receipt, auth()->user());
+        $this->assertTrue($service->canCancel($receipt));
+        $order = $this->buy(4);
+        $this->assertFalse($service->canCancel($receipt));
+        try {
+            $service->cancel($receipt, auth()->user(), 'Kiểm tra');
+            $this->fail('Receipt cancellation removed reserved stock');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('details', $e->errors());
+        }
+        $this->assertTrue($receipt->fresh()->isCompleted());
+        $this->assertStock(5, 4, 1);
+        $this->post(route('orders.cancel', $order))->assertSessionHasNoErrors();
+        $this->assertTrue($service->canCancel($receipt->fresh()));
+        $service->cancel($receipt, auth()->user(), 'Hủy sau khi trả giữ chỗ');
+        $this->assertStock(3, 0, 2);
+    }
+}

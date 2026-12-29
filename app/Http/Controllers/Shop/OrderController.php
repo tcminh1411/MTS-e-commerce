@@ -129,6 +129,7 @@ class OrderController extends Controller
             }
             $previousStatus = $order->status;
             $order->update(['status' => 'cancelled']);
+            $inventoryService->releaseReservation($order);
 
             OrderStatusHistory::create([
                 'order_id' => $order->id,

@@ -46,8 +46,8 @@ class CartItem extends Model
             return 'Số lượng mỗi phân loại phải từ 1 đến 99.';
         }
 
-        if ($this->variant->stock < $this->quantity) {
-            return $this->variant->stock === 0
+        if ($this->variant->available_stock < $this->quantity) {
+            return $this->variant->available_stock === 0
                 ? 'Phân loại này đã hết hàng.'
                 : 'Tồn kho không đủ cho số lượng đã chọn.';
         }

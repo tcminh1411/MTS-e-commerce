@@ -243,6 +243,9 @@ class OrderController extends Controller
                 'processed_by_admin_id' => $order->processed_by_admin_id ?? $actorId,
             ]);
 
+            if ($data['to_status'] === 'cancelled' && in_array($from, ['pending', 'confirmed'], true)) {
+                $inventoryService->releaseReservation($order);
+            }
             if ($data['to_status'] === 'cancelled' && $from === 'shipping') {
                 $inventoryService->restoreShipment($order);
             }
