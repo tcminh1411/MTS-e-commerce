@@ -245,4 +245,17 @@ class StockReservationTest extends TestCase
         $service->cancel($receipt, auth()->user(), 'Hủy sau khi trả giữ chỗ');
         $this->assertStock(3, 0, 2);
     }
+
+    public function test_reconciliation_reports_mismatches_without_rewriting_holds(): void
+    {
+        $order = $this->buy();
+        $this->artisan('inventory:check')->expectsOutputToContain('0 bất thường')->assertSuccessful();
+        ProductVariant::whereKey($this->variant->id)->update(['reserved_stock' => 1]);
+        $this->warehouse->inventories()->update(['quantity' => 1]);
+        $order->update(['status' => 'cancelled']);
+        $this->artisan('inventory:check')->expectsOutputToContain('Lệch giữ hàng')
+            ->expectsOutputToContain('Giữ vượt tồn kho')->expectsOutputToContain('vẫn giữ 2')->assertFailed();
+        $this->assertSame(1, $this->variant->fresh()->reserved_stock);
+        $this->assertDatabaseHas('stock_reservations', ['order_id' => $order->id, 'status' => 'held', 'quantity' => 2]);
+    }
 }

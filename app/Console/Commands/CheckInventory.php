@@ -28,6 +28,39 @@ class CheckInventory extends Command
             $issues++;
         }
 
+        $holds = DB::table('stock_reservations')->where('stock_reservations.status', 'held');
+        $perVariant = (clone $holds)->selectRaw('product_variant_id, SUM(quantity) AS held')->groupBy('product_variant_id');
+        $mismatches = DB::table('product_variants as v')
+            ->leftJoinSub($perVariant, 'h', 'h.product_variant_id', '=', 'v.id')
+            ->whereRaw('v.reserved_stock <> COALESCE(h.held, 0) OR v.reserved_stock > v.stock')
+            ->selectRaw('v.id, v.sku, v.stock, v.reserved_stock, COALESCE(h.held, 0) AS held');
+        foreach ($mismatches->cursor() as $row) {
+            $this->warn("Lệch giữ hàng #{$row->id} SKU {$row->sku}: tồn={$row->stock}, đang giữ={$row->reserved_stock}, theo đơn={$row->held}");
+            $issues++;
+        }
+
+        $perWarehouse = (clone $holds)->whereNotNull('warehouse_id')
+            ->selectRaw('warehouse_id, product_variant_id, SUM(quantity) AS held')
+            ->groupBy('warehouse_id', 'product_variant_id');
+        $shortages = DB::query()->fromSub($perWarehouse, 'h')
+            ->join('product_variants as v', 'v.id', '=', 'h.product_variant_id')
+            ->leftJoin('inventories as i', fn ($join) => $join->on('i.product_variant_id', 'h.product_variant_id')
+                ->on('i.warehouse_id', 'h.warehouse_id'))
+            ->whereRaw('h.held > COALESCE(i.quantity, 0)')
+            ->selectRaw('h.*, v.sku, COALESCE(i.quantity, 0) AS on_hand');
+        foreach ($shortages->cursor() as $row) {
+            $this->warn("Giữ vượt tồn kho #{$row->warehouse_id}, SKU {$row->sku}: tồn={$row->on_hand}, giữ={$row->held}");
+            $issues++;
+        }
+
+        $stale = $holds->join('orders as o', 'o.id', 'stock_reservations.order_id')
+            ->whereNotIn('o.status', ['pending', 'confirmed'])
+            ->select('o.order_number', 'stock_reservations.product_variant_id', 'stock_reservations.quantity');
+        foreach ($stale->cursor() as $row) {
+            $this->warn("Đơn {$row->order_number} vẫn giữ {$row->quantity} sản phẩm thuộc biến thể #{$row->product_variant_id}.");
+            $issues++;
+        }
+
         // Opening balances need no movement. Only validate facts recorded on each row.
         $movements = DB::table('stock_movements as m')->join('product_variants as v', 'v.id', '=', 'm.product_variant_id')
             ->select('m.*', 'v.sku')
