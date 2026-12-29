@@ -434,6 +434,32 @@ class StockReservationTest extends TestCase
         $this->assertSame(2, $this->variant->fresh()->reserved_stock);
     }
 
+    public function test_retry_and_signed_return_keep_the_original_hold_and_deadline(): void
+    {
+        config(['vnpay.tmn_code' => 'TESTTMN', 'vnpay.hash_secret' => 'TESTSECRET', 'vnpay.return_url' => 'https://example.test/return']);
+        $order = $this->buy(3, 'vnpay');
+        $first = $order->payments()->sole();
+        $payments = app(VNPayPayments::class);
+        $payments->receive($order, ['vnp_TxnRef' => $first->reference, 'vnp_Amount' => (string) ($order->total * 100), 'vnp_ResponseCode' => '24', 'vnp_TransactionStatus' => '02']);
+        $this->travel(3)->minutes();
+        $payments->retry($order, '127.0.0.1');
+        $retry = $order->payments()->latest('id')->firstOrFail();
+        $this->assertNotSame($first->reference, $retry->reference);
+        $this->assertTrue($first->expires_at->equalTo($retry->expires_at));
+        $params = ['vnp_TmnCode' => 'TESTTMN', 'vnp_TxnRef' => $retry->reference, 'vnp_Amount' => $retry->amount * 100, 'vnp_ResponseCode' => '00', 'vnp_TransactionStatus' => '00'];
+        ksort($params);
+        $params['vnp_SecureHash'] = hash_hmac('sha512', http_build_query($params), 'TESTSECRET');
+        $this->get(route('vnpay.return', $params))->assertOk()->assertSee('Đang chờ VNPay');
+        $this->assertSame('unpaid', $order->fresh()->payment_status);
+        $this->assertSame('pending', $retry->fresh()->status);
+        $this->assertDatabaseCount('stock_reservations', 1);
+        $this->assertStock(3, 3);
+        $this->travel(12)->minutes();
+        $payments->expire($order->id);
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertStock(3, 0);
+    }
+
     public function test_repeated_release_and_shipment_do_not_touch_a_second_hold(): void
     {
         $first = $this->buy(1);
