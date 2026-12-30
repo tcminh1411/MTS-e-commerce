@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Shop;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\ReturnRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ReturnRequestController extends Controller
@@ -65,13 +65,24 @@ class ReturnRequestController extends Controller
             'reason.max' => 'Lý do tối đa 2000 ký tự.',
         ]);
 
-        $returnRequest = ReturnRequest::create([
-            'order_id' => $order->id,
-            'user_id' => Auth::id() ?: $order->user_id,
-            'reason' => $data['reason'],
-            'status' => 'pending',
-            'requested_at' => now(),
-        ]);
+        $returnRequest = DB::transaction(function () use ($order, $data) {
+            $locked = Order::lockForUpdate()->findOrFail($order->id);
+            $this->authorizeOrder($locked);
+            if ($locked->returnRequest()->lockForUpdate()->exists()) {
+                return null;
+            }
+
+            return $locked->returnRequest()->create([
+                'user_id' => $locked->user_id,
+                'reason' => $data['reason'],
+                'status' => 'pending',
+                'requested_at' => now(),
+            ]);
+        });
+        if (! $returnRequest) {
+            return redirect()->route('orders.show', $order)
+                ->with('error', 'Đơn hàng này đã có yêu cầu trả hàng.');
+        }
 
         notifyAdmins(
             'Yêu cầu trả hàng',

@@ -91,38 +91,28 @@ class CartService
         $this->current()->items()->delete();
     }
 
-    public function mergeGuestIntoUser(): void
+    public function mergeGuestIntoUser(int $userId): void
     {
-        if (! Auth::check()) {
-            return;
-        }
-
         $guestToken = session('guest_cart_token');
         if (! $guestToken) {
             return;
         }
 
-        $guestCart = Cart::where('session_token', $guestToken)
-            ->whereNull('user_id')
-            ->with('items')
-            ->first();
-
-        if (! $guestCart || $guestCart->items->isEmpty()) {
-            return;
-        }
-
-        // Gộp sản phẩm trùng, rồi xóa giỏ khách để không giữ lại dữ liệu đã chuyển.
-        DB::transaction(function () use ($guestCart) {
+        DB::transaction(function () use ($guestToken, $userId) {
+            $guestCart = Cart::where('session_token', $guestToken)->whereNull('user_id')->lockForUpdate()->first();
+            if (! $guestCart) {
+                return;
+            }
             $userCart = Cart::firstOrCreate(
-                ['user_id' => Auth::id()],
+                ['user_id' => $userId],
                 ['currency' => 'VND']
             );
 
-            foreach ($guestCart->items as $gItem) {
+            foreach ($guestCart->items()->orderBy('variant_id')->lockForUpdate()->get() as $gItem) {
                 $existing = CartItem::where('cart_id', $userCart->id)
                     ->where('product_id', $gItem->product_id)
                     ->where('variant_id', $gItem->variant_id)
-                    ->first();
+                    ->lockForUpdate()->first();
 
                 if ($existing) {
                     $existing->quantity += $gItem->quantity;
@@ -136,9 +126,12 @@ class CartService
 
             $guestCart->items()->delete();
             $guestCart->delete();
-        });
-
-        session()->forget('guest_cart_token');
+            DB::afterCommit(function () use ($guestToken) {
+                if (session('guest_cart_token') === $guestToken) {
+                    session()->forget('guest_cart_token');
+                }
+            });
+        }, 3);
     }
 
     public function refreshPrices(Cart $cart): void

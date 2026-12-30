@@ -18,7 +18,7 @@ class InvoiceController extends Controller
         $user = Auth::user();
         $allowed = $user
             ? $user->can('order.view') || $order->user_id === $user->id
-            : in_array($order->id, session('guest_order_ids', []), true);
+            : $order->user_id === null && in_array($order->id, session('guest_order_ids', []), true);
         abort_unless($allowed, 403, 'Bạn không có quyền in hóa đơn này.');
 
         $order->load(['items', 'shippingZone', 'shippingRate']);
