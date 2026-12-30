@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Notifications\AdminActivityNotification;
+use Illuminate\Support\Facades\DB;
 
 if (! function_exists('notifyAdmins')) {
     function notifyAdmins(string $title, string $message, string $url = '#', ?string $permission = null): void

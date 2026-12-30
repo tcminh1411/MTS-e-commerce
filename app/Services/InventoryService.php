@@ -82,9 +82,7 @@ class InventoryService
             if ($locked->items->isEmpty() || $locked->items->contains(fn ($line) => ! $line->variant_id || $line->quantity < 1)) {
                 throw ValidationException::withMessages(['warehouse_id' => 'Đơn thiếu biến thể hoặc số lượng không hợp lệ.']);
             }
-            // Discover possible source warehouses without locking movement gaps before the warehouse.
-            $warehouseIds = [...$this->outstandingStock($locked)->pluck('warehouse_id'), $warehouseId];
-            $this->lockWarehouses($warehouseIds);
+            $outstanding = $this->lockShipment($locked, $warehouseId);
             $variants = $this->lockVariants($locked->items->pluck('variant_id'), 'warehouse_id');
             foreach ($locked->items as $line) {
                 $variant = $variants->get($line->variant_id);
@@ -92,10 +90,6 @@ class InventoryService
                     throw ValidationException::withMessages(['warehouse_id' => 'Biến thể không thuộc sản phẩm trong đơn.']);
                 }
                 $line->setRelation('variant', $variant);
-            }
-            $outstanding = $this->outstandingStock($locked, lock: true);
-            if ($outstanding->pluck('warehouse_id')->diff($warehouseIds)->isNotEmpty()) {
-                throw ValidationException::withMessages(['warehouse_id' => 'Kho xuất đã thay đổi. Vui lòng tải lại đơn hàng.']);
             }
             $this->reservations->consume($locked);
             $order->setRelation('items', $locked->items);
@@ -155,8 +149,9 @@ class InventoryService
     {
         DB::transaction(function () use ($order, $byAdmin) {
             $locked = Order::lockForUpdate()->findOrFail($order->id);
-            if ($this->hasUnreturnedOrderStock($locked)) {
-                $this->restock($locked, $this->verifiedShipment($locked), $byAdmin);
+            $movements = $this->lockShipment($locked);
+            if ($movements->isNotEmpty()) {
+                $this->restock($locked, $this->verifiedShipment($locked, $movements), $byAdmin);
             }
         }, 3);
     }
@@ -166,7 +161,7 @@ class InventoryService
         try {
             DB::transaction(function () use ($order) {
                 $locked = Order::lockForUpdate()->findOrFail($order->id);
-                $this->restock($locked, $this->verifiedShipment($locked), true);
+                $this->restock($locked, $this->verifiedShipment($locked, $this->lockShipment($locked)), true);
             }, 3);
         } catch (\DomainException $e) {
             throw ValidationException::withMessages(['returned_to_stock' => $e->getMessage()]);
@@ -176,6 +171,23 @@ class InventoryService
     public function hasUnreturnedOrderStock(Order $order): bool
     {
         return $this->outstandingStock($order)->isNotEmpty();
+    }
+
+    private function lockShipment(Order $order, ?int $destination = null): Collection
+    {
+        // Acquire warehouse locks in order before locking movement gaps. Re-read the
+        // ledger after waiting, even if the outer transaction has a stale snapshot.
+        $ids = $this->outstandingStock($order)->pluck('warehouse_id');
+        if ($destination !== null) {
+            $ids->push($destination);
+        }
+        $this->lockWarehouses($ids->all());
+        $current = $this->outstandingStock($order, lock: true);
+        if ($current->pluck('warehouse_id')->diff($ids)->isNotEmpty()) {
+            throw ValidationException::withMessages(['warehouse_id' => 'Kho xuất đã thay đổi. Vui lòng tải lại đơn hàng.']);
+        }
+
+        return $current;
     }
 
     private function outstandingStock(Order $order, bool $lock = false): Collection
@@ -205,16 +217,17 @@ class InventoryService
             if ($returnRequest->order_id != $order->id) {
                 throw new \DomainException('Yêu cầu trả hàng không thuộc đơn này.');
             }
+            $movements = $this->lockShipment($order);
             if (StockMovement::query()
                 ->where('reference_type', 'return')
                 ->where('reference_id', $returnRequest->id)
                 ->where('type', 'return')
-                ->exists()
+                ->lockForUpdate()->exists()
             ) {
                 return;
             }
 
-            $this->restock($order, $this->verifiedShipment($order), true, $returnRequest);
+            $this->restock($order, $this->verifiedShipment($order, $movements), true, $returnRequest);
         }, 3);
     }
 
@@ -435,6 +448,10 @@ class InventoryService
             ->get();
 
         foreach ($alerts as $alert) {
+            // Two variants may become available together for a product-level subscription.
+            if (! StockAlert::whereKey($alert->id)->whereNull('notified_at')->update(['notified_at' => now()])) {
+                continue;
+            }
             try {
                 $mail = Mail::to($alert->email);
                 if ($queue) {
@@ -442,8 +459,8 @@ class InventoryService
                 } else {
                     $mail->send(new StockAvailableMail($variant));
                 }
-                $alert->update(['notified_at' => now()]);
             } catch (\Throwable $e) {
+                StockAlert::whereKey($alert->id)->update(['notified_at' => null]);
                 Log::error('Gửi mail stock alert thất bại', [
                     'alert_id' => $alert->id,
                     'email' => $alert->email,

@@ -120,7 +120,7 @@ class ReturnRequestController extends Controller
         if (Auth::check()) {
             abort_unless($order->user_id === Auth::id(), 403, 'Bạn không có quyền thao tác đơn này.');
         } else {
-            $allowed = in_array($order->id, session('guest_order_ids', []), true);
+            $allowed = $order->user_id === null && in_array($order->id, session('guest_order_ids', []), true);
             abort_unless($allowed, 403, 'Bạn không có quyền thao tác đơn này.');
         }
     }
