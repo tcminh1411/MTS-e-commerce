@@ -15,6 +15,7 @@ class ReviewModerationTest extends TestCase
     use CreatesCompletedPurchase, RefreshDatabase;
 
     private User $sales;
+
     private Product $phone;
 
     protected function setUp(): void
@@ -102,5 +103,16 @@ class ReviewModerationTest extends TestCase
         $this->assertTrue($review->fresh()->moderator->user->is($admin));
         $this->assertSame(2, (int) $this->phone->refresh()->rating_count);
         $this->assertSame(3.0, (float) $this->phone->rating_avg);
+    }
+
+    public function test_deleted_review_is_removed_from_product_rating(): void
+    {
+        $this->review(4);
+        $this->review(1, false);
+        $deleted = $this->review(2);
+        $this->assertSame(2, $this->phone->fresh()->rating_count);
+        $deleted->delete();
+        $this->assertSame(1, $this->phone->fresh()->rating_count);
+        $this->assertSame('4.00', $this->phone->fresh()->rating_avg);
     }
 }

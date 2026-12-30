@@ -88,7 +88,8 @@ class ProductVariant extends Model
 
     public function getFinalPriceAttribute(): float
     {
-        return (float) ($this->sale_price ?? $this->price);
+        // VND order lines store whole units. Round once, before multiplying by quantity.
+        return round((float) ($this->sale_price ?? $this->price));
     }
 
     public function getIsOnSaleAttribute(): bool
