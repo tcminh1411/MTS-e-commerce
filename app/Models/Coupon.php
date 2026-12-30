@@ -76,9 +76,9 @@ class Coupon extends Model
     /**
      * Tính số tiền được giảm từ subtotal (đã thoả min_order_amount).
      */
-    public function calcDiscount(int $subtotal): int
+    public function calcDiscount(int $subtotal, ?int $orderSubtotal = null): int
     {
-        if ($subtotal < $this->min_order_amount) {
+        if (($orderSubtotal ?? $subtotal) < $this->min_order_amount) {
             return 0;
         }
 
@@ -89,7 +89,7 @@ class Coupon extends Model
                 $discount = min($discount, $this->max_discount_amount);
             }
 
-            return $discount;
+            return min($discount, $subtotal);
         }
 
         // type = 'fixed'
