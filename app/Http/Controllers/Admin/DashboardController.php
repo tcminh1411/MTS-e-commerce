@@ -36,39 +36,21 @@ class DashboardController extends Controller
 
         // Nếu chọn ngược ngày thì tự đổi lại
         if ($startDate->gt($endDate)) {
-            [$startDate, $endDate] = [$endDate, $startDate];
+            [$startDate, $endDate] = [$endDate->startOfDay(), $startDate->endOfDay()];
         }
 
-        // Chỉ tính doanh thu từ đơn đã hoàn tất và đã thanh toán.
+        // Revenue and COGS are grouped from completed, collected orders.
         $paidValues = ['paid', 'completed', 'partially_refunded'];
         $net = 'orders.total - COALESCE((SELECT SUM(r.amount) FROM order_refunds r WHERE r.order_id = orders.id), 0)';
 
-        $totalRevenue = 0;
         $totalCogs = 0;
-        $totalProfit = 0;
-        $totalOrders = 0;
-        $totalUsers = 0;
         $totalProductsSold = 0;
         $revenueLabels = [];
         $revenueData = [];
         $profitData = [];
         $statusLabels = [];
         $statusData = [];
-        $topProductsLabels = [];
-        $topProductsData = [];
-        $userLabels = [];
         $userData = [];
-        $lowStocks = collect();
-
-        $totalRevenue = (int) Order::where('status', 'completed')
-            ->whereIn('payment_status', $paidValues)
-            ->whereBetween('placed_at', [$startDate, $endDate])
-            ->sum(DB::raw($net));
-
-        $totalOrders = Order::where('status', 'completed')
-            ->whereIn('payment_status', $paidValues)
-            ->whereBetween('placed_at', [$startDate, $endDate])
-            ->count();
 
         // Tính giá vốn bình quân gia quyền theo sản phẩm, gộp các biến thể từ phiếu nhập đã hoàn tất.
         $costMapByProduct = ImportReceiptDetail::whereHas('receipt', fn ($q) => $q->where('status', 'completed'))
@@ -77,56 +59,46 @@ class DashboardController extends Controller
             ->groupBy('product_variants.product_id')
             ->pluck('avg_cost', 'product_variants.product_id');
 
-        $orderItems = OrderItem::whereHas('order', fn ($q) => $q->where('status', 'completed')
-            ->whereIn('payment_status', $paidValues)
-            ->whereBetween('placed_at', [$startDate, $endDate]))
-            ->selectRaw('product_id, SUM(quantity) as total_qty')
-            ->groupBy('product_id')
-            ->get();
+        $days = (int) $startDate->diffInDays($endDate->copy()->startOfDay()) + 1;
+        $groupByMonth = $days > 62;
+        $periodSql = $groupByMonth
+            ? (DB::getDriverName() === 'sqlite' ? "strftime('%Y-%m', placed_at)" : "DATE_FORMAT(placed_at, '%Y-%m')")
+            : 'DATE(placed_at)';
+        $sales = Order::where('status', 'completed')->whereIn('payment_status', $paidValues)
+            ->whereBetween('placed_at', [$startDate, $endDate]);
+        $revenueRaw = (clone $sales)->selectRaw($periodSql.' as d, SUM('.$net.') as total, COUNT(*) as orders_count')
+            ->groupBy('d')->get()->keyBy('d');
+        $totalRevenue = (int) $revenueRaw->sum('total');
+        $totalOrders = (int) $revenueRaw->sum('orders_count');
 
+        // Keep sales at order level. Only legacy lines without a shipping snapshot use average cost.
+        $orderItems = OrderItem::joinSub($sales->selectRaw('id, '.$periodSql.' as period_key'), 'sales', 'sales.id', '=', 'order_items.order_id')
+            ->selectRaw('period_key, product_id, unit_cost, SUM(quantity) as total_qty')
+            ->groupBy('period_key', 'product_id', 'unit_cost')->get();
+        $costs = [];
         foreach ($orderItems as $it) {
-            $totalCogs += $it->total_qty * (float) ($costMapByProduct[$it->product_id] ?? 0);
+            $cost = $it->unit_cost ?? $costMapByProduct[$it->product_id] ?? 0;
+            $costs[$it->period_key] = ($costs[$it->period_key] ?? 0) + $it->total_qty * (float) $cost;
             $totalProductsSold += $it->total_qty;
         }
-        $totalProfit = $totalRevenue - (int) $totalCogs;
-        $totalCogs = (int) $totalCogs;
-
         $totalUsers = User::whereBetween('created_at', [$startDate, $endDate])->count();
-
-        $days = $startDate->copy()->diffInDays($endDate) + 1;
-        // Nếu chọn Năm nay thì gộp theo tháng, không vẽ 365 điểm
-        $groupByMonth = $days > 62;
-
-        if ($groupByMonth) {
-            $month = DB::getDriverName() === 'sqlite' ? "strftime('%Y-%m', placed_at)" : "DATE_FORMAT(placed_at, '%Y-%m')";
-            $revenueRaw = Order::where('status', 'completed')->whereIn('payment_status', $paidValues)
-                ->whereBetween('placed_at', [$startDate, $endDate])
-                ->selectRaw($month.' as d, SUM('.$net.') as total')
-                ->groupBy('d')->pluck('total', 'd');
-            $avgCogsRatio = $totalRevenue > 0 ? $totalCogs / $totalRevenue : 0;
-            for ($i = 0; $i < 12; $i++) {
-                $date = $startDate->copy()->addMonths($i);
-                $key = $date->format('Y-m');
-                $rev = (int) ($revenueRaw[$key] ?? 0);
-                $revenueLabels[] = $date->format('m/Y');
-                $revenueData[] = $rev;
-                $profitData[] = (int) round($rev * (1 - $avgCogsRatio));
-            }
-        } else {
-            $revenueRaw = Order::where('status', 'completed')->whereIn('payment_status', $paidValues)
-                ->whereBetween('placed_at', [$startDate, $endDate])
-                ->selectRaw('DATE(placed_at) as d, SUM('.$net.') as total')
-                ->groupBy('d')->pluck('total', 'd');
-            $avgCogsRatio = $totalRevenue > 0 ? $totalCogs / $totalRevenue : 0;
-            for ($i = 0; $i < $days; $i++) {
-                $date = $startDate->copy()->addDays($i);
-                $key = $date->toDateString();
-                $rev = (int) ($revenueRaw[$key] ?? 0);
-                $revenueLabels[] = $date->format('d/m');
-                $revenueData[] = $rev;
-                $profitData[] = (int) round($rev * (1 - $avgCogsRatio));
-            }
+        $userRaw = User::whereBetween('created_at', [$startDate, $endDate])
+            ->selectRaw(str_replace('placed_at', 'created_at', $periodSql).' as d, COUNT(*) as c')
+            ->groupBy('d')->pluck('c', 'd');
+        $date = $groupByMonth ? $startDate->copy()->startOfMonth() : $startDate->copy();
+        while ($date->lte($endDate)) {
+            $key = $date->format($groupByMonth ? 'Y-m' : 'Y-m-d');
+            $rev = (int) ($revenueRaw[$key]->total ?? 0);
+            $cost = (int) ($costs[$key] ?? 0);
+            $totalCogs += $cost;
+            $revenueLabels[] = $date->format($groupByMonth ? 'm/Y' : 'd/m');
+            $revenueData[] = $rev;
+            $profitData[] = $rev - $cost;
+            $userData[] = (int) ($userRaw[$key] ?? 0);
+            $groupByMonth ? $date->addMonth() : $date->addDay();
         }
+        $userLabels = $revenueLabels;
+        $totalProfit = $totalRevenue - $totalCogs;
 
         $statusRaw = Order::whereBetween('placed_at', [$startDate, $endDate])
             ->selectRaw('status, COUNT(*) as c')->groupBy('status')->pluck('c', 'status');
@@ -141,25 +113,6 @@ class DashboardController extends Controller
             ->groupBy('product_name')->orderByDesc('total_qty')->limit(5)->get();
         $topProductsLabels = $topProducts->pluck('product_name')->all();
         $topProductsData = $topProducts->pluck('total_qty')->map(fn ($v) => (int) $v)->all();
-
-        if ($groupByMonth) {
-            $month = DB::getDriverName() === 'sqlite' ? "strftime('%Y-%m', created_at)" : "DATE_FORMAT(created_at, '%Y-%m')";
-            $userRaw = User::whereBetween('created_at', [$startDate, $endDate])
-                ->selectRaw($month.' as d, COUNT(*) as c')->groupBy('d')->pluck('c', 'd');
-            for ($i = 0; $i < 12; $i++) {
-                $date = $startDate->copy()->addMonths($i);
-                $userLabels[] = $date->format('m/Y');
-                $userData[] = (int) ($userRaw[$date->format('Y-m')] ?? 0);
-            }
-        } else {
-            $userRaw = User::whereBetween('created_at', [$startDate, $endDate])
-                ->selectRaw('DATE(created_at) as d, COUNT(*) as c')->groupBy('d')->pluck('c', 'd');
-            for ($i = 0; $i < $days; $i++) {
-                $date = $startDate->copy()->addDays($i);
-                $userLabels[] = $date->format('d/m');
-                $userData[] = (int) ($userRaw[$date->toDateString()] ?? 0);
-            }
-        }
 
         $lowStocks = Inventory::whereColumn('quantity', '<=', 'low_stock_threshold')
             ->whereHas('variant.product')->with(['variant.product', 'warehouse'])
