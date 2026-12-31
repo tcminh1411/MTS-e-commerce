@@ -18,7 +18,10 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
-        if ($request->is('admin', 'admin/*', 'orders', 'orders/*', 'checkout', 'checkout/*', 'cart', 'cart/*', 'profile', 'addresses*', 'vnpay/*', 'login', 'register', 'reset-password/*')) {
+        if ($request->is('admin', 'admin/*', 'orders', 'orders/*', 'checkout', 'checkout/*', 'cart', 'cart/*', 'profile', 'addresses*', 'vnpay/*', 'login', 'register', 'reset-password/*',
+            'dashboard', 'wishlist', 'wishlist/*', 'chatbot', 'auth/google/*', 'api/auth/google/callback',
+            'forgot-password', 'reset-password', 'verify-email', 'verify-email/*', 'email/verification-notification',
+            'confirm-password', 'password', 'logout')) {
             $response->headers->set('Cache-Control', 'private, no-store');
             $response->headers->set('Referrer-Policy', 'no-referrer');
         }

@@ -18,6 +18,7 @@ use App\Services\ImportReceiptService;
 use App\Services\InventoryService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -455,5 +456,16 @@ class InventoryServiceTest extends TestCase
             'stock' => $stock,
             'status' => 'active',
         ]);
+    }
+
+    public function test_failed_stock_alert_keeps_recipient_and_transport_details_out_of_logs(): void
+    {
+        $variant = $this->makeVariant(stock: 5);
+        $alert = StockAlert::create(['product_id' => $variant->product_id, 'variant_id' => $variant->id, 'email' => 'buyer@example.test']);
+        Log::spy();
+        Mail::shouldReceive('to')->once()->andThrow(new \RuntimeException('private transport detail'));
+        app(InventoryService::class)->notifyStockAlerts($variant->id);
+        $this->assertNull($alert->fresh()->notified_at);
+        Log::shouldHaveReceived('error')->once()->with('Gửi mail stock alert thất bại', ['alert_id' => $alert->id, 'exception_type' => \RuntimeException::class]);
     }
 }

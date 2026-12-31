@@ -463,8 +463,7 @@ class InventoryService
                 StockAlert::whereKey($alert->id)->update(['notified_at' => null]);
                 Log::error('Gửi mail stock alert thất bại', [
                     'alert_id' => $alert->id,
-                    'email' => $alert->email,
-                    'error' => $e->getMessage(),
+                    'exception_type' => $e::class,
                 ]);
             }
         }

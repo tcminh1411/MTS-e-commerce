@@ -1,6 +1,5 @@
 <?php
 
-// Laravel reads this setting in TrustProxies after configuration has loaded.
-return [
-    'proxies' => trim((string) env('TRUSTED_PROXIES', '')) ?: [],
-];
+use App\Support\TrustedProxies;
+
+return TrustedProxies::settings((string) env('TRUSTED_PROXIES', ''));
