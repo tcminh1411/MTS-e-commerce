@@ -16,6 +16,12 @@ class CleanDemoCatalog extends Command
 
     public function handle(): int
     {
+        if (! app()->environment('local', 'testing')) {
+            $this->error('Chỉ được xóa dữ liệu demo trong local hoặc testing.');
+
+            return self::FAILURE;
+        }
+
         if (! $this->option('force') && ! $this->confirm('Thao tác này XOÁ TOÀN BỘ catalog, đơn hàng, tồn kho. Tiếp tục?', false)) {
             $this->warn('Đã huỷ.');
 
