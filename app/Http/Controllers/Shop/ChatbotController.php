@@ -24,7 +24,7 @@ class ChatbotController extends Controller
 
             return response()->json(['ok' => true, 'reply' => $reply]);
         } catch (\Throwable $e) {
-            Log::error('Chatbot reply failed', ['exception' => $e]);
+            Log::error('Chatbot reply failed', ['exception_type' => $e::class]);
 
             return response()->json([
                 'ok' => false,
