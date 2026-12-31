@@ -49,4 +49,12 @@ class ProductionGuardTest extends TestCase
         $this->assertDatabaseHas('admins', ['user_id' => $owner->id]);
         $this->assertDatabaseCount('users', 2);
     }
+
+    public function test_check_rejects_unsafe_settings_without_printing_secrets(): void
+    {
+        config(['app.env' => 'production', 'app.debug' => false, 'app.url' => 'https://example.test', 'session.secure' => true, 'session.driver' => 'database', 'cache.default' => 'database', 'queue.default' => 'database', 'mail.default' => 'smtp', 'trustedproxy.proxies' => '10.0.0.1', 'vnpay.url' => 'https://gateway.example.test/pay', 'vnpay.tmn_code' => 'merchant', 'vnpay.hash_secret' => 'private-value', 'vnpay.return_url' => 'https://example.test/vnpay/return', 'vnpay.ipn_url' => 'https://example.test/vnpay/ipn']);
+        $this->artisan('production:check')->assertSuccessful()->doesntExpectOutputToContain('private-value');
+        config(['app.debug' => true, 'trustedproxy.proxies' => '*', 'vnpay.url' => 'https://sandbox.example.test']);
+        $this->artisan('production:check')->expectsOutputToContain('APP_DEBUG')->expectsOutputToContain('TRUSTED_PROXIES')->expectsOutputToContain('VNPAY_URL')->doesntExpectOutputToContain('private-value')->assertFailed();
+    }
 }
