@@ -443,4 +443,17 @@ class OrderControllerTest extends TestCase
             'placed_at' => now(),
         ], $overrides));
     }
+
+    public function test_stale_guest_session_cannot_access_an_account_order(): void
+    {
+        $order = $this->makeOrder(User::factory()->create());
+        $this->withSession(['guest_order_ids' => [$order->id]]);
+        $this->get(route('orders.index'))->assertOk()->assertDontSee($order->order_number);
+        foreach (['orders.show', 'orders.invoice', 'orders.return.create', 'checkout.success'] as $route) {
+            $this->get(route($route, $order))->assertForbidden();
+        }
+        $this->post(route('orders.cancel', $order))->assertForbidden();
+        $this->post(route('orders.return.store', $order))->assertForbidden();
+        $this->assertSame('pending', $order->fresh()->status);
+    }
 }

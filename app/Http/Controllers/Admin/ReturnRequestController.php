@@ -92,7 +92,7 @@ class ReturnRequestController extends Controller
 
         DB::transaction(function () use ($returnRequest, $data) {
             $order = Order::lockForUpdate()->findOrFail($returnRequest->order_id);
-            $remaining = $order->total - DB::table('order_refunds')->where('order_id', $order->id)->sum('amount');
+            $remaining = $order->total - DB::table('order_refunds')->where('order_id', $order->id)->lockForUpdate()->sum('amount');
             if ($order->payment_status === 'refunded' || $data['refund_amount'] > $remaining) {
                 throw ValidationException::withMessages(['refund_amount' => 'Số tiền vượt phần còn có thể hoàn.']);
             }

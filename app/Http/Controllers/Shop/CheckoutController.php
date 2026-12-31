@@ -372,7 +372,7 @@ class CheckoutController extends Controller
             abort_unless($order->user_id === Auth::id(), 403, 'Bạn không có quyền xem đơn này.');
         } else {
             // Guest: chỉ xem được nếu order id có trong session
-            $allowed = in_array($order->id, session('guest_order_ids', []), true);
+            $allowed = $order->user_id === null && in_array($order->id, session('guest_order_ids', []), true);
             abort_unless($allowed, 403, 'Bạn không có quyền xem đơn này.');
         }
 

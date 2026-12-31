@@ -39,6 +39,7 @@ class OrderController extends Controller
                 'items:id,order_id,product_id',
                 'reviews:id,order_id,product_id',
             ])
+                ->whereNull('user_id')
                 ->whereIn('id', $ids)
                 ->withCount('items')
                 ->latest('id')
@@ -171,7 +172,7 @@ class OrderController extends Controller
             return;
         }
 
-        $allowed = in_array($order->id, session('guest_order_ids', []), true);
+        $allowed = $order->user_id === null && in_array($order->id, session('guest_order_ids', []), true);
         abort_unless($allowed, 403, 'Bạn không có quyền xem đơn này.');
     }
 

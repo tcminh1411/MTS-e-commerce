@@ -320,4 +320,21 @@ class CouponServiceTest extends TestCase
             'placed_at' => now(),
         ]);
     }
+
+    public function test_minimum_is_checked_against_cart_and_discount_only_against_eligible_lines(): void
+    {
+        $coupon = $this->makeCoupon(code: 'SELECTED', overrides: ['type' => 'percent', 'value' => 15, 'min_order_amount' => 200000]);
+        $user = User::factory()->create();
+        $cart = Cart::create(['user_id' => $user->id, 'currency' => 'VND']);
+        foreach ([100001, 120000] as $i => $price) {
+            $product = Product::create(['slug' => 'p-'.$i, 'name' => 'Phone', 'price' => $price, 'status' => 'active']);
+            $cart->items()->create(['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $price]);
+            if (! $i) {
+                $coupon->conditions()->create(['condition_type' => 'product', 'condition_id' => $product->id]);
+            }
+        }
+        $result = app(CouponService::class)->apply($coupon->code, $cart, $user);
+        $this->assertTrue($result['ok'], $result['message']);
+        $this->assertSame(15000, $result['discount']);
+    }
 }

@@ -30,10 +30,11 @@ class OrderRefundService
                 throw new \DomainException('Số tiền hoàn đã thay đổi, vui lòng tải lại.');
             }
             $ledger = DB::table('order_refunds')->where('order_id', $order->id);
-            if ((clone $ledger)->where('reference', $reference)->exists()) {
+            // A surrounding transaction may have opened a snapshot before the order lock.
+            if ((clone $ledger)->where('reference', $reference)->lockForUpdate()->exists()) {
                 throw new \DomainException('Mã hoàn tiền đã được ghi nhận.');
             }
-            $total = (int) $ledger->sum('amount') + $amount;
+            $total = (int) (clone $ledger)->lockForUpdate()->sum('amount') + $amount;
             // COD is collected in full. Legacy VNPay orders may predate payment transactions.
             $received = $order->payment_method === 'vnpay'
                 ? ($order->payments()->where('status', 'paid')->value('amount') ?? ($order->payments()->exists() ? 0 : $order->total))

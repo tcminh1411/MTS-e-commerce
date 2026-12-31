@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Review extends Model
 {
@@ -24,7 +25,12 @@ class Review extends Model
         'is_visible' => 'boolean',
     ];
 
-    public function moderator(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    protected static function booted(): void
+    {
+        static::deleted(fn (Review $review) => $review->product?->recalculateRating());
+    }
+
+    public function moderator(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'moderated_by_admin_id', 'user_id');
     }

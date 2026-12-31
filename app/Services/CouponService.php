@@ -48,9 +48,7 @@ class CouponService
 
         // 2. Check usage_limit_per_user (chỉ khi có user login)
         if ($user && $coupon->usage_limit_per_user !== null) {
-            $userUsed = CouponUsage::where('coupon_id', $coupon->id)
-                ->where('user_id', $user->id)
-                ->count();
+            $userUsed = $this->usageCount($coupon, $user);
 
             if ($userUsed >= $coupon->usage_limit_per_user) {
                 return $this->fail('Bạn đã sử dụng mã này quá số lần cho phép.');
@@ -82,7 +80,7 @@ class CouponService
         }
 
         // 6. Tính discount
-        $discount = $coupon->calcDiscount($eligibleSubtotal);
+        $discount = $coupon->calcDiscount($eligibleSubtotal, (int) $fullSubtotal);
 
         if ($discount <= 0) {
             return $this->fail('Mã giảm giá không mang lại giá trị giảm cho đơn này.');
@@ -116,10 +114,7 @@ class CouponService
         }
 
         if ($user && $lockedCoupon->usage_limit_per_user !== null) {
-            $usedByUser = CouponUsage::query()
-                ->where('coupon_id', $lockedCoupon->id)
-                ->where('user_id', $user->id)
-                ->count();
+            $usedByUser = $this->usageCount($lockedCoupon, $user);
 
             if ($usedByUser >= (int) $lockedCoupon->usage_limit_per_user) {
                 throw new RuntimeException('Bạn đã sử dụng mã này quá số lần cho phép.');
@@ -134,6 +129,14 @@ class CouponService
             'order_id' => $order->id,
             'used_at' => now(),
         ]);
+    }
+
+    private function usageCount(Coupon $coupon, User $user): int
+    {
+        // After waiting for the coupon lock, read usages committed by the previous checkout.
+        return $coupon->usages()->where('user_id', $user->id)
+            ->when(DB::transactionLevel() > 0, fn ($query) => $query->lockForUpdate())
+            ->count();
     }
 
     /**

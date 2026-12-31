@@ -12,6 +12,7 @@ class MergeGuestCartOnLogin
 
     public function handle(Login $event): void
     {
-        $this->cart->mergeGuestIntoUser();
+        // Login is dispatched before SessionGuard sets its current user.
+        $this->cart->mergeGuestIntoUser($event->user->getAuthIdentifier());
     }
 }
