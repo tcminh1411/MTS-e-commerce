@@ -54,6 +54,16 @@ class ProductionGuardTest extends TestCase
     {
         config(['app.env' => 'production', 'app.debug' => false, 'app.url' => 'https://example.test', 'session.secure' => true, 'session.driver' => 'database', 'cache.default' => 'database', 'queue.default' => 'database', 'mail.default' => 'smtp', 'trustedproxy.proxies' => '10.0.0.1', 'vnpay.url' => 'https://gateway.example.test/pay', 'vnpay.tmn_code' => 'merchant', 'vnpay.hash_secret' => 'private-value', 'vnpay.return_url' => 'https://example.test/vnpay/return', 'vnpay.ipn_url' => 'https://example.test/vnpay/ipn']);
         $this->artisan('production:check')->assertSuccessful()->doesntExpectOutputToContain('private-value');
+        foreach (['10.0.0.1/0', '2001:db8::/0', '10.0.0.1,invalid', '::1/129'] as $proxy) {
+            config(['trustedproxy.proxies' => $proxy]);
+            $this->artisan('production:check')->expectsOutputToContain('TRUSTED_PROXIES')->assertFailed();
+        }
+        config(['trustedproxy.proxies' => '10.0.0.0/8, 2001:db8::/32']);
+        $this->artisan('production:check')->assertSuccessful();
+        config(['trustedproxy.proxies' => [], 'session.same_site' => 'none', 'vnpay.ipn_url' => 'https://other.test/vnpay/ipn']);
+        $this->artisan('production:check')->expectsOutputToContain('SESSION_SAME_SITE')->expectsOutputToContain('VNPAY_IPN_URL')->assertFailed();
+        config(['session.same_site' => 'lax', 'vnpay.ipn_url' => 'https://example.test/vnpay/ipn']);
+        $this->artisan('production:check')->assertSuccessful();
         config(['app.debug' => true, 'trustedproxy.proxies' => '*', 'vnpay.url' => 'https://sandbox.example.test']);
         $this->artisan('production:check')->expectsOutputToContain('APP_DEBUG')->expectsOutputToContain('TRUSTED_PROXIES')->expectsOutputToContain('VNPAY_URL')->doesntExpectOutputToContain('private-value')->assertFailed();
     }
