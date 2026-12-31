@@ -69,7 +69,6 @@ class ChatService
         if ($response->failed()) {
             Log::error('Groq Chat Error', [
                 'status' => $response->status(),
-                'body' => $response->body(),
             ]);
             throw new RuntimeException('Lỗi kết nối AI');
         }

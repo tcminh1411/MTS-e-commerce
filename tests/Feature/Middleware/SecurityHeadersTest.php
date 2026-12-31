@@ -23,4 +23,20 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString('https://cdn.jsdelivr.net', $csp);
         $this->assertStringContainsString("object-src 'none'", $csp);
     }
+
+    public function test_only_configured_proxy_can_signal_https(): void
+    {
+        config(['trustedproxy.proxies' => '10.0.0.8']);
+        $this->withHeader('X-Forwarded-Proto', 'https')->withServerVariables(['REMOTE_ADDR' => '10.0.0.9'])->get('http://localhost/up')->assertHeaderMissing('Strict-Transport-Security');
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.8'])->get('http://localhost/up')->assertHeader('Strict-Transport-Security');
+    }
+
+    public function test_private_pages_cannot_be_cached_or_leak_referrers(): void
+    {
+        foreach (['/orders', '/cart', '/checkout', '/admin/dashboard', '/vnpay/return'] as $url) {
+            $response = $this->get($url)->assertHeader('Referrer-Policy', 'no-referrer');
+            $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+            $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        }
+    }
 }

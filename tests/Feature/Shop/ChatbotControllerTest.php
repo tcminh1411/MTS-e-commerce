@@ -4,6 +4,7 @@ namespace Tests\Feature\Shop;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\User;
 use App\Services\ChatService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -95,7 +96,7 @@ class ChatbotControllerTest extends TestCase
 
     public function test_chatbot_passes_the_authenticated_user_to_the_service(): void
     {
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $this->mock(ChatService::class)->shouldReceive('reply')->once()
             ->with('Xin chào', [], $user)->andReturn('OK');
         $this->actingAs($user)->postJson(route('chatbot.reply'), ['message' => 'Xin chào'])
@@ -114,7 +115,7 @@ class ChatbotControllerTest extends TestCase
         Log::shouldReceive('error')
             ->once()
             ->with('Chatbot reply failed', \Mockery::on(
-                fn (array $context): bool => ($context['exception'] ?? null) === $exception
+                fn (array $context): bool => $context === ['exception_type' => $exception::class]
             ));
 
         $this->postJson(route('chatbot.reply'), ['message' => 'Xin chào'])
