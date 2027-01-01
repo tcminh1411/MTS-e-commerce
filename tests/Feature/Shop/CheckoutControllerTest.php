@@ -33,6 +33,22 @@ class CheckoutControllerTest extends TestCase
         return $response->viewData('quoteId');
     }
 
+    public function test_browsing_the_cart_does_not_consume_the_order_submission_limit(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->get(route('cart.index'))->assertOk();
+        }
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson(route('checkout.place'), [])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('recipient_phone');
+        }
+
+        $this->postJson(route('checkout.place'), [])->assertTooManyRequests();
+        $this->assertDatabaseCount('orders', 0);
+    }
+
     public function test_guest_cannot_check_or_place_an_order_with_coupon(): void
     {
         $product = Product::create([
