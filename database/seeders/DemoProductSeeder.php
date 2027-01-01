@@ -103,7 +103,7 @@ class DemoProductSeeder extends Seeder
                     'published_at' => now()->subDays(($index % 45)),
                     'rating_avg' => 0,
                     'rating_count' => 0,
-                    'sold_count' => 20 + (($index * 17) % 180),
+                    'sold_count' => 0,
                     'meta_title' => $name,
                     'meta_description' => $name.' chính hãng giá tốt',
                 ]

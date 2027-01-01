@@ -40,6 +40,7 @@
 </head>
 
 <body class="font-sans antialiased bg-bg text-ink min-h-screen flex flex-col">
+    @include('partials.demo-notice')
     @php
     $wishlistCount = auth()->check()
         ? \App\Models\Wishlist::query()->visibleTo(auth()->id())->count()
