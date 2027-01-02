@@ -20,7 +20,7 @@ production:check trả mã 1 khi có thiết lập cần xem xét và chỉ in t
 
 ## Khởi tạo quản trị
 
-Trên database mới đã migrate, chạy ProductionSeeder một lần để tạo vai trò, quyền, kho và vùng vận chuyển. Sau đó chạy lệnh sau trong terminal riêng tư có hỗ trợ nhập ẩn.
+Trên database mới đã migrate, chạy `php artisan db:seed --force` một lần để tạo vai trò và quyền. Cấu hình kho và vận chuyển riêng cho cửa hàng trước khi nhận đơn. Xem [hướng dẫn khởi tạo](installation.md). Sau đó chạy lệnh sau trong terminal riêng tư có hỗ trợ nhập ẩn.
 
 ```sh
 php artisan admin:bootstrap

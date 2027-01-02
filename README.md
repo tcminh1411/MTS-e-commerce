@@ -67,20 +67,23 @@ FORWARD_DB_PORT=3307
 
 Laravel kết nối đến `mysql:3306` trong mạng Docker. Nếu dùng DBeaver trên máy cá nhân, kết nối đến `127.0.0.1:3307`.
 
-### 3. Khởi động và tạo dữ liệu mẫu
+### 3. Khởi động với database mới
 
 ```bash
 ./vendor/bin/sail up -d
 ./vendor/bin/sail artisan key:generate
-./vendor/bin/sail artisan migrate --seed
+./vendor/bin/sail artisan migrate
 ./vendor/bin/sail artisan storage:link
 ./vendor/bin/sail npm ci
 ./vendor/bin/sail npm run build
 ```
 
-Đợi MySQL sẵn sàng trước khi chạy migration. Trong môi trường `local`, [DatabaseSeeder](database/seeders/DatabaseSeeder.php) chạy thêm [DemoSeeder](database/seeders/DemoSeeder.php) để tạo sản phẩm, phiếu nhập, đơn hàng và đánh giá mẫu.
+Đợi MySQL sẵn sàng trước khi migrate. Chỉ tạo APP_KEY cho cài đặt mới. Sau migration, chọn **một** cách khởi tạo trên database trống.
 
-Mở [cửa hàng](http://localhost) hoặc [trang quản trị](http://localhost/admin/dashboard). Thông tin đăng nhập quản trị dùng cho bản chạy thử nằm trong [UserSeeder](database/seeders/UserSeeder.php). Đổi mật khẩu mặc định trước khi cho phép truy cập từ bên ngoài.
+- Bản sạch dùng `./vendor/bin/sail artisan db:seed` để tạo vai trò và quyền.
+- Bản trình diễn local dùng `./vendor/bin/sail artisan db:seed --class=DemoSeeder`. Chuẩn bị uploads trước khi seed.
+
+Tạo quản trị viên đầu tiên bằng `./vendor/bin/sail artisan admin:bootstrap` trong terminal riêng tư. Xem [khởi tạo, kiểm tra và bảo toàn catalog](docs/installation.md) trước khi dùng dữ liệu riêng.
 
 Để xử lý các tác vụ trong hàng đợi, mở một terminal khác tại thư mục dự án và chạy lệnh sau.
 

@@ -217,6 +217,7 @@
                 </button>
             </header>
 
+            @include('partials.demo-notice')
             <main data-mts-page="{{ request()->route()?->getName() }}" data-mts-base="{{ url('/') }}"
               class="min-w-0 flex-1 overflow-x-hidden p-3 font-sans text-xs text-gray-900 sm:p-6 sm:text-sm">
                 @yield ('content')

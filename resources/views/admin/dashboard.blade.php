@@ -25,7 +25,9 @@
     <button
         class="h-10 w-full rounded-lg sm:rounded-xl bg-gray-900 px-5 font-medium text-white md:w-auto text-xs sm:text-sm min-h-10 sm:w-auto hover:bg-gray-800 transition-colors">Lọc</button>
 
-    <div class="flex w-full flex-col-3 gap-2 md:ml-auto md:w-auto md:flex-row">
+    <div class="grid w-full grid-cols-2 gap-2 md:ml-auto md:flex md:w-auto md:flex-wrap">
+        <x-admin.filter-button href="{{ route('admin.dashboard', ['period' => 'custom', 'from' => now()->startOfMonth()->subMonths(11)->toDateString(), 'to' => today()->toDateString()]) }}"
+            :active="$period === 'custom' && $startDate->isSameDay(now()->startOfMonth()->subMonths(11)) && $endDate->isToday()">12 tháng qua</x-admin.filter-button>
         <x-admin.filter-button href="{{ route('admin.dashboard', ['period' => 'this_month']) }}"
             :active="$period === 'this_month'">Tháng này</x-admin.filter-button>
         <x-admin.filter-button href="{{ route('admin.dashboard', ['period' => 'last_month']) }}"
